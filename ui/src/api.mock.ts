@@ -128,6 +128,38 @@ export function createMock(options: MockOptions = {}): Handler {
     worktrees_usage: () => ({ root: config.review.worktreeRoot, count: 3, bytes: 412_000_000 }),
     worktrees_clean: async () => (await sleep(delay), { removed: 3, kept: 0, freedBytes: 412_000_000, errors: [] }),
     app_info: () => ({ version: "0.1.0", os: "macos", configPath: "config.json", logPath: "tg-dock.log" }),
+    mr_detail: async ({ projectId, iid }) => {
+      await sleep(delay);
+      const lists = (state.mr.data ?? fx.mrLists()) as ReturnType<typeof fx.mrLists>;
+      const mr = [...lists.review, ...lists.assigned, ...lists.created].find((m) => m.projectId === projectId && m.iid === iid);
+      if (!mr) throw { kind: "notFound", message: "Không thấy MR." };
+      return fx.mrDetail(mr);
+    },
+    mr_approve: async ({ projectId, iid }) => {
+      await sleep(delay);
+      const lists = state.mr.data;
+      if (lists) {
+        const me = { username: lists.me, name: "Trần Giới" };
+        const patch = (m: (typeof lists.review)[number]) =>
+          m.projectId === projectId && m.iid === iid ? { ...m, approvedByMe: true, approvals: { ...m.approvals, approvedBy: [...m.approvals.approvedBy, me], left: Math.max(0, (m.approvals.left ?? 1) - 1) } } : m;
+        set("mr", { ...state.mr, data: { ...lists, review: lists.review.map(patch), assigned: lists.assigned.map(patch), created: lists.created.map(patch) } });
+      }
+      return null;
+    },
+    mr_unapprove: async ({ projectId, iid }) => {
+      await sleep(delay);
+      const lists = state.mr.data;
+      if (lists) {
+        const patch = (m: (typeof lists.review)[number]) =>
+          m.projectId === projectId && m.iid === iid ? { ...m, approvedByMe: false, approvals: { ...m.approvals, approvedBy: m.approvals.approvedBy.filter((u) => u.username !== lists.me), left: (m.approvals.left ?? 0) + 1 } } : m;
+        set("mr", { ...state.mr, data: { ...lists, review: lists.review.map(patch), assigned: lists.assigned.map(patch), created: lists.created.map(patch) } });
+      }
+      return null;
+    },
+    mr_reply: async () => (await sleep(delay), null),
+    mr_comment: async () => (await sleep(delay), null),
+    mr_resolve: async () => (await sleep(delay), null),
+    mr_open_in_ide: async ({ iid }) => (await sleep(delay), `~/.tg-dock/worktrees/bb-payment-service/mr-${iid}`),
     open_url: ({ url }) => {
       window.open(url, "_blank", "noopener");
       return null;

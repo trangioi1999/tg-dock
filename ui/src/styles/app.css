@@ -1971,3 +1971,127 @@ input.switch:focus-visible {
 .token-row > .icon {
   flex: none;
 }
+
+/* ---------- merge request screen ---------- */
+.btn.ok {
+  background: var(--tp-ok-btn);
+  border-color: var(--tp-ok-btn);
+  color: #fff;
+}
+.btn.ok:hover:not(:disabled) {
+  background: var(--tp-ok-btn);
+  filter: brightness(1.08);
+}
+.mr-note {
+  padding: 14px 22px 6px;
+  margin: 0;
+}
+.mr-list {
+  padding: 4px 12px 16px;
+  gap: 4px;
+}
+.mr-row {
+  align-items: flex-start;
+  padding: 12px;
+}
+.mr-row-title {
+  line-height: 1.35;
+}
+.mr-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.mr-stats .stat-value.big {
+  font-size: 20px;
+}
+@media (max-width: 1280px) {
+  .mr-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.split.mr {
+  grid-template-columns: minmax(360px, 38%) 1fr;
+}
+.mr-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  flex-wrap: wrap;
+}
+.mr-files > li + li,
+.mr-files > li {
+  border-top: 1px solid var(--tp-border);
+}
+.mr-file {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 16px;
+}
+.mr-file .link-plain {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+}
+.mr-file .num {
+  width: 48px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.change-bar {
+  display: flex;
+  width: 70px;
+  height: 5px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--tp-neutral-soft);
+  flex: none;
+}
+.change-bar > span {
+  height: 100%;
+}
+.change-bar .add {
+  background: var(--tp-ok);
+}
+.change-bar .del {
+  background: var(--tp-err);
+}
+.mr-diff {
+  border-top: 1px solid var(--tp-border);
+  max-height: 520px;
+  overflow: auto;
+}
+.mr-diff-note {
+  padding: 8px 16px 12px 44px;
+  margin: 0;
+}
+.mr-thread {
+  border-top: 1px solid var(--tp-border);
+  padding: 12px 16px;
+}
+.mr-thread.resolved {
+  opacity: 0.7;
+}
+.mr-note-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.mr-note-row.reply {
+  margin: 10px 0 0 40px;
+}
+.mr-note-body {
+  margin-top: 4px;
+}
+.mr-thread-actions {
+  display: flex;
+  gap: 14px;
+  margin: 8px 0 0 40px;
+}
+.mr-reply {
+  margin: 8px 0 0 40px;
+}
+.mr-new-comment {
+  border-top: 1px solid var(--tp-border);
+}

@@ -133,7 +133,7 @@ function ChangeBar({ file }: { file: DiffFile }) {
   );
 }
 
-function HunkRows({ hunk, notes }: { hunk: DiffHunk; notes: ReviewThread[] }) {
+export function HunkRows({ hunk, notes }: { hunk: DiffHunk; notes: ReviewThread[] }) {
   return (
     <>
       <tr class="dr hunk">

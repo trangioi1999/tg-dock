@@ -1,0 +1,26 @@
+import { describe, expect, it } from "vitest";
+import { mrLists } from "../mock/fixtures";
+import { approvalText, fileDiff, jiraKeyOf, roleText, waitingFor } from "./mr";
+
+describe("mr helpers", () => {
+  const lists = mrLists();
+  it("reads keys, approvals and roles", () => {
+    const mr = lists.review[0];
+    expect(jiraKeyOf(mr)).toBe("BB-140");
+    expect(jiraKeyOf({ title: "no key", sourceBranch: "feature/PAY-9-x" })).toBe("PAY-9");
+    expect(approvalText(mr)).toBe("1/2 approve");
+    expect(waitingFor(mr, "review")).toEqual({ text: "Chờ bạn", tone: "warn" });
+    expect(waitingFor(lists.review[2], "review").text).toBe("Bạn đã approve");
+    expect(waitingFor(lists.assigned[0], "assigned").text).toBe("Chờ Quang Huy review");
+    expect(waitingFor(lists.created[0], "created").text).toBe("Cần thêm 1 approve");
+    expect(roleText(lists.created[0], "created")).toBe("Bạn tạo · reviewer: Quang Huy");
+  });
+
+  it("turns GitLab hunks into a parsed file", () => {
+    const f = fileDiff({ oldPath: "a.ts", newPath: "a.ts", newFile: false, renamedFile: false, deletedFile: false, diff: "@@ -1,2 +1,2 @@\n-old\n+new\n same\n", additions: 1, deletions: 1, tooLarge: false, collapsed: false });
+    expect(f?.status).toBe("modified");
+    expect(f?.hunks[0].lines.map((l) => l.kind)).toEqual(["del", "add", "ctx"]);
+    const added = fileDiff({ oldPath: "b.ts", newPath: "b.ts", newFile: true, renamedFile: false, deletedFile: false, diff: "@@ -0,0 +1 @@\n+x\n", additions: 1, deletions: 0, tooLarge: false, collapsed: false });
+    expect(added?.status).toBe("added");
+  });
+});

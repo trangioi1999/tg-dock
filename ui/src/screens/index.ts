@@ -12,3 +12,6 @@ registerScreen("settings", Settings);
 import { Onboarding } from "./Onboarding";
 
 registerScreen("onboarding", Onboarding);
+import { MergeRequests } from "./MergeRequests";
+
+registerScreen("mr", MergeRequests);

@@ -20,6 +20,7 @@
   --tp-accent-border: #c7d3f7;
   --tp-on-accent: #ffffff;
   --tp-ok: #1f7a4d;
+  --tp-ok-btn: #1f7a4d;
   --tp-ok-soft: #e5f4ec;
   --tp-warn: #b76e00;
   --tp-warn-fg: #8a5200;
@@ -66,6 +67,7 @@
   --tp-accent-border: #3a4c9c;
   --tp-on-accent: #ffffff;
   --tp-ok: #5bcb95;
+  --tp-ok-btn: #1d7a4c;
   --tp-ok-soft: #17322a;
   --tp-warn: #e8ae4c;
   --tp-warn-fg: #e8ae4c;

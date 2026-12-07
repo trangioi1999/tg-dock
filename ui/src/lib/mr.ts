@@ -1,0 +1,55 @@
+// Text and small rules for the Merge Request screen.
+
+import type { MergeRequestItem } from "../bindings/MergeRequestItem";
+import type { MrFile } from "../bindings/MrFile";
+import { parseUnifiedDiff, type DiffFile } from "./diff";
+
+export type MrTab = "review" | "assigned" | "created";
+
+const JIRA_KEY = /\b([A-Z][A-Z0-9]{1,9}-\d+)\b/;
+
+/** First Jira key in the title or the source branch. */
+export function jiraKeyOf(mr: Pick<MergeRequestItem, "title" | "sourceBranch">): string | undefined {
+  return mr.title.match(JIRA_KEY)?.[1] ?? mr.sourceBranch.match(JIRA_KEY)?.[1];
+}
+
+export function projectOf(mr: Pick<MergeRequestItem, "reference">): string {
+  return mr.reference.split("!")[0];
+}
+
+/** "1/2 approve" (or just the count when GitLab has no required number). */
+export function approvalText(mr: MergeRequestItem): string {
+  const got = mr.approvals.approvedBy.length;
+  return mr.approvals.required ? `${got}/${mr.approvals.required} approve` : `${got} approve`;
+}
+
+/** Who the MR is waiting for, from my point of view. */
+export function waitingFor(mr: MergeRequestItem, tab: MrTab): { text: string; tone: "warn" | "ok" | "" } {
+  if (mr.draft) return { text: "Draft", tone: "" };
+  if (tab === "review") return mr.approvedByMe ? { text: "Bạn đã approve", tone: "ok" } : { text: "Chờ bạn", tone: "warn" };
+  if (mr.approvals.left === 0) return { text: "Đủ approve", tone: "ok" };
+  const pending = mr.reviewers.filter((r) => !mr.approvals.approvedBy.some((a) => a.username === r.username));
+  if (pending.length) return { text: `Chờ ${pending.map((p) => p.name).join(", ")} review`, tone: "" };
+  if (mr.approvals.left) return { text: `Cần thêm ${mr.approvals.left} approve`, tone: "warn" };
+  return { text: mr.reviewers.length ? "Đã được approve" : "Chưa có reviewer", tone: mr.reviewers.length ? "ok" : "warn" };
+}
+
+export function roleText(mr: MergeRequestItem, tab: MrTab): string {
+  if (tab === "review") return "Bạn là reviewer";
+  if (tab === "assigned") return "Bạn được giao";
+  const reviewers = mr.reviewers.map((r) => r.name).join(", ");
+  return reviewers ? `Bạn tạo · reviewer: ${reviewers}` : "Bạn tạo";
+}
+
+/** GitLab gives hunks only; add the headers the diff parser expects. */
+export function fileDiff(file: MrFile): DiffFile | undefined {
+  const head = `diff --git a/${file.oldPath} b/${file.newPath}\n${file.newFile ? "new file mode 100644\n" : ""}${file.deletedFile ? "deleted file mode 100644\n" : ""}${
+    file.renamedFile ? `rename from ${file.oldPath}\nrename to ${file.newPath}\n` : ""
+  }--- ${file.newFile ? "/dev/null" : `a/${file.oldPath}`}\n+++ ${file.deletedFile ? "/dev/null" : `b/${file.newPath}`}\n`;
+  return parseUnifiedDiff(head + file.diff)[0];
+}
+
+export const filePath = (f: Pick<MrFile, "newPath" | "oldPath" | "deletedFile">) => (f.deletedFile ? f.oldPath : f.newPath);
+
+/** localStorage key for "viewed" checkboxes: they reset when new commits arrive. */
+export const viewedKey = (mr: Pick<MergeRequestItem, "projectId" | "iid" | "headSha">) => `tg-dock.viewed.${mr.projectId}.${mr.iid}.${mr.headSha}`;

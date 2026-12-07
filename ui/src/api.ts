@@ -9,6 +9,7 @@ import type { BoardState } from "./bindings/BoardState";
 import type { CleanResult } from "./bindings/CleanResult";
 import type { ImportResult } from "./bindings/ImportResult";
 import type { ConnectionCheck } from "./bindings/ConnectionCheck";
+import type { MrDetail } from "./bindings/MrDetail";
 import type { PatchResult } from "./bindings/PatchResult";
 import type { ProjectOption } from "./bindings/ProjectOption";
 import type { RepoCandidate } from "./bindings/RepoCandidate";
@@ -33,6 +34,13 @@ export interface Commands {
   connection_test: [{}, ConnectionCheck[]];
   jira_boards: [{}, BoardOption[]];
   gitlab_projects: [{ groupIds: string[] }, ProjectOption[]];
+  mr_detail: [{ projectId: number; iid: number }, MrDetail];
+  mr_approve: [{ projectId: number; iid: number; sha: string; comment: string | null }, null];
+  mr_unapprove: [{ projectId: number; iid: number }, null];
+  mr_reply: [{ projectId: number; iid: number; discussionId: string; body: string }, null];
+  mr_comment: [{ projectId: number; iid: number; body: string }, null];
+  mr_resolve: [{ projectId: number; iid: number; discussionId: string }, null];
+  mr_open_in_ide: [{ projectId: number; iid: number }, string];
   import_taskpilot: [{}, ImportResult];
   pick_folder: [{}, string | null];
   repos_scan: [{ dir: string }, RepoCandidate[]];
@@ -87,6 +95,13 @@ export const api = {
   connectionTest: () => call("connection_test", {}),
   jiraBoards: () => call("jira_boards", {}),
   gitlabProjects: (groupIds: string[]) => call("gitlab_projects", { groupIds }),
+  mrDetail: (projectId: number, iid: number) => call("mr_detail", { projectId, iid }),
+  mrApprove: (projectId: number, iid: number, sha: string, comment: string | null) => call("mr_approve", { projectId, iid, sha, comment }),
+  mrUnapprove: (projectId: number, iid: number) => call("mr_unapprove", { projectId, iid }),
+  mrReply: (projectId: number, iid: number, discussionId: string, body: string) => call("mr_reply", { projectId, iid, discussionId, body }),
+  mrComment: (projectId: number, iid: number, body: string) => call("mr_comment", { projectId, iid, body }),
+  mrResolve: (projectId: number, iid: number, discussionId: string) => call("mr_resolve", { projectId, iid, discussionId }),
+  mrOpenInIde: (projectId: number, iid: number) => call("mr_open_in_ide", { projectId, iid }),
   importTaskpilot: () => call("import_taskpilot", {}),
   pickFolder: () => call("pick_folder", {}),
   reposScan: (dir: string) => call("repos_scan", { dir }),

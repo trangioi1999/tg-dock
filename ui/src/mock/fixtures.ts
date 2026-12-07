@@ -8,6 +8,7 @@ import type { JiraData } from "../bindings/JiraData";
 import type { LinearbData } from "../bindings/LinearbData";
 import type { MergeRequestItem } from "../bindings/MergeRequestItem";
 import type { MergeRequestLists } from "../bindings/MergeRequestLists";
+import type { MrDetail } from "../bindings/MrDetail";
 import type { ReviewThread } from "../bindings/ReviewThread";
 import type { SprintDay } from "../bindings/SprintDay";
 import type { SprintReport } from "../bindings/SprintReport";
@@ -295,5 +296,28 @@ export function readyBoard(): BoardState {
     sprint: ready(sprintReport()),
     deploy: ready({ components: deployComponents() }),
     context: { jql: config().jira.jql, jiraHost: "acme.atlassian.net", gitlabHost: "gitlab.acme.vn" },
+  };
+}
+
+const hunk = (start: number, removed: string[], added: string[], ctx: string[] = []) =>
+  `@@ -${start},${removed.length + ctx.length} +${start},${added.length + ctx.length} @@\n${ctx.map((l) => ` ${l}`).join("\n")}${ctx.length ? "\n" : ""}${removed.map((l) => `-${l}`).join("\n")}${removed.length ? "\n" : ""}${added.map((l) => `+${l}`).join("\n")}\n`;
+
+export function mrDetail(mr: MergeRequestItem): MrDetail {
+  const files = [
+    { path: "src/fee/calculator.ts", diff: hunk(10, ["  return round(base) + surcharge;"], ["  const total = base + surcharge;", "  return round(total);"], ["export function shippingFee(base: number, surcharge: number) {"]), additions: 148, deletions: 12 },
+    { path: "src/fee/rules.ts", diff: hunk(1, [], ["export const FREE_SHIPPING_FROM = 500_000;", "export const SURCHARGE_REMOTE = 15_000;"]), additions: 64, deletions: 0, newFile: true },
+    { path: "src/order/checkout.ts", diff: hunk(38, ["  const fee = calculateFee(order);", "  const again = calculateFee(order);"], ["  const fee = shippingFee(order.base, order.surcharge);"], ["async function checkout(order: Order) {"]), additions: 18, deletions: 54 },
+    { path: "test/fee/calculator.test.ts", diff: hunk(1, ["it.skip('rounds', () => {});"], ["it('rounds after surcharge', () => {", "  expect(shippingFee(10.4, 0.4)).toBe(11);", "});"]), additions: 82, deletions: 22 },
+  ];
+  return {
+    mr: { ...mr, unresolvedThreads: 2, changes: { files: 9, additions: 312, deletions: 88 } },
+    description: "Tách phần tính phí ship ra khỏi `checkout.ts`.\n\n- Làm tròn **sau** khi cộng phụ phí\n- Thêm test cho miễn phí ship",
+    files: files.map((f) => ({ oldPath: f.path, newPath: f.path, newFile: !!f.newFile, renamedFile: false, deletedFile: false, diff: f.diff, additions: f.additions, deletions: f.deletions, tooLarge: false, collapsed: false })),
+    filesTruncated: false,
+    discussions: [
+      { id: "q1", resolvable: true, resolved: false, path: "src/fee/calculator.ts", line: 88, notes: [{ id: 1, author: user("quanghuy", "Quang Huy"), body: "Phí ship nội thành đang làm tròn trước khi cộng phụ phí, nên làm tròn sau cùng.", createdAt: iso(3_600_000), system: false }] },
+      { id: "l1", resolvable: true, resolved: false, path: "src/order/checkout.ts", line: 40, notes: [{ id: 2, author: user("linearb-bot", "LinearB"), body: "Hàm `calculateFee` được gọi hai lần trong cùng request; có thể lưu kết quả lần đầu.", createdAt: iso(2 * 3_600_000), system: false }] },
+      { id: "c1", resolvable: false, resolved: false, notes: [{ id: 3, author: user("lanpt", "Phạm Lan"), body: "Nhớ cập nhật tài liệu phí ship nhé.", createdAt: iso(5 * 3_600_000), system: false }] },
+    ],
   };
 }
