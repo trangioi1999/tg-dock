@@ -441,3 +441,32 @@ async fn cancellation_stops_the_dashboard() {
     cancel.cancel();
     assert!(handle.await.unwrap().unwrap_err().is_cancelled());
 }
+
+#[tokio::test]
+async fn lists_projects_sorted_without_duplicates() {
+    use tg_dock_core::options::list_projects;
+    let t = Arc::new(
+        FakeTransport::new()
+            .on(Method::Get, "/api/v4/groups/a/projects", |_, _| json!([{"path_with_namespace": "a/z", "name": "Z"}, {"path_with_namespace": "a/b"}]))
+            .on(Method::Get, "/api/v4/groups/a%2Fsub/projects", |_, _| json!([{"path_with_namespace": "a/b", "name": "B"}]))
+            .on(Method::Get, "/api/v4/projects", |_, _| json!([{"path_with_namespace": "me/p", "name": "P"}])),
+    );
+    let c = client(&t, "https://gl.test", "t");
+    let got = list_projects(&c, &["a".into(), "a/sub".into()], &CancellationToken::new())
+        .await
+        .unwrap();
+    assert_eq!(
+        got.iter()
+            .map(|p| (p.path.as_str(), p.name.as_str()))
+            .collect::<Vec<_>>(),
+        vec![("a/b", "B"), ("a/z", "Z")]
+    );
+    let mine = list_projects(&c, &[], &CancellationToken::new())
+        .await
+        .unwrap();
+    assert_eq!(mine[0].path, "me/p");
+    assert_eq!(
+        query(&t.call_urls().last().unwrap().clone(), "membership").as_deref(),
+        Some("true")
+    );
+}

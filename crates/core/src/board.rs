@@ -39,12 +39,7 @@ pub const ALL_SOURCES: [SourceId; 6] = [
     SourceId::Deploy,
 ];
 
-/// Which token a source needs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum TokenKind {
-    Jira,
-    Gitlab,
-}
+pub use crate::secrets::TokenKind;
 
 fn service_name(source: SourceId) -> &'static str {
     match source {
