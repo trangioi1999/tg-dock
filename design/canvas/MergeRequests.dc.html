@@ -22,17 +22,19 @@ a{color:#2F55D4;text-decoration:none}a:hover{color:#1F3FA8}
 <div style="font-family: Inter, system-ui, sans-serif; color: #15171C; font-size: 13px; line-height: 1.45; position: relative; display: flex; flex-wrap: wrap; min-height: 1000px; background: #F6F7F9">
 <dc-import name="Rail" active="mr" height="{{ 1000 }}" hint-size="232px,1000px"></dc-import>
 <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
-<div style="height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 24px; border-bottom: 1px solid #E3E6EB; background: #FFFFFF; flex-wrap: wrap">
-<h1 style="margin: 0; font-size: 18px; font-weight: 600">Merge Request</h1>
-<div role="tablist" aria-label="Nhóm MR" style="display: flex; gap: 2px; padding: 3px; background: #EEF0F3; border-radius: 8px">
+<header style="background: #FFFFFF; border-bottom: 1px solid #E3E6EB; flex: none">
+<div style="min-height: 64px; display: flex; align-items: center; gap: 10px; padding: 0 24px; flex-wrap: wrap">
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><h1 style="margin: 0; font-size: 18px; font-weight: 600; line-height: 1.25">Merge Request</h1><span style="font-size: 12px; color: #646B78; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{headSub}}</span></div>
+<div style="flex: 1"></div>
+<span title="GitLab 1 phút trước" style="display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 14px; background: #F6F7F9; border: 1px solid #E3E6EB; color: #4A5160; font-size: 12px; white-space: nowrap"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 4px; background: #1F7A4D"></span><span style="display: inline-flex; gap: 3px"><svg width="13" height="13" viewBox="0 0 24 24" role="img" aria-label="GitLab" style="flex: none"><path fill="#E24329" d="M12 21.6 16.4 8H7.6z"/><path fill="#FC6D26" d="M12 21.6 7.6 8H2.1zM12 21.6 16.4 8h5.5z"/><path fill="#FCA326" d="M2.1 8 .8 12.1a.9.9 0 0 0 .3 1L12 21.6zM21.9 8l1.3 4.1a.9.9 0 0 1-.3 1L12 21.6z"/><path fill="#E24329" d="M2.1 8h5.5L5.2 1a.4.4 0 0 0-.8 0zM21.9 8h-5.5L18.8 1a.4.4 0 0 1 .8 0z"/></svg></span>Đã đồng bộ 1 phút trước</span>
+<button type="button" aria-label="Làm mới (⌘R)" title="Làm mới · ⌘R" style="width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px; border: 1px solid #D5D9E0; background: #FFFFFF; color: #4A5160"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
+</div>
+<div role="tablist" aria-label="Nhóm MR" style="display: flex; gap: 4px; padding: 0 24px 0 12px">
 <sc-for list="{{tabs}}" as="tb" hint-placeholder-count="3">
-<button type="button" role="tab" aria-selected="{{tb.selected}}" onClick="{{tb.pick}}" style="{{tb.style}}">{{tb.label}} <span style="{{tb.countStyle}}">{{tb.count}}</span></button>
+<button type="button" role="tab" aria-selected="{{tb.selected}}" onClick="{{tb.pick}}" style="{{tb.style}}">{{tb.label}}<span style="{{tb.countStyle}}">{{tb.count}}</span></button>
 </sc-for>
 </div>
-<div style="flex: 1"></div>
-<span style="color: #646B78; font-size: 12px">GitLab · 1 phút trước</span>
-<button type="button" style="display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid #D5D9E0; background: #FFFFFF; font: 500 13px Inter, sans-serif; color: #15171C"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>Làm mới</button>
-</div>
+</header>
 
 <div style="flex: 1; display: flex; flex-wrap: wrap; min-height: 0">
 <section aria-label="Danh sách MR" style="flex: 0 1 380px; min-width: 300px; background: #FFFFFF; border-right: 1px solid #E3E6EB; padding: 10px 8px; display: flex; flex-direction: column; gap: 4px">
@@ -71,7 +73,7 @@ a{color:#2F55D4;text-decoration:none}a:hover{color:#1F3FA8}
 <button type="button" style="height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid #D5D9E0; background: #FFFFFF; color: #15171C; font: 600 13px Inter, sans-serif">Mở trong IDE</button>
 </sc-if>
 <sc-if value="{{d.hasBot}}" hint-placeholder-val="{{ false }}"><a href="Review.dc.html" style="display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 7px; background: #5B3BA8; color: #FFFFFF; font-weight: 600">AI sửa {{d.botCount}} comment LinearB</a></sc-if>
-<a href="#" style="display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid #D5D9E0; background: #FFFFFF; color: #15171C; font-weight: 600">GitLab <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg></a>
+<a href="#" style="display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid #D5D9E0; background: #FFFFFF; color: #15171C; font-weight: 600"><svg width="14" height="14" viewBox="0 0 24 24" role="img" aria-label="GitLab" style="vertical-align: -2px; flex: none"><path fill="#E24329" d="M12 21.6 16.4 8H7.6z"/><path fill="#FC6D26" d="M12 21.6 7.6 8H2.1zM12 21.6 16.4 8h5.5z"/><path fill="#FCA326" d="M2.1 8 .8 12.1a.9.9 0 0 0 .3 1L12 21.6zM21.9 8l1.3 4.1a.9.9 0 0 1-.3 1L12 21.6z"/><path fill="#E24329" d="M2.1 8h5.5L5.2 1a.4.4 0 0 0-.8 0zM21.9 8h-5.5L18.8 1a.4.4 0 0 1 .8 0z"/></svg> GitLab <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg></a>
 </div>
 
 <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">
@@ -169,8 +171,8 @@ class Component extends DCLogic {
       const on = s.tab === id;
       return { label, selected: on ? 'true' : 'false', count: String(mrs.filter((m) => m.tab === id).length),
         pick: () => this.setState({ tab: id, sel: mrs.find((m) => m.tab === id).id }),
-        style: 'height:28px;padding:0 10px;border:0;border-radius:6px;transition:background-color .15s;background:' + (on ? '#FFFFFF' : 'transparent') + ';font:' + (on ? '600' : '500') + ' 12px Inter,sans-serif;color:' + (on ? '#15171C' : '#4A5160') + (on ? ';box-shadow:0 1px 2px rgba(21,23,28,.08)' : ''),
-        countStyle: 'margin-left:4px;font-size:11px;font-weight:600;padding:0 6px;border-radius:8px;' + (id === 'review' ? 'background:#FFF3DC;color:#8A5200' : 'background:#E0E3E8;color:#3A404C') };
+        style: 'height:42px;padding:0 12px;border:0;background:transparent;white-space:nowrap;font:' + (on ? '600' : '500') + ' 13px Inter,sans-serif;color:' + (on ? '#15171C' : '#4A5160') + ';box-shadow:inset 0 -2px 0 ' + (on ? '#2F55D4' : 'transparent') + ';transition:color .15s,box-shadow .2s',
+        countStyle: 'margin-left:6px;font-size:11px;font-weight:600;padding:1px 6px;border-radius:8px;' + (id === 'review' ? 'background:#FFF3DC;color:#8A5200' : on ? 'background:#EEF2FD;color:#2445B0' : 'background:#EEF0F3;color:#4A5160') };
     });
     const list = mrs.filter((m) => m.tab === s.tab).map((m) => {
       const on = m.id === s.sel;
@@ -186,7 +188,7 @@ class Component extends DCLogic {
       threads: m.threads };
     const hints = { review: 'MR mà người khác thêm bạn làm reviewer, chưa merge. Sắp theo: chờ bạn trước.', assigned: 'MR người khác tạo rồi giao (assign) cho bạn.', mine: 'MR bạn là tác giả.' };
     return {
-      tabs, list, d, tabHint: hints[s.tab],
+      tabs, list, d, tabHint: hints[s.tab], headSub: '3 MR chờ bạn review · 2 MR giao cho bạn · 1 MR bạn tạo',
       approved, notApproved: !approved,
       approvalsText: (m.base + (approved ? 1 : 0)) + ' / ' + m.need,
       confirming: s.confirming, toast: s.toast,

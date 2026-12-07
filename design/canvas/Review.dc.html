@@ -26,13 +26,15 @@ a{color:#2F55D4;text-decoration:none}a:hover{color:#1F3FA8}
 <div style="font-family: Inter, system-ui, sans-serif; color: #15171C; font-size: 13px; line-height: 1.45; display: flex; flex-wrap: wrap; min-height: 1000px; background: #F6F7F9">
 <dc-import name="Rail" active="review" height="{{ 1000 }}" hint-size="232px,1000px"></dc-import>
 <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
-<div style="height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 24px; border-bottom: 1px solid #E3E6EB; background: #FFFFFF; flex-wrap: wrap">
-<h1 style="margin: 0; font-size: 18px; font-weight: 600">Review LinearB</h1>
-<span style="color: #4A5160">7 comment chưa resolve · 3 MR</span>
+<header style="background: #FFFFFF; border-bottom: 1px solid #E3E6EB; flex: none">
+<div style="min-height: 64px; display: flex; align-items: center; gap: 10px; padding: 0 24px; flex-wrap: wrap">
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><h1 style="margin: 0; font-size: 18px; font-weight: 600; line-height: 1.25">Review LinearB</h1><span style="font-size: 12px; color: #646B78; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">7 comment chưa resolve · 3 MR · chọn comment để AI sửa</span></div>
 <div style="flex: 1"></div>
-<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #4A5160; padding: 4px 10px; border-radius: 14px; background: #F1ECFB">Bot: <code style="font-family: 'JetBrains Mono', monospace; color: #5B3BA8">linearb-bot</code> · đổi trong Cài đặt</span>
-<button type="button" style="display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid #D5D9E0; background: #FFFFFF; font: 500 13px Inter, sans-serif; color: #15171C"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>Làm mới</button>
+<a href="Settings.dc.html" title="Đổi trong Cài đặt → LinearB &amp; agent" style="display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 14px; background: #F1ECFB; color: #5B3BA8; font-size: 12px; font-weight: 500"><svg width="15" height="15" viewBox="0 0 24 24" role="img" aria-label="LinearB"><rect width="24" height="24" rx="6" fill="#6D4FD0"/><path d="M6.5 7v10h4.5M13 7h3a2.5 2.5 0 0 1 0 5h-3zm0 5h3.4a2.5 2.5 0 0 1 0 5H13z" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg><code style="font-family: 'JetBrains Mono', monospace">linearb-bot</code></a>
+<span title="GitLab discussions · 3 phút trước" style="display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 14px; background: #F6F7F9; border: 1px solid #E3E6EB; color: #4A5160; font-size: 12px; white-space: nowrap"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 4px; background: #1F7A4D"></span><span style="display: inline-flex; gap: 3px"><svg width="13" height="13" viewBox="0 0 24 24" role="img" aria-label="GitLab" style="flex: none"><path fill="#E24329" d="M12 21.6 16.4 8H7.6z"/><path fill="#FC6D26" d="M12 21.6 7.6 8H2.1zM12 21.6 16.4 8h5.5z"/><path fill="#FCA326" d="M2.1 8 .8 12.1a.9.9 0 0 0 .3 1L12 21.6zM21.9 8l1.3 4.1a.9.9 0 0 1-.3 1L12 21.6z"/><path fill="#E24329" d="M2.1 8h5.5L5.2 1a.4.4 0 0 0-.8 0zM21.9 8h-5.5L18.8 1a.4.4 0 0 1 .8 0z"/></svg></span>Đã đồng bộ 3 phút trước</span>
+<button type="button" aria-label="Làm mới (⌘R)" title="Làm mới · ⌘R" style="width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px; border: 1px solid #D5D9E0; background: #FFFFFF; color: #4A5160"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
 </div>
+</header>
 
 <div style="flex: 1; display: flex; flex-wrap: wrap; min-height: 0">
 <nav aria-label="Merge Request có comment LinearB" style="flex: 0 1 300px; min-width: 240px; background: #FFFFFF; border-right: 1px solid #E3E6EB; padding: 12px 8px; display: flex; flex-direction: column; gap: 4px">
@@ -52,7 +54,7 @@ a{color:#2F55D4;text-decoration:none}a:hover{color:#1F3FA8}
 
 <section aria-labelledby="mr-h" style="flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column">
 <div style="padding: 18px 24px 14px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid #E3E6EB; background: #FFFFFF">
-<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap"><h2 id="mr-h" style="margin: 0; font-size: 18px; font-weight: 600">!482 · API hoàn tiền một phần</h2><a href="#" style="font-size: 12px">Mở trên GitLab</a></div>
+<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap"><h2 id="mr-h" style="margin: 0; font-size: 18px; font-weight: 600">!482 · API hoàn tiền một phần</h2><a href="#" style="font-size: 12px; display: inline-flex; align-items: center; gap: 4px"><svg width="13" height="13" viewBox="0 0 24 24" role="img" aria-label="GitLab"><path fill="#E24329" d="M12 21.6 16.4 8H7.6z"/><path fill="#FC6D26" d="M12 21.6 7.6 8H2.1zM12 21.6 16.4 8h5.5z"/><path fill="#FCA326" d="M2.1 8 .8 12.1a.9.9 0 0 0 .3 1L12 21.6zM21.9 8l1.3 4.1a.9.9 0 0 1-.3 1L12 21.6z"/><path fill="#E24329" d="M2.1 8h5.5L5.2 1a.4.4 0 0 0-.8 0zM21.9 8h-5.5L18.8 1a.4.4 0 0 1 .8 0z"/></svg>Mở trên GitLab</a></div>
 <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: #4A5160">
 <code style="font-family: 'JetBrains Mono', monospace">feature/PAY-415-partial-refund</code><span>→</span><code style="font-family: 'JetBrains Mono', monospace">cr/PAY-400</code>
 <span style="font-weight: 500; padding: 1px 7px; border-radius: 9px; background: #E5F4EC; color: #1F7A4D">Pipeline đạt</span>
@@ -72,7 +74,7 @@ a{color:#2F55D4;text-decoration:none}a:hover{color:#1F3FA8}
 <input type="checkbox" aria-label="{{c.ariaLabel}}" checked="{{c.checked}}" onChange="{{c.toggle}}" style="width: 16px; height: 16px; margin-top: 3px; accent-color: #5B3BA8">
 <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
 <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
-<span style="width: 22px; height: 22px; border-radius: 6px; background: #5B3BA8; display: flex; align-items: center; justify-content: center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 14h.01M15 14h.01"/></svg></span>
+<svg width="22" height="22" viewBox="0 0 24 24" role="img" aria-label="LinearB"><rect width="24" height="24" rx="6" fill="#6D4FD0"/><path d="M6.5 7v10h4.5M13 7h3a2.5 2.5 0 0 1 0 5h-3zm0 5h3.4a2.5 2.5 0 0 1 0 5H13z" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
 <b>LinearB</b>
 <span style="{{c.tagStyle}}">{{c.tag}}</span>
 <code style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #4A5160">{{c.file}}</code>

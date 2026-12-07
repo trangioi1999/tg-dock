@@ -26,10 +26,12 @@ a{color:#8EA8F7;text-decoration:none}a:hover{color:#A9BCF5}
 <div style="font-family: Inter, system-ui, sans-serif; color: #E8EAEE; font-size: 13px; line-height: 1.45; display: flex; flex-wrap: wrap; min-height: 1000px; background: #111317">
 <dc-import name="Rail" active="review" dark="{{ true }}" height="{{ 1000 }}" hint-size="232px,1000px"></dc-import>
 <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
-<div style="min-height: 56px; display: flex; align-items: center; gap: 14px; padding: 0 24px; border-bottom: 1px solid #2C3038; background: #1C1F25; flex-wrap: wrap">
-<a href="Review.dc.html" style="display: inline-flex; align-items: center; gap: 4px; color: #A9AFBA; font-weight: 500"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>!482</a>
-<h1 style="margin: 0; font-size: 18px; font-weight: 600">AI sửa 2 comment LinearB</h1>
-<ol aria-label="Các bước" style="display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; font-size: 12px; align-items: center">
+<header style="background: #1C1F25; border-bottom: 1px solid #2C3038; flex: none">
+<div style="min-height: 64px; display: flex; align-items: center; gap: 10px; padding: 0 24px; flex-wrap: wrap">
+<a href="Review.dc.html" aria-label="Quay lại Review LinearB" title="Quay lại" style="width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px; border: 1px solid #3A3F49; color: #A9AFBA; flex: none"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></a>
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><h1 style="margin: 0; font-size: 18px; font-weight: 600; line-height: 1.25">AI sửa 2 comment LinearB</h1><span style="font-size: 12px; color: #8E95A2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Review LinearB › !482 · bb/payment-service · feature/PAY-415-partial-refund</span></div>
+<div style="flex: 1"></div>
+<ol aria-label="Các bước" style="display: flex; gap: 8px; height: 30px; padding: 0 12px; border-radius: 15px; background: #111317; border: 1px solid #2C3038; list-style: none; margin: 0; padding: 0; font-size: 12px; align-items: center">
 <li style="display: inline-flex; align-items: center; gap: 5px; color: #5BCB95; font-weight: 500"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Chọn comment</li>
 <li style="color: #6F7682" aria-hidden="true">—</li>
 <li style="{{step2Style}}">{{step2Label}}</li>
@@ -37,6 +39,7 @@ a{color:#8EA8F7;text-decoration:none}a:hover{color:#A9BCF5}
 <li style="{{step3Style}}">Duyệt &amp; push</li>
 </ol>
 </div>
+</header>
 
 <div style="flex: 1; display: flex; flex-wrap: wrap; min-height: 0">
 <aside aria-labelledby="log-h" style="flex: 0 1 320px; min-width: 260px; background: #1C1F25; border-right: 1px solid #2C3038; padding: 16px; display: flex; flex-direction: column; gap: 14px">

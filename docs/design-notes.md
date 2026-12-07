@@ -39,6 +39,40 @@ Tauri v2, phần xử lý viết lại bằng Rust, giao diện Preact làm mớ
 - Không viết giao diện thuần Rust (egui, iced, Slint): phải viết lại toàn bộ giao diện.
 - Thư viện lõi `tg-dock-core` không phụ thuộc Tauri, để bot sau này dùng lại.
 
+## Quy ước giao diện
+
+- **Header mỗi màn hình** có hai tầng. Tầng trên là tên màn hình, một dòng phụ đề ngắn bên dưới
+  (sprint, số lượng…), và bên phải là trạng thái đồng bộ dạng viên (chấm màu + logo nguồn; rê chuột xem
+  chi tiết từng nguồn), nút làm mới chỉ có icon (⌘R), rồi tới hành động chính nếu có.
+  Tầng dưới chỉ có khi màn hình có tab: tab gạch chân có số đếm, công cụ hiển thị (Cây / Danh sách) nằm bên phải.
+- **Logo nguồn** (Jira, GitLab, LinearB) đặt cạnh mọi chỗ nhắc tới nguồn: viên đồng bộ, nút "Mở trên Jira/GitLab",
+  tiêu đề thẻ trong Cài đặt, các bước của Lần mở đầu, comment của bot LinearB. Logo chỉ để nhận diện
+  dịch vụ, không dùng trong logo của app.
+- **Biểu tượng thành phần** trong Deploy: mỗi thành phần một icon và một màu riêng (người dùng đổi được
+  trong Cài đặt → Deploy), dùng lại ở hộp xác nhận.
+
+## Deploy khi có nhiều thành phần
+
+Một danh sách duy nhất, chia nhóm theo GitLab group (gập/mở được, có ô chọn cả nhóm), thay cho lưới thẻ
+và bảng riêng. Có ô tìm kiếm và các bộ lọc Tất cả / Có commit mới / Đang chọn / Pipeline lỗi.
+Thành phần không có commit mới trên nhánh đang chọn thì không chọn được. "Chọn nhanh" gồm các bộ đã lưu
+và "Mọi thứ có commit mới". Thanh thao tác chỉ hiện khi đã chọn ít nhất một thành phần, bám đáy màn hình
+khi cuộn, hiện tag mới sẽ tạo, Copy N tag và Tạo N tag. Bản thiết kế dựng với 12 thành phần trong 4 nhóm.
+
+## Logo và icon
+
+Icon app theo phương án bạn chọn: bốn ô kính nổi trên một bục ("dock"), nền xanh đen. Bốn ô là bốn việc
+tg-dock gom về: task (xanh dương), merge request (cam), nhánh git (tím), deploy (xanh lá). Ký hiệu trong ô
+do tg-dock tự vẽ, không dùng logo Jira hay GitLab: logo của hãng khác nằm trong logo app là vi phạm quy định
+thương hiệu của họ, và ở cỡ nhỏ cũng không đọc được.
+
+- `design/brand/tg-dock-icon.svg`: icon đầy đủ, từ 48 px trở lên (Dock, Start, hộp thoại).
+- `design/brand/tg-dock-icon-small.svg`: bản phẳng cho 16–32 px (thanh điều hướng, thông báo).
+- `design/brand/tg-dock-mark.svg`: bản một màu cho menu bar macOS / khay Windows.
+
+Màu bốn ô dùng lại cho icon thanh điều hướng. Icon cho bước pipeline, thành phần Deploy và logo nguồn
+nằm ở bảng "Logo & icon" (`design/canvas/Brand.dc.html`).
+
 ## Quyết định còn chờ xác nhận
 
 - LinearB comment gắn vào từng dòng code và resolve riêng được, từ một tài khoản bot đặt trong

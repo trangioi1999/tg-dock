@@ -31,12 +31,13 @@ Các file `.dc.html` cần trình xem của canvas để hiển thị (cú pháp
 | File | Màn hình |
 |---|---|
 | `Main.dc.html` | Tổng quan: phạm vi, cấu trúc ứng dụng, kiến trúc, màu (sáng/tối), chữ, thành phần |
+| `Brand.dc.html` | Logo & icon: icon app các cỡ, icon điều hướng, pipeline, thành phần Deploy, logo nguồn |
 | `Motion.dc.html` | Quy ước chuyển động, có hiệu ứng mẫu |
 | `Rail.dc.html` | Thanh điều hướng dùng chung (có chế độ tối) |
 | `Tasks.dc.html` | Công việc: cây Epic → US → Subtask, chi tiết task, Git theo mã Jira |
 | `MergeRequests.dc.html` | Merge Request: cần tôi review, giao cho tôi, tôi tạo; approve |
 | `Sprint.dc.html` | Sprint: giờ log, FTE theo ngày, lý do đạt / không đạt |
-| `Deploy.dc.html` | Deploy: deploy nhanh nhiều thành phần, copy tag, pipeline theo stage |
+| `Deploy.dc.html` | Deploy: nhiều thành phần chia nhóm, tìm và lọc, tạo / copy tag hàng loạt, pipeline theo stage |
 | `Review.dc.html` | Review LinearB · chọn comment |
 | `ReviewRun.dc.html` | Review LinearB · agent sửa và duyệt diff |
 | `ReviewPush.dc.html` | Review LinearB · xác nhận push và resolve |
@@ -44,3 +45,5 @@ Các file `.dc.html` cần trình xem của canvas để hiển thị (cú pháp
 | `Onboarding.dc.html` | Lần mở đầu tiên |
 | `System.dc.html` | Menu bar macOS, khay Windows, thông báo, hộp xác nhận |
 | `*Dark.dc.html` | Bản tối của Công việc, Merge Request, duyệt diff, Cài đặt |
+
+Logo: [`brand/tg-dock-icon.svg`](brand/tg-dock-icon.svg) (icon app), [`brand/tg-dock-icon-small.svg`](brand/tg-dock-icon-small.svg) (16–32 px) và [`brand/tg-dock-mark.svg`](brand/tg-dock-mark.svg) (một màu cho menu bar / khay).

@@ -27,22 +27,19 @@ a{color:#2F55D4;text-decoration:none}a:hover{color:#1F3FA8}
 <dc-import name="Rail" active="tasks" height="{{ 960 }}" hint-size="232px,960px"></dc-import>
 <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
 
-<div style="height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 24px; border-bottom: 1px solid #E3E6EB; background: #FFFFFF; flex-wrap: wrap">
-<h1 style="margin: 0; font-size: 18px; font-weight: 600">Công việc</h1>
-<div role="tablist" aria-label="Lọc" style="display: flex; gap: 2px; padding: 3px; background: #EEF0F3; border-radius: 8px">
-<button type="button" role="tab" aria-selected="true" style="height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: #FFFFFF; font: 600 12px Inter, sans-serif; color: #15171C; box-shadow: 0 1px 2px rgba(21,23,28,.08)">Task của tôi · 12</button>
-<button type="button" role="tab" aria-selected="false" style="height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; font: 500 12px Inter, sans-serif; color: #4A5160">Đến hạn · 3</button>
-<button type="button" role="tab" aria-selected="false" style="height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; font: 500 12px Inter, sans-serif; color: #4A5160">Cả sprint</button>
-</div>
-<div style="display: flex; gap: 2px; padding: 3px; background: #EEF0F3; border-radius: 8px" role="group" aria-label="Kiểu xem">
-<button type="button" aria-pressed="true" style="height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: #FFFFFF; font: 600 12px Inter, sans-serif; color: #15171C">Cây</button>
-<button type="button" aria-pressed="false" style="height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; font: 500 12px Inter, sans-serif; color: #4A5160">Danh sách</button>
-</div>
+<header style="background: #FFFFFF; border-bottom: 1px solid #E3E6EB; flex: none">
+<div style="min-height: 64px; display: flex; align-items: center; gap: 10px; padding: 0 24px; flex-wrap: wrap">
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><h1 style="margin: 0; font-size: 18px; font-weight: 600; line-height: 1.25">Công việc</h1><span style="font-size: 12px; color: #646B78; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Sprint 42 · còn 4 ngày làm việc · 12 task giao cho bạn</span></div>
 <div style="flex: 1"></div>
-<span style="color: #646B78; font-size: 12px">Jira 2 phút trước · GitLab 2 phút trước</span>
-<button type="button" style="display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid #D5D9E0; background: #FFFFFF; font: 500 13px Inter, sans-serif; color: #15171C">
-<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>Làm mới <kbd style="font: 11px 'JetBrains Mono', monospace; color: #646B78">⌘R</kbd></button>
+<span title="Jira 2 phút trước · GitLab 2 phút trước" style="display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 14px; background: #F6F7F9; border: 1px solid #E3E6EB; color: #4A5160; font-size: 12px; white-space: nowrap"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 4px; background: #1F7A4D"></span><span style="display: inline-flex; gap: 3px"><svg width="13" height="13" viewBox="0 0 24 24" role="img" aria-label="Jira" style="flex: none"><path fill="#2684FF" fill-rule="evenodd" d="M11.3 1.9 1.9 11.3a1 1 0 0 0 0 1.4l9.4 9.4a1 1 0 0 0 1.4 0l9.4-9.4a1 1 0 0 0 0-1.4L12.7 1.9a1 1 0 0 0-1.4 0zM12 8.2 15.8 12 12 15.8 8.2 12z"/></svg><svg width="13" height="13" viewBox="0 0 24 24" role="img" aria-label="GitLab" style="flex: none"><path fill="#E24329" d="M12 21.6 16.4 8H7.6z"/><path fill="#FC6D26" d="M12 21.6 7.6 8H2.1zM12 21.6 16.4 8h5.5z"/><path fill="#FCA326" d="M2.1 8 .8 12.1a.9.9 0 0 0 .3 1L12 21.6zM21.9 8l1.3 4.1a.9.9 0 0 1-.3 1L12 21.6z"/><path fill="#E24329" d="M2.1 8h5.5L5.2 1a.4.4 0 0 0-.8 0zM21.9 8h-5.5L18.8 1a.4.4 0 0 1 .8 0z"/></svg></span>Đã đồng bộ 2 phút trước</span>
+<button type="button" aria-label="Làm mới (⌘R)" title="Làm mới · ⌘R" style="width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px; border: 1px solid #D5D9E0; background: #FFFFFF; color: #4A5160"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
 </div>
+<div style="display: flex; align-items: center; gap: 4px; padding: 0 24px 0 12px; flex-wrap: wrap">
+<div role="tablist" aria-label="Lọc task" style="display: flex; gap: 4px"><button type="button" role="tab" aria-selected="true" style="height: 42px; padding: 0 12px; border: 0; background: transparent; white-space: nowrap; font: 600 13px Inter, sans-serif; color: #15171C; box-shadow: inset 0 -2px 0 #2F55D4">Task của tôi<span style="margin-left: 6px; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 8px; background: #EEF2FD; color: #2445B0">12</span></button><button type="button" role="tab" aria-selected="false" style="height: 42px; padding: 0 12px; border: 0; background: transparent; white-space: nowrap; font: 500 13px Inter, sans-serif; color: #4A5160; box-shadow: inset 0 -2px 0 transparent">Đến hạn<span style="margin-left: 6px; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 8px; background: #FFF3DC; color: #8A5200">3</span></button><button type="button" role="tab" aria-selected="false" style="height: 42px; padding: 0 12px; border: 0; background: transparent; white-space: nowrap; font: 500 13px Inter, sans-serif; color: #4A5160; box-shadow: inset 0 -2px 0 transparent">Cả sprint<span style="margin-left: 6px; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 8px; background: #EEF0F3; color: #4A5160">34</span></button></div>
+<div style="flex: 1"></div>
+<div style="display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: #646B78">Hiển thị<div role="group" aria-label="Kiểu xem" style="display: flex; gap: 2px; padding: 2px; background: #EEF0F3; border-radius: 7px"><button type="button" aria-pressed="true" style="display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border: 0; border-radius: 5px; background: #FFFFFF; font: 600 12px Inter, sans-serif; color: #15171C;box-shadow: 0 1px 2px rgba(21,23,28,.08)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 5h6M8 12h12M8 19h12M6 5v14"/></svg>Cây</button><button type="button" aria-pressed="false" style="display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border: 0; border-radius: 5px; background: transparent; font: 500 12px Inter, sans-serif; color: #4A5160"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Danh sách</button></div></div>
+</div>
+</header>
 
 <div style="flex: 1; display: flex; flex-wrap: wrap; gap: 0; min-height: 0">
 
@@ -113,14 +110,14 @@ a{color:#2F55D4;text-decoration:none}a:hover{color:#1F3FA8}
 
 <section aria-labelledby="d-h" style="animation: tp-fade .22s ease-out; flex: 1.3 1 520px; min-width: 0; padding: 22px 26px; display: flex; flex-direction: column; gap: 18px">
 <div style="display: flex; flex-direction: column; gap: 8px">
-<div style="display: flex; gap: 8px; align-items: center; font-size: 12px; color: #646B78"><span>PAY-400</span><span>›</span><span>PAY-410</span><span>›</span><span style="font-family: 'JetBrains Mono', monospace; color: #15171C; font-weight: 500">PAY-415</span></div>
+<div style="display: flex; gap: 8px; align-items: center; font-size: 12px; color: #646B78"><svg width="14" height="14" viewBox="0 0 24 24" role="img" aria-label="Jira"><path fill="#2684FF" fill-rule="evenodd" d="M11.3 1.9 1.9 11.3a1 1 0 0 0 0 1.4l9.4 9.4a1 1 0 0 0 1.4 0l9.4-9.4a1 1 0 0 0 0-1.4L12.7 1.9a1 1 0 0 0-1.4 0zM12 8.2 15.8 12 12 15.8 8.2 12z"/></svg><span>PAY-400</span><span>›</span><span>PAY-410</span><span>›</span><span style="font-family: 'JetBrains Mono', monospace; color: #15171C; font-weight: 500">PAY-415</span></div>
 <h2 id="d-h" style="margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em">API hoàn tiền một phần</h2>
 <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
 <span style="font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 10px; background: #EEF2FD; color: #2445B0">In Progress</span>
 <span style="font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 10px; background: #FDECEA; color: #B42318">Hạn 04/12 · quá hạn</span>
 <span style="font-size: 12px; color: #4A5160">Subtask · giao cho bạn</span>
 <div style="flex: 1"></div>
-<a href="#" style="display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 7px; border: 1px solid #D5D9E0; background: #FFFFFF; color: #15171C; font-weight: 500">Mở trên Jira
+<a href="#" style="display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 7px; border: 1px solid #D5D9E0; background: #FFFFFF; color: #15171C; font-weight: 500"><svg width="14" height="14" viewBox="0 0 24 24" role="img" aria-label="Jira"><path fill="#2684FF" fill-rule="evenodd" d="M11.3 1.9 1.9 11.3a1 1 0 0 0 0 1.4l9.4 9.4a1 1 0 0 0 1.4 0l9.4-9.4a1 1 0 0 0 0-1.4L12.7 1.9a1 1 0 0 0-1.4 0zM12 8.2 15.8 12 12 15.8 8.2 12z"/></svg>Mở trên Jira
 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg></a>
 </div>
 </div>
@@ -139,7 +136,7 @@ a{color:#2F55D4;text-decoration:none}a:hover{color:#1F3FA8}
 <div style="flex: 1; display: flex; flex-direction: column; gap: 8px">
 <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap"><a href="#" style="font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 500">!482</a><span>→</span><code style="font-family: 'JetBrains Mono', monospace; font-size: 12px">cr/PAY-400</code><span style="font-size: 11px; font-weight: 500; padding: 1px 7px; border-radius: 9px; background: #E5F4EC; color: #1F7A4D">Pipeline đạt</span><span style="font-size: 11px; font-weight: 500; padding: 1px 7px; border-radius: 9px; background: #EEF0F3; color: #3A404C">Không conflict</span></div>
 <div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 9px; background: #F7F4FD; border: 1px solid #E4DAF7">
-<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5B3BA8" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 14h.01M15 14h.01"/></svg>
+<svg width="20" height="20" viewBox="0 0 24 24" role="img" aria-label="LinearB" style="flex: none"><rect width="24" height="24" rx="6" fill="#6D4FD0"/><path d="M6.5 7v10h4.5M13 7h3a2.5 2.5 0 0 1 0 5h-3zm0 5h3.4a2.5 2.5 0 0 1 0 5H13z" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
 <span style="flex: 1"><b>3 comment LinearB chưa resolve</b><br><span style="font-size: 12px; color: #4A5160">2 lỗi tiềm ẩn · 1 gợi ý đặt tên</span></span>
 <a href="Review.dc.html" style="display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 7px; background: #5B3BA8; color: #FFFFFF; font-weight: 600">Xem &amp; AI sửa</a>
 </div>
