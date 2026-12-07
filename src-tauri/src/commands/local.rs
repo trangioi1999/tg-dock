@@ -1,8 +1,6 @@
 //! Things on this computer: local repos, agent CLIs and worktrees (all blocking work runs off the
 //! async runtime).
 
-use std::path::PathBuf;
-
 use serde_json::json;
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
@@ -82,11 +80,14 @@ pub async fn worktrees_usage(state: State<'_, AppState>) -> Result<WorktreeUsage
     blocking(move || usage(&root)).await
 }
 
-/// Removes every worktree no run holds. (Review runs keep theirs once they exist: see `held_worktrees`.)
+/// Removes every worktree no review run holds and that has no unpushed changes.
 #[tauri::command]
-pub async fn worktrees_clean(state: State<'_, AppState>) -> Result<CleanResult, UiError> {
+pub async fn worktrees_clean(
+    state: State<'_, AppState>,
+    runner: State<'_, crate::review::Runner>,
+) -> Result<CleanResult, UiError> {
     let config = state.config();
-    let keep = held_worktrees(&state);
+    let keep = runner.worktrees_in_use();
     let result =
         blocking(move || clean(&config.review.worktree_root, &keep, &config.repos)).await?;
     (state.log)(&format!(
@@ -96,9 +97,4 @@ pub async fn worktrees_clean(state: State<'_, AppState>) -> Result<CleanResult, 
         result.errors.len()
     ));
     Ok(result)
-}
-
-/// Worktrees that unfinished runs still use.
-fn held_worktrees(_state: &AppState) -> Vec<PathBuf> {
-    Vec::new()
 }

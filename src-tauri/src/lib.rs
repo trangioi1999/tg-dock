@@ -1,6 +1,7 @@
 //! tg-dock desktop app: Tauri shell around `tg-dock-core`.
 
 pub mod commands;
+pub mod review;
 pub mod secrets;
 pub mod state;
 
@@ -54,6 +55,8 @@ pub fn run() {
             );
             (state.log)(&format!("[app] tg-dock {} started", tg_dock_core::VERSION));
             app.manage(state);
+            let runner = review::setup(app.handle(), app.path().app_data_dir()?);
+            app.manage(runner);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -82,6 +85,14 @@ pub fn run() {
             commands::deploy::deploy_plan_job,
             commands::deploy::deploy_run_job,
             commands::deploy::deploy_presets_save,
+            commands::review::review_runs,
+            commands::review::review_start,
+            commands::review::review_approve,
+            commands::review::review_redo,
+            commands::review::review_pause,
+            commands::review::review_resume,
+            commands::review::review_cancel,
+            commands::review::review_dismiss,
             commands::local::pick_folder,
             commands::local::repos_scan,
             commands::local::repos_status,
@@ -92,6 +103,13 @@ pub fn run() {
             commands::system::app_info,
             commands::system::open_url,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tg-dock");
+        .build(tauri::generate_context!())
+        .expect("error while building tg-dock")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                if let Some(runner) = app.try_state::<review::Runner>() {
+                    review::shutdown(&runner);
+                }
+            }
+        });
 }

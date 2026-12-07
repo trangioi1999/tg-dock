@@ -26,7 +26,7 @@ fn usual_folders(home: &Path) -> Vec<PathBuf> {
     ]
 }
 
-fn is_executable(path: &Path) -> bool {
+pub fn is_executable(path: &Path) -> bool {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;

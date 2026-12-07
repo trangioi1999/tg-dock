@@ -135,3 +135,11 @@ pub fn build_review_fix_task(
     }
     lines.join("\n") + "\n"
 }
+
+/// First Jira-looking key (e.g. PAY-142) in the texts, in order.
+pub fn find_jira_key(texts: &[&str]) -> Option<String> {
+    let re = regex::Regex::new(r"\b([A-Z][A-Z0-9]+-\d+)\b").expect("valid regex");
+    texts
+        .iter()
+        .find_map(|t| re.captures(t).map(|c| c[1].to_string()))
+}

@@ -110,9 +110,15 @@ impl RunStore {
         if state.1 {
             return;
         }
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
+            // No runtime (app start-up): write now.
+            drop(state);
+            self.flush();
+            return;
+        };
         state.1 = true;
         let this = self.clone();
-        tokio::spawn(async move {
+        runtime.spawn(async move {
             tokio::time::sleep(SAVE_DELAY).await;
             this.flush();
         });

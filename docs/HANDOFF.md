@@ -33,7 +33,8 @@ Khoảng 75% khối lượng đã xong (tính theo cỡ S/M/L).
 | M8.2 agent/process.rs + prompt.rs (tham số, quote cmd, stream-json, timeout, cancel, kill cả cây) | xong | (xem log) |
 | M8.3 agent/runner.rs (ReviewFixRunner + trait ReviewFixHost, model ReviewRun/RunStatus) | xong | (xem log) |
 | M8.4 agent/store.rs + janitor.rs | xong | (xem log) |
-| **M8.5 lệnh review_* + màn Review LinearB** | **chưa** | — |
+| M8.5a phía Rust: `src-tauri/src/review.rs` (AppHost, setup/shutdown), lệnh `review_*`, sự kiện `runs://update` | xong | (xem log) |
+| **M8.5b màn Review LinearB (UI)** | **chưa** | — |
 | **M9 Tray, poll nền, thông báo, autostart** | **chưa** | — |
 | **M10 Icon, release.yml, version, README** | **chưa** | — |
 
@@ -138,7 +139,7 @@ Nguồn dữ liệu `linearb` đã có (`gitlab/linearb.rs` và `LinearbData { b
    - Khi app mở lại, run đang dở chuyển sang `paused`.
    - Janitor xóa worktree mồ côi.
    - Sau đó điền `held_worktrees()` trong `src-tauri/src/commands/local.rs` (hiện trả về rỗng) bằng các worktree của run còn sống.
-5. **M8.5 lệnh và màn hình:**
+5. ✅ **M8.5a (Rust) — ĐÃ XONG:** `src-tauri/src/review.rs`: `AppHost` (load_mr đọc MR + từng discussion, từ chối MR fork; confirm_push bằng hộp OS; reply+resolve), `setup()` (đọc `review-runs.json` trong app data dir → `restore_run` → `runner.restore`, janitor chạy nền), `shutdown()` gọi ở `RunEvent::Exit`. Lệnh: `review_runs`, `review_start(req:{projectId,mrIid,discussionIds,agent,model?})`, `review_approve(runId, replyAndResolve, squash) -> bool`, `review_redo(runId, extra)`, `review_pause/resume/cancel/dismiss(runId)`. Sự kiện `runs://update` mang `ReviewRun[]`. `worktrees_clean` giữ worktree của run. **Còn M8.5b (UI)** — ghi chú gốc:
    - Lệnh `review_start(mrRef, threadIds, agent, model)`, `review_runs`, `review_approve_push(runId)`, `review_cancel`, `review_retry`, `review_discard`. Sự kiện `runs://update`.
    - Màn `screens/Review.tsx`: danh sách MR có thread LinearB, chọn thread, chọn agent, chạy.
    - Màn chạy: log từng bước cùng `DiffView` của staged diff.

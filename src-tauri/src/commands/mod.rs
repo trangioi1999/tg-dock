@@ -4,6 +4,7 @@ pub mod board;
 pub mod deploy;
 pub mod local;
 pub mod mr;
+pub mod review;
 pub mod settings;
 pub mod system;
 
