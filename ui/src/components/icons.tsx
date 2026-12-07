@@ -91,6 +91,7 @@ const PATHS = {
   close: <path d="M4 4l8 8M12 4l-8 8" />,
   chevronDown: <path d="M4 6l4 4 4-4" />,
   chevronRight: <path d="M6 4l4 4-4 4" />,
+  arrowRight: <path d="M3 8h10M9.5 4.5L13 8l-3.5 3.5" />,
   calendar: (
     <>
       <rect x="2.5" y="3.5" width="11" height="10" rx="1" />

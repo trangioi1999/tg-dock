@@ -7,3 +7,7 @@ M2.5: done — mr.rs (454448b). Added UiErrorKind::Conflict for 409.
 M2.6: done — linearb.rs (0cd4c9e).
 M2.7: done — deploy.rs (9f8645b). Ruling: no tag → ahead=1 ("has new work"); compare failure → branch left out of ahead.
 M2.8: done — board.rs (21bbb6b). Ruling: per-source events instead of whole-board "state" event; sources mr+linearb added; linearb needs only gitlab (bot name always defaulted).
+M2 core extras: done — secrets.rs (redact, TokenProvider), logfile.rs (rotation), options.rs (bebff02).
+M3: done — Tauri app shell: AppState, keyring tokens, board/settings/system commands, open_url host check, capabilities (7fb09a9). Ruling: tokens kept as plain String (no secrecy crate) but redacted in logs.
+M4: done — UI foundation: api/events/store, mock api + fixtures, tokens.css/app.css, shared components, palette (b524a56). Ruling: links outside allowed hosts are copied instead of opened.
+M5.1: done — Tasks screen (tabs mine/due/sprint, tree/list, detail with my logs from sprint report, FTE today, Git by key, LinearB callout, newest pipeline, open MRs). Ruling: 'Bạn log' and FTE come from the sprint report (no extra worklog command); tasks screen also ensures the sprint source.

@@ -229,3 +229,45 @@ export function useMediaQuery(query: string): boolean {
   }, [query]);
   return matches;
 }
+
+/** useState kept in localStorage under `tg-dock.<key>`. */
+export function usePersistentState<T>(key: string, initial: T): [T, (v: T) => void] {
+  const storageKey = `tg-dock.${key}`;
+  const [value, setValue] = useState<T>(() => {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      return raw === null ? initial : (JSON.parse(raw) as T);
+    } catch {
+      return initial;
+    }
+  });
+  const set = (v: T) => {
+    setValue(v);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(v));
+    } catch {
+      /* storage full or disabled: keep it in memory */
+    }
+  };
+  return [value, set];
+}
+
+/** Calls `onFocus` with the id the palette asked to show (now, or when it is asked later). */
+export function useFocusRequest(kind: "task" | "mr" | "deploy", onFocus: (id: string) => void): void {
+  useEffect(() => {
+    const key = `tg-dock.focus.${kind}`;
+    const pending = sessionStorage.getItem(key);
+    if (pending) {
+      sessionStorage.removeItem(key);
+      onFocus(pending);
+    }
+    const listener = (e: Event) => {
+      const detail = (e as CustomEvent<{ kind: string; id: string }>).detail;
+      if (detail.kind !== kind) return;
+      sessionStorage.removeItem(key);
+      onFocus(detail.id);
+    };
+    window.addEventListener("tg-dock:focus", listener);
+    return () => window.removeEventListener("tg-dock:focus", listener);
+  }, [kind]);
+}

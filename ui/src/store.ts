@@ -11,7 +11,7 @@ import { api, asUiError } from "./api";
 export type Screen = "tasks" | "mr" | "sprint" | "deploy" | "review" | "settings" | "onboarding";
 
 export const SCREENS: { id: Exclude<Screen, "settings" | "onboarding">; label: string; sources: SourceId[] }[] = [
-  { id: "tasks", label: "Công việc", sources: ["jira", "gitlab"] },
+  { id: "tasks", label: "Công việc", sources: ["jira", "gitlab", "sprint"] },
   { id: "mr", label: "Merge Request", sources: ["mr"] },
   { id: "sprint", label: "Sprint", sources: ["sprint"] },
   { id: "deploy", label: "Deploy", sources: ["deploy"] },
