@@ -15,7 +15,9 @@ use tg_dock_core::worktrees::{clean, usage, CleanResult, WorktreeUsage};
 use super::ui_error;
 use crate::state::{AppState, PatchResult};
 
-async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T, UiError> {
+pub(crate) async fn blocking<T: Send + 'static>(
+    f: impl FnOnce() -> T + Send + 'static,
+) -> Result<T, UiError> {
     tauri::async_runtime::spawn_blocking(f)
         .await
         .map_err(|e| ui_error(UiErrorKind::Http, format!("Tác vụ nền lỗi: {e}")))

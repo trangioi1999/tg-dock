@@ -10,7 +10,8 @@ use tg_dock_core::board::{BoardDeps, BoardEvent, BoardService};
 use tg_dock_core::config::{validate_patch, Config, ConfigStore};
 use tg_dock_core::http::{Log, Transport};
 use tg_dock_core::logfile::LogFile;
-use tg_dock_core::models::SourceId;
+use tg_dock_core::models::{BatchTagPlan, JobPlan, SourceId, TagPlan};
+use tg_dock_core::plans::PlanStore;
 use tg_dock_core::secrets::{current_secrets, redact, TokenKind, TokenProvider};
 use ts_rs::TS;
 
@@ -45,6 +46,14 @@ pub struct PatchResult {
     pub field_errors: std::collections::BTreeMap<String, String>,
 }
 
+/// A deploy write waiting for the user's confirmation (kept 5 minutes).
+#[derive(Debug, Clone)]
+pub enum DeployPlan {
+    Tag(TagPlan),
+    Batch(BatchTagPlan),
+    Job(JobPlan),
+}
+
 pub struct AppPaths {
     pub config_file: PathBuf,
     pub log_file: PathBuf,
@@ -57,6 +66,7 @@ pub struct AppState {
     pub board: BoardService,
     pub log: Log,
     pub paths: AppPaths,
+    pub plans: PlanStore<DeployPlan>,
 }
 
 /// Sources whose data depends on a settings key.
@@ -116,6 +126,7 @@ impl AppState {
             board,
             log,
             paths,
+            plans: PlanStore::default(),
         }
     }
 

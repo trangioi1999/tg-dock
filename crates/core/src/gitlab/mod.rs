@@ -6,5 +6,6 @@ pub mod deploy;
 pub mod linearb;
 pub mod mapper;
 pub mod mr;
+pub mod watch;
 
 pub use client::GitLabClient;

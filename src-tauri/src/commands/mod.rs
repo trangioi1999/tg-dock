@@ -1,6 +1,7 @@
 //! Tauri commands. Each returns `Result<T, UiError>`; the logic lives in `state` and the core.
 
 pub mod board;
+pub mod deploy;
 pub mod local;
 pub mod mr;
 pub mod settings;

@@ -983,6 +983,32 @@ pub struct TagResult {
     pub error: Option<UiError>,
 }
 
+/// Progress of the pipeline of a tag tg-dock just created (event `deploy://watch`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct TagWatch {
+    pub component: String,
+    pub project: String,
+    pub tag: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub pipeline: Option<PipelineRef>,
+    /// The pipeline finished (or waits for a manual job).
+    pub done: bool,
+    /// 15 minutes passed without it finishing.
+    pub timed_out: bool,
+}
+
+/// What a plan command returns: the plan and the id to run it with (valid 5 minutes).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Planned<T> {
+    pub plan_id: String,
+    pub plan: T,
+}
+
 /// A job action checked against GitLab right before asking the user.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
