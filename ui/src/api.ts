@@ -6,7 +6,15 @@ import type { AgentDetect } from "./bindings/AgentDetect";
 import type { AppInfo } from "./bindings/AppInfo";
 import type { BoardOption } from "./bindings/BoardOption";
 import type { BoardState } from "./bindings/BoardState";
+import type { BatchTagPlan } from "./bindings/BatchTagPlan";
+import type { Bump } from "./bindings/Bump";
 import type { CleanResult } from "./bindings/CleanResult";
+import type { DeployPreset } from "./bindings/DeployPreset";
+import type { JobAction } from "./bindings/JobAction";
+import type { JobPlan } from "./bindings/JobPlan";
+import type { Planned } from "./bindings/Planned";
+import type { TagPlan } from "./bindings/TagPlan";
+import type { TagResult } from "./bindings/TagResult";
 import type { ImportResult } from "./bindings/ImportResult";
 import type { ConnectionCheck } from "./bindings/ConnectionCheck";
 import type { MrDetail } from "./bindings/MrDetail";
@@ -41,6 +49,13 @@ export interface Commands {
   mr_comment: [{ projectId: number; iid: number; body: string }, null];
   mr_resolve: [{ projectId: number; iid: number; discussionId: string }, null];
   mr_open_in_ide: [{ projectId: number; iid: number }, string];
+  deploy_plan_tag: [{ component: string; branch: string; bump: Bump }, Planned<TagPlan>];
+  deploy_create_tag: [{ planId: string }, TagResult | null];
+  deploy_plan_batch: [{ components: string[]; branch: string; bump: Bump }, Planned<BatchTagPlan>];
+  deploy_create_batch: [{ planId: string }, TagResult[]];
+  deploy_plan_job: [{ component: string; jobId: number; action: JobAction }, Planned<JobPlan>];
+  deploy_run_job: [{ planId: string }, boolean];
+  deploy_presets_save: [{ presets: DeployPreset[] }, PatchResult];
   import_taskpilot: [{}, ImportResult];
   pick_folder: [{}, string | null];
   repos_scan: [{ dir: string }, RepoCandidate[]];
@@ -102,6 +117,13 @@ export const api = {
   mrComment: (projectId: number, iid: number, body: string) => call("mr_comment", { projectId, iid, body }),
   mrResolve: (projectId: number, iid: number, discussionId: string) => call("mr_resolve", { projectId, iid, discussionId }),
   mrOpenInIde: (projectId: number, iid: number) => call("mr_open_in_ide", { projectId, iid }),
+  deployPlanTag: (component: string, branch: string, bump: Bump) => call("deploy_plan_tag", { component, branch, bump }),
+  deployCreateTag: (planId: string) => call("deploy_create_tag", { planId }),
+  deployPlanBatch: (components: string[], branch: string, bump: Bump) => call("deploy_plan_batch", { components, branch, bump }),
+  deployCreateBatch: (planId: string) => call("deploy_create_batch", { planId }),
+  deployPlanJob: (component: string, jobId: number, action: JobAction) => call("deploy_plan_job", { component, jobId, action }),
+  deployRunJob: (planId: string) => call("deploy_run_job", { planId }),
+  deployPresetsSave: (presets: DeployPreset[]) => call("deploy_presets_save", { presets }),
   importTaskpilot: () => call("import_taskpilot", {}),
   pickFolder: () => call("pick_folder", {}),
   reposScan: (dir: string) => call("repos_scan", { dir }),

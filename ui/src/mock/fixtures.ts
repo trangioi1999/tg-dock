@@ -230,12 +230,16 @@ function component(name: string, project: string, tag: [number, number, number] 
 }
 
 export function deployComponents(): DeployComponent[] {
+  const none = [{ branch: "develop", commits: 0 }, { branch: "master", commits: 0 }];
   return [
-    component("payment", "bb/payment-service", [0, 2, 10], { icon: "card", color: "#E2621F" }),
-    component("gateway", "bb/payment-gateway", [1, 4, 2], { icon: "shield", color: "#6D4FD0", pipeline: { status: "running", rawStatus: "running" }, stages: stages([["build", "success"], ["dev", "running"], ["uat", "created"]]) }),
-    component("refund-worker", "bb/refund-worker", [0, 1, 29], { icon: "bolt", color: "#0E8F86", ahead: [{ branch: "develop", commits: 0 }, { branch: "master", commits: 0 }] }),
-    component("inventory", "bb/ops/inventory", [0, 9, 3], { icon: "database", color: "#12A06A", pipeline: { status: "failed", rawStatus: "failed" }, stages: stages([["build", "success"], ["dev", "failed"]]) }),
-    component("stock-sync", "bb/ops/stock-sync", null, { icon: "cloud", color: "#0369A1", ahead: [{ branch: "develop", commits: 1 }] }),
+    component("payment", "bb/payment/payment-service", [0, 2, 10], { icon: "card", color: "#E2621F", ahead: [{ branch: "develop", commits: 5 }, { branch: "master", commits: 0 }], stages: stages([["build", "success"], ["dev", "running"], ["uat", "created"], ["prod", "created"]]), pipeline: { status: "running", rawStatus: "running" } }),
+    component("gateway", "bb/payment/api-gateway", [1, 4, 2], { icon: "shield", color: "#0E8F86", pipeline: { status: "failed", rawStatus: "failed" }, stages: stages([["build", "success"], ["dev", "failed"], ["uat", "created"], ["prod", "created"]]) }),
+    component("refund-worker", "bb/payment/refund-worker", [0, 1, 29], { icon: "bolt", color: "#C2410C", ahead: none, stages: stages([["build", "success"], ["dev", "success"], ["uat", "success"], ["prod", "manual"]]) }),
+    component("inventory", "bb/core/inventory-service", [0, 9, 3], { icon: "database", color: "#12A06A", ahead: [{ branch: "develop", commits: 4 }, { branch: "master", commits: 1 }], stages: stages([["build", "success"], ["dev", "success"], ["uat", "success"], ["prod", "success"]]) }),
+    component("host", "bb/core/host-service", [0, 2, 2], { icon: "server", color: "#2F6BFF", ahead: [{ branch: "develop", commits: 7 }, { branch: "master", commits: 0 }] }),
+    component("auth", "bb/core/auth-service", [4, 0, 3], { icon: "lock", color: "#6D4FD0", ahead: none, stages: stages([["build", "success"], ["dev", "success"], ["uat", "success"], ["prod", "success"]]) }),
+    component("admin-web", "bb/web/admin-web", [2, 0, 9], { icon: "globe", color: "#0369A1", ahead: [{ branch: "develop", commits: 6 }, { branch: "master", commits: 0 }], stages: stages([["build", "success"], ["dev", "success"], ["uat", "success"], ["prod", "success"]]) }),
+    component("stock-sync", "bb/ops/stock-sync", null, { icon: "cloud", color: "#BE185D", ahead: [{ branch: "develop", commits: 1 }] }),
   ];
 }
 

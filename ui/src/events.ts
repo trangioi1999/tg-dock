@@ -2,10 +2,12 @@
 
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { SourceChange } from "./bindings/SourceChange";
+import type { TagWatch } from "./bindings/TagWatch";
 import { isTauri } from "./api";
 
 export interface EventPayloads {
   "board://state": SourceChange;
+  "deploy://watch": TagWatch;
   "app://navigate": { screen: string; params?: Record<string, string> };
 }
 

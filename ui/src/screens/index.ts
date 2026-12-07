@@ -15,3 +15,6 @@ registerScreen("onboarding", Onboarding);
 import { MergeRequests } from "./MergeRequests";
 
 registerScreen("mr", MergeRequests);
+import { Deploy } from "./Deploy";
+
+registerScreen("deploy", Deploy);

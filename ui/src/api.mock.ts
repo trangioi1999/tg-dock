@@ -8,6 +8,7 @@ import type { SourceId } from "./bindings/SourceId";
 import type { SourceState } from "./bindings/SourceState";
 import { emitLocal } from "./events";
 import * as fx from "./mock/fixtures";
+import { nextTag } from "./lib/deploy";
 
 export interface MockOptions {
   empty?: boolean;
@@ -36,6 +37,30 @@ export function createMock(options: MockOptions = {}): Handler {
   const idle = { status: "idle" as const };
   const state: BoardState = { jira: idle, gitlab: idle, mr: idle, linearb: idle, sprint: idle, deploy: idle, context: full.context };
   const loaded = new Set<SourceId>();
+  const plans = new Map<string, unknown>();
+  let planSeq = 0;
+  const tagPlanOf = (c: ReturnType<typeof fx.deployComponents>[number], branch: string, bump: "patch" | "minor" | "major") => {
+    const b = c.branches.find((x) => x.name === branch);
+    const plan = {
+      component: c.name,
+      project: c.project,
+      tagPrefix: c.tagPrefix,
+      branch,
+      sha: b?.sha ?? "",
+      shortSha: b?.shortSha ?? "",
+      commitTitle: b?.title ?? "",
+      previousTag: c.latestTag,
+      tagName: nextTag(c, bump),
+    };
+    plans.set(`plan-${planSeq + 1}`, plan);
+    return plan;
+  };
+  const fakeWatch = (component: string, project: string, tag: string) => {
+    const steps = ["pending", "running", "success"] as const;
+    steps.forEach((status, i) =>
+      setTimeout(() => emitLocal("deploy://watch", { component, project, tag, pipeline: { status, rawStatus: status }, done: status === "success", timedOut: false }), (i + 1) * 1500),
+    );
+  };
 
   const configured = (s: SourceId) => (s === "jira" || s === "sprint" ? tokens.jira && !!config.jira.baseUrl : tokens.gitlab);
   const set = (source: SourceId, next: SourceState<unknown>) => {
@@ -128,6 +153,63 @@ export function createMock(options: MockOptions = {}): Handler {
     worktrees_usage: () => ({ root: config.review.worktreeRoot, count: 3, bytes: 412_000_000 }),
     worktrees_clean: async () => (await sleep(delay), { removed: 3, kept: 0, freedBytes: 412_000_000, errors: [] }),
     app_info: () => ({ version: "0.1.0", os: "macos", configPath: "config.json", logPath: "tg-dock.log" }),
+    deploy_plan_tag: async ({ component, branch, bump }) => {
+      await sleep(delay);
+      const c = fx.deployComponents().find((x) => x.name === component);
+      if (!c) throw { kind: "config", message: `Không có component "${component}".` };
+      return { planId: `plan-${++planSeq}`, plan: tagPlanOf(c, branch, bump) };
+    },
+    deploy_create_tag: async ({ planId }) => {
+      await sleep(delay);
+      const plan = plans.get(planId) as ReturnType<typeof tagPlanOf> | undefined;
+      if (!plan) throw { kind: "conflict", message: "Kế hoạch này không còn. Hãy làm lại." };
+      plans.delete(planId);
+      fakeWatch(plan.component, plan.project, plan.tagName);
+      return { component: plan.component, tagName: plan.tagName, ok: true };
+    },
+    deploy_plan_batch: async ({ components, branch, bump }) => {
+      await sleep(delay);
+      const all = fx.deployComponents().filter((c) => components.includes(c.name));
+      const items = all.filter((c) => (c.ahead.find((a) => a.branch === branch)?.commits ?? 0) > 0).map((c) => tagPlanOf(c, branch, bump));
+      const skipped = all.filter((c) => !items.some((i) => i.component === c.name)).map((c) => ({ component: c.name, reason: "Không có commit mới so với tag mới nhất." }));
+      const plan = { branch, bump, items, skipped };
+      const planId = `plan-${++planSeq}`;
+      plans.set(planId, plan);
+      return { planId, plan };
+    },
+    deploy_create_batch: async ({ planId }) => {
+      const plan = plans.get(planId) as { items: ReturnType<typeof tagPlanOf>[] } | undefined;
+      if (!plan) throw { kind: "conflict", message: "Kế hoạch này không còn. Hãy làm lại." };
+      plans.delete(planId);
+      const out = [];
+      for (const [i, item] of plan.items.entries()) {
+        await sleep(delay);
+        const ok = i !== 1 || plan.items.length < 3;
+        if (ok) fakeWatch(item.component, item.project, item.tagName);
+        out.push({ component: item.component, tagName: item.tagName, ok, error: ok ? undefined : { kind: "conflict" as const, message: `Nhánh ${item.branch} vừa có commit mới; chưa tạo ${item.tagName}.` } });
+      }
+      return out;
+    },
+    deploy_plan_job: async ({ component, jobId, action }) => {
+      await sleep(delay);
+      const c = fx.deployComponents().find((x) => x.name === component)!;
+      const stage = c.stages?.find((st) => st.jobs.some((j) => j.id === jobId));
+      const job = stage?.jobs.find((j) => j.id === jobId);
+      if (!stage || !job) throw { kind: "conflict", message: "Job không còn trong pipeline mới nhất. Hãy làm mới." };
+      const plan = { component, project: c.project, tag: c.latestTag ?? "", jobId, jobName: job.name, stage: stage.name, action };
+      const planId = `plan-${++planSeq}`;
+      plans.set(planId, plan);
+      return { planId, plan };
+    },
+    deploy_run_job: async ({ planId }) => {
+      await sleep(delay);
+      if (!plans.delete(planId)) throw { kind: "conflict", message: "Kế hoạch này không còn. Hãy làm lại." };
+      return true;
+    },
+    deploy_presets_save: ({ presets }) => {
+      config = { ...config, deploy: { ...config.deploy, presets } };
+      return { errors: [], fieldErrors: {} };
+    },
     mr_detail: async ({ projectId, iid }) => {
       await sleep(delay);
       const lists = (state.mr.data ?? fx.mrLists()) as ReturnType<typeof fx.mrLists>;
