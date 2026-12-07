@@ -1,0 +1,19 @@
+[package]
+name = "tg-dock-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "tg_dock_core"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+chrono.workspace = true
+regex.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

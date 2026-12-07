@@ -1,0 +1,5 @@
+//! tg-dock-core: business logic shared by the tg-dock app (and later the bot).
+//! No dependency on Tauri or any UI code.
+
+/// Version of the core crate.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
