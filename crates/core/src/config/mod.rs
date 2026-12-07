@@ -29,6 +29,8 @@ pub const DEFAULT_JQL: &str =
 
 pub const DEFAULT_GITLAB_URL: &str = "https://gitlab.com";
 pub const DEFAULT_LINEARB_BOT: &str = "linearb-bot";
+/// Editors "Mở trong IDE" can use.
+pub const IDES: &[&str] = &["code", "cursor", "kiro", "default"];
 pub const DEFAULT_WORKTREE_ROOT: &str = "~/.tg-dock/worktrees";
 
 const DEFAULT_WORK_DAYS: [WeekdayId; 5] = [
@@ -182,6 +184,8 @@ pub struct ReviewConfig {
     /// GitLab username of the LinearB bot.
     pub linearb_bot: String,
     pub worktree_root: String,
+    /// Editor "Mở trong IDE" uses: code, cursor, kiro, or "default" (the OS default app).
+    pub ide: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -365,6 +369,9 @@ impl Config {
                 worktree_root: str_of(get("review.worktreeRoot"))
                     .filter(|s| !s.is_empty())
                     .unwrap_or_else(|| DEFAULT_WORKTREE_ROOT.to_string()),
+                ide: str_of(get("review.ide"))
+                    .filter(|s| IDES.contains(&s.as_str()))
+                    .unwrap_or_else(|| "code".to_string()),
             },
             agent: AgentConfig {
                 default_agent: if get("agent.default").as_str() == Some("kiro") {

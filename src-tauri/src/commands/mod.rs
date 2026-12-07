@@ -2,6 +2,7 @@
 
 pub mod board;
 pub mod local;
+pub mod mr;
 pub mod settings;
 pub mod system;
 

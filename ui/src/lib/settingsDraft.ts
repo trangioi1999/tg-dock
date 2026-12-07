@@ -22,6 +22,7 @@ export const DRAFT_KEYS = [
   "repos",
   "review.linearbBot",
   "review.worktreeRoot",
+  "review.ide",
   "agent.default",
   "agent.maxParallel",
   "agent.timeoutMinutes",

@@ -213,3 +213,81 @@ fn measures_and_cleans_worktrees() {
         0
     );
 }
+
+#[test]
+fn creates_and_updates_mr_worktrees() {
+    use tg_dock_core::git::{ensure_branch_worktree, project_slug};
+    let tmp = tempfile::tempdir().unwrap();
+    let remote = tmp.path().join("remote.git");
+    fs::create_dir_all(&remote).unwrap();
+    git(&["init", "-q", "--bare"], &remote).unwrap();
+    let author = tmp.path().join("author");
+    git(
+        &[
+            "clone",
+            "-q",
+            remote.to_str().unwrap(),
+            author.to_str().unwrap(),
+        ],
+        tmp.path(),
+    )
+    .unwrap();
+    let commit = |dir: &Path, msg: &str| {
+        fs::write(dir.join("f.txt"), msg).unwrap();
+        git(&["add", "."], dir).unwrap();
+        git(
+            &[
+                "-c",
+                "user.email=a@b",
+                "-c",
+                "user.name=a",
+                "commit",
+                "-q",
+                "-m",
+                msg,
+            ],
+            dir,
+        )
+        .unwrap();
+    };
+    commit(&author, "one");
+    git(
+        &["push", "-q", "origin", "HEAD:refs/heads/feature/x"],
+        &author,
+    )
+    .unwrap();
+
+    let mine = tmp.path().join("mine");
+    git(
+        &[
+            "clone",
+            "-q",
+            remote.to_str().unwrap(),
+            mine.to_str().unwrap(),
+        ],
+        tmp.path(),
+    )
+    .unwrap();
+    let dir = tmp
+        .path()
+        .join("wt")
+        .join(project_slug("bb/app"))
+        .join("mr-7");
+    ensure_branch_worktree(&mine, &dir, "feature/x", "tg-dock/mr-7").unwrap();
+    assert_eq!(fs::read_to_string(dir.join("f.txt")).unwrap(), "one");
+
+    commit(&author, "two");
+    git(
+        &["push", "-q", "origin", "HEAD:refs/heads/feature/x"],
+        &author,
+    )
+    .unwrap();
+    ensure_branch_worktree(&mine, &dir, "feature/x", "tg-dock/mr-7").unwrap();
+    assert_eq!(fs::read_to_string(dir.join("f.txt")).unwrap(), "two");
+
+    assert!(
+        ensure_branch_worktree(&mine, &tmp.path().join("wt/other"), "nope", "tg-dock/mr-8")
+            .is_err()
+    );
+    assert_eq!(project_slug("bb/platform/app"), "bb-platform-app");
+}

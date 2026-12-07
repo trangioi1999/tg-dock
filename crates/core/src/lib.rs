@@ -11,6 +11,7 @@ pub mod fte;
 pub mod git;
 pub mod gitlab;
 pub mod http;
+pub mod ide;
 pub mod jira;
 pub mod logfile;
 pub mod models;

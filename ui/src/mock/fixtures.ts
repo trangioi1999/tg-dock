@@ -270,7 +270,7 @@ export function config(): Config {
       presets: [{ name: "Thanh toán", components: ["payment", "gateway", "refund-worker"] }],
     },
     repos: [{ path: "~/code/payment-service", project: "bb/payment-service" }],
-    review: { linearbBot: "linearb-bot", worktreeRoot: "~/.tg-dock/worktrees" },
+    review: { linearbBot: "linearb-bot", worktreeRoot: "~/.tg-dock/worktrees", ide: "code" },
     agent: {
       default: "claude",
       timeoutMinutes: 20,

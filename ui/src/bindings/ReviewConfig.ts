@@ -4,4 +4,8 @@ export type ReviewConfig = {
 /**
  * GitLab username of the LinearB bot.
  */
-linearbBot: string, worktreeRoot: string, };
+linearbBot: string, worktreeRoot: string, 
+/**
+ * Editor "Mở trong IDE" uses: code, cursor, kiro, or "default" (the OS default app).
+ */
+ide: string, };

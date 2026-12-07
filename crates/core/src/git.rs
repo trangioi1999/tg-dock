@@ -89,3 +89,61 @@ pub fn remote_host(url: &str) -> Option<String> {
         .host_str()
         .map(|h| h.to_lowercase())
 }
+
+/// "bb/payment-service" → "bb-payment-service" (a folder name).
+pub fn project_slug(project: &str) -> String {
+    project
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.' {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect::<String>()
+        .trim_matches('-')
+        .to_string()
+}
+
+/// A worktree at `dir` on local branch `local` that follows `origin/<source>`: created from a fresh
+/// fetch, or brought up to date with `pull --ff-only` when it is already there.
+pub fn ensure_branch_worktree(
+    repo: &Path,
+    dir: &Path,
+    source: &str,
+    local: &str,
+) -> Result<(), GitError> {
+    if dir.join(".git").exists() {
+        git(&["pull", "--ff-only", "--quiet"], dir).map_err(|e| {
+            GitError::new(format!(
+                "Không cập nhật được worktree {} (pull --ff-only): {}",
+                dir.display(),
+                e.message
+            ))
+        })?;
+        return Ok(());
+    }
+    git(&["fetch", "--quiet", "origin", source], repo)?;
+    if let Some(parent) = dir.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| {
+            GitError::new(format!("Không tạo được thư mục {}: {e}", parent.display()))
+        })?;
+    }
+    let dir_s = dir.to_string_lossy();
+    let start = format!("origin/{source}");
+    git(
+        &["worktree", "add", "--quiet", "-B", local, &dir_s, &start],
+        repo,
+    )?;
+    git(
+        &[
+            "branch",
+            "--quiet",
+            &format!("--set-upstream-to={start}"),
+            local,
+        ],
+        dir,
+    )?;
+    Ok(())
+}

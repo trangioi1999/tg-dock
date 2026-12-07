@@ -45,6 +45,7 @@ pub const PATCH_KEYS: &[&str] = &[
     "repos",
     "review.linearbBot",
     "review.worktreeRoot",
+    "review.ide",
     "agent.default",
     "agent.maxParallel",
     "agent.timeoutMinutes",
@@ -391,6 +392,10 @@ fn check(key: &str, v: &Value) -> Checked {
             .filter(|s| !s.is_empty())
             .map(|s| json!(s))
             .ok_or("Thư mục worktree không được để trống."),
+        "review.ide" => match v.as_str() {
+            Some(s) if super::IDES.contains(&s) => Ok(json!(s)),
+            _ => Err("IDE không hợp lệ."),
+        },
         "agent.default" => match v.as_str() {
             Some(s @ ("claude" | "kiro")) => Ok(json!(s)),
             _ => Err("Agent không hợp lệ."),
