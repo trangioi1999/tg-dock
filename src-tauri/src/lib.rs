@@ -4,6 +4,7 @@ pub mod commands;
 pub mod review;
 pub mod secrets;
 pub mod state;
+pub mod system;
 
 use std::sync::Arc;
 
@@ -16,24 +17,30 @@ use crate::state::{AppPaths, AppState};
 /// Event carrying one source's new state (`SourceChange`).
 pub const BOARD_EVENT: &str = "board://state";
 
-fn show_main(app: &tauri::AppHandle) {
-    if let Some(w) = app.get_webview_window("main") {
-        let _ = w.unminimize();
-        let _ = w.show();
-        let _ = w.set_focus();
-    }
-}
-
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         // Must be first: a second launch only brings the running window forward.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            show_main(app)
+            system::show_main(app)
         }))
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        // Visibility is not restored: the window starts hidden when launched at login.
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(
+                    tauri_plugin_window_state::StateFlags::all()
+                        & !tauri_plugin_window_state::StateFlags::VISIBLE,
+                )
+                .build(),
+        )
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec![system::HIDDEN_ARG]),
+        ))
+        .on_window_event(system::on_window_event)
         .setup(|app| {
             let config_dir = app.path().app_config_dir()?;
             let log_dir = app.path().app_log_dir()?;
@@ -45,6 +52,7 @@ pub fn run() {
             let on_event = Arc::new(move |event: BoardEvent| {
                 if let BoardEvent::Source(change) = event {
                     let _ = handle.emit(BOARD_EVENT, &*change);
+                    system::on_board_event(&handle, &change);
                 }
             });
             let state = AppState::new(
@@ -55,8 +63,11 @@ pub fn run() {
             );
             (state.log)(&format!("[app] tg-dock {} started", tg_dock_core::VERSION));
             app.manage(state);
+            app.manage(system::SystemState::default());
             let runner = review::setup(app.handle(), app.path().app_data_dir()?);
+            let runs = runner.list();
             app.manage(runner);
+            system::setup(app.handle(), runs);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -105,11 +116,15 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .expect("error while building tg-dock")
-        .run(|app, event| {
-            if let tauri::RunEvent::Exit = event {
+        .run(|app, event| match event {
+            tauri::RunEvent::Exit => {
                 if let Some(runner) = app.try_state::<review::Runner>() {
                     review::shutdown(&runner);
                 }
             }
+            // macOS: clicking the Dock icon while the window is hidden.
+            #[cfg(target_os = "macos")]
+            tauri::RunEvent::Reopen { .. } => system::show_main(app),
+            _ => {}
         });
 }

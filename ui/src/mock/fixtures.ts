@@ -285,7 +285,7 @@ export function config(): Config {
     },
     ui: { theme: "system" },
     system: { tray: true, launchAtLogin: false, pollMinutes: 10 },
-    notify: { linearbNew: true, agentDone: true, tagPipelineFailed: true },
+    notify: { linearbNew: true, agentDone: true, tagPipelineFailed: true, mrReviewNew: true },
   };
 }
 

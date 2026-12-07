@@ -246,6 +246,8 @@ pub struct NotifyConfig {
     pub linearb_new: bool,
     pub agent_done: bool,
     pub tag_pipeline_failed: bool,
+    /// A new MR waits for my review.
+    pub mr_review_new: bool,
 }
 
 /// The whole `config.json`. Serializing it gives the file format; `from_value` reads it back.
@@ -416,6 +418,7 @@ impl Config {
                 linearb_new: bool_or(get("notify.linearbNew"), true),
                 agent_done: bool_or(get("notify.agentDone"), true),
                 tag_pipeline_failed: bool_or(get("notify.tagPipelineFailed"), true),
+                mr_review_new: bool_or(get("notify.mrReviewNew"), true),
             },
         }
     }

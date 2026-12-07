@@ -1013,6 +1013,7 @@ function SystemTab({ view, d }: { view: SettingsView; d: Draft }) {
         <Toggle k="notify.linearbNew" d={d} label="Báo khi có comment LinearB mới trên MR của bạn" />
         <Toggle k="notify.agentDone" d={d} label="Báo khi agent sửa xong" />
         <Toggle k="notify.tagPipelineFailed" d={d} label="Báo khi pipeline của tag vừa tạo bị lỗi" />
+        <Toggle k="notify.mrReviewNew" d={d} label="Báo khi có MR mới cần bạn review" />
       </section>
       <section class="card card-pad stack-8" aria-labelledby="s-about">
         <h2 id="s-about" class="card-title">

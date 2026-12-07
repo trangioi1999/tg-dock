@@ -34,6 +34,7 @@ export const DRAFT_KEYS = [
   "notify.linearbNew",
   "notify.agentDone",
   "notify.tagPipelineFailed",
+  "notify.mrReviewNew",
 ] as const;
 
 export type DraftKey = (typeof DRAFT_KEYS)[number];

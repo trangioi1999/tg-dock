@@ -1,6 +1,7 @@
 import { useEffect } from "preact/hooks";
 import { api, asUiError, isTauri } from "./api";
-import { Palette } from "./components/Palette";
+import { Palette, focusItem } from "./components/Palette";
+import { resolveNavigate } from "./lib/nav";
 import { ErrorBox } from "./components/common";
 import { Rail, Toasts } from "./components/layout";
 import { on } from "./events";
@@ -38,7 +39,12 @@ export function App() {
     const off = installShortcuts();
     let unlisten: (() => void) | undefined;
     void on("board://state", applySourceChange).then((u) => (unlisten = u));
-    void on("app://navigate", (p) => navigate(p.screen as Screen)).then((u) => {
+    void on("app://navigate", (p) => {
+      const target = resolveNavigate(p);
+      if (!target) return;
+      navigate(target.screen);
+      if (target.focus) focusItem(target.focus.kind, target.focus.id);
+    }).then((u) => {
       const prev = unlisten;
       unlisten = () => (prev?.(), u());
     });

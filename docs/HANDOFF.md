@@ -1,7 +1,7 @@
 # HANDOFF — tg-dock (làm tiếp roadmap M8 → M10)
 
 > Viết cho người, hoặc phiên Claude khác, sẽ làm tiếp. Đọc hết file này trước khi đụng vào code.
-> Cập nhật lần cuối: sau commit M8.5c (màn Review LinearB). Nhật ký chi tiết từng mục nằm ở `.superpowers/progress-all.md`.
+> Cập nhật lần cuối: sau commit M9 (tray, poll nền, thông báo, autostart). Nhật ký chi tiết từng mục nằm ở `.superpowers/progress-all.md`.
 
 ## 1. Bối cảnh
 
@@ -36,8 +36,8 @@ Khoảng 75% khối lượng đã xong (tính theo cỡ S/M/L).
 | M8.5a phía Rust: `src-tauri/src/review.rs` (AppHost, setup/shutdown), lệnh `review_*`, sự kiện `runs://update` | xong | (xem log) |
 | M8.5b UI — nền tảng: api `review*`, sự kiện `runs://update` → signal `reviewRuns` (store.ts, nạp ở app.tsx), mock chạy giả cả luồng, `lib/review.ts` + test, `focusItem("review")` | xong | (xem log) |
 | M8.5c `screens/Review.tsx` (màn danh sách + màn chạy + hộp push) | xong | (xem log) |
-| **M9 Tray, poll nền, thông báo, autostart** | **CHƯA — làm tiếp ở đây** | — |
-| **M10 Icon, release.yml, version, README** | **chưa** | — |
+| M9 Tray, poll nền, thông báo, autostart | xong (chưa thử tay trên macOS/Windows) | (xem log) |
+| **M10 Icon, release.yml, version, README** | **CHƯA — làm tiếp ở đây** | — |
 
 ## 3. Chạy và kiểm tra
 
@@ -74,7 +74,8 @@ cd /home/user/tg-dock/ui && npx tsc --noEmit -p . && npx vitest run && npm run b
 - **`src-tauri` (tg-dock-app, lib `tg_dock_app_lib`):**
   - `state.rs`: AppState gồm config, tokens, board, log, paths, plans.
   - `commands/{board,settings,mr,deploy,local,system}.rs`, đăng ký trong `lib.rs`.
-  - Sự kiện: `board://state` (`SourceChange`), `deploy://watch` (`TagWatch`), `app://navigate`.
+  - `system.rs`: tray, poll nền, thông báo, autostart (M9).
+  - Sự kiện: `board://state` (`SourceChange`), `deploy://watch` (`TagWatch`), `runs://update`, `app://navigate` (`{screen, params?:{focus}}`).
 - **Model dùng chung với TS** nằm trong `crates/core/src/models.rs` với `#[derive(TS)] #[ts(export)]` và `#[serde(rename_all="camelCase")]`. Quy tắc kiểu:
   - `Option<_>` dùng `#[serde(default, skip_serializing_if="Option::is_none")] #[ts(optional)]` để TS ra `?:`.
   - `u64` dùng `#[ts(type="number")]`.
@@ -152,21 +153,14 @@ Nguồn dữ liệu `linearb` đã có (`gitlab/linearb.rs` và `LinearbData { b
    - Đăng ký `registerScreen("review", Review)` và so với ảnh 08, 09, 10, 17.
    - Trong Tasks, nút "Xem & AI sửa" đã `navigate("review")` + `focusItem`; nhớ đọc `useFocusRequest("review"…)`. Kiểu `focus kind` hiện chỉ có `task|mr|deploy`, cần thêm "review".
 
-### M9 — Hệ thống
+### M9 — Hệ thống — ✅ ĐÃ XONG
 
-- **M9.1 Tray/menu bar:**
-  - Bật feature `tray-icon` của tauri.
-  - Menu theo `design/canvas/System.dc.html` / `design/screens/13-System.png`.
-  - Đóng cửa sổ thì chỉ ẩn khi `config.system.tray` bật.
-  - Trên macOS dùng `ActivationPolicy::Accessory`.
-- **M9.2 Poll nền mỗi `system.pollMinutes`:**
-  - Refresh MR và LinearB.
-  - So sánh lần tải trước với lần sau để bắn thông báo: có thread LinearB mới, agent xong, pipeline của tag lỗi (`notify.*` trong config).
-  - Không bắn ở lần tải đầu. Khi máy thức dậy thì làm mới.
-  - Viết phần so sánh thành hàm thuần trong core rồi test.
-- **M9.3:**
-  - Thông báo bằng `tauri-plugin-notification`; bấm vào thì phát `app://navigate`. `events.ts` đã có kiểu `app://navigate`, App cần lắng nghe.
-  - Autostart bằng `tauri-plugin-autostart` với đối số `--hidden`, theo `system.launchAtLogin`. Toggle trong Settings > Hệ thống đã có.
+- **Core `notify.rs`** (thuần, test ở `tests/notify.rs`): `Notifier` (`on_mr`, `on_linearb`, `on_runs`; lần đầu chỉ lập mốc, tắt loại nào vẫn cập nhật mốc), `tag_notice`, `poll_tick` (phát hiện máy ngủ dậy khi khoảng cách giữa hai tick > 4×), `tray_summary`/`tray_entries`/`tray_tooltip`/`synced_label`. `NavTarget {screen, params.focus}` là payload của `app://navigate`.
+- **Config mới:** `notify.mrReviewNew` (mặc định bật, có toggle trong Cài đặt > Hệ thống).
+- **App `src-tauri/src/system.rs`:** tray (feature `tray-icon`, icon template `icons/tray-template.png` trên macOS, icon app ở nơi khác; menu: tiêu đề "tg-dock · đồng bộ N phút trước", Diff chờ duyệt, MR cần review, LinearB, Hôm nay, Quá hạn, Mở ⌘O, Làm mới ⌘R, Cài đặt, Thoát), đóng cửa sổ = ẩn khi `system.tray` bật (macOS chuyển `Accessory`, mở lại `Regular`, `RunEvent::Reopen` hiện cửa sổ), poll nền tick 30 s (lần đầu `ensure([mr, linearb])` sau 5 s; đến hạn `pollMinutes` thì refresh; thức dậy thì refresh cả nguồn đang mở), thông báo bằng `tauri-plugin-notification`, autostart `tauri-plugin-autostart` với `--hidden` (chỉ bản release). Cửa sổ khởi tạo `visible:false`, `setup` quyết định hiện hay ẩn; window-state không khôi phục cờ VISIBLE.
+- **Bấm thông báo:** plugin desktop không có callback click, nên app nhớ đích của thông báo cuối và phát `app://navigate` khi cửa sổ được focus trong 15 phút sau đó.
+- **UI:** `lib/nav.ts` (`resolveNavigate`) + app.tsx gọi `focusItem`; màn Review nhận focus `run:<id>` để mở thẳng lần chạy.
+- **Chưa thử tay:** tray/thông báo/autostart trên macOS và Windows (container chỉ chạy được Linux dưới Xvfb, không có D-Bus).
 
 ### M10 — Đóng gói
 

@@ -33,9 +33,14 @@ pub fn settings_get(state: State<'_, AppState>) -> SettingsView {
 }
 
 #[tauri::command]
-pub fn settings_patch(state: State<'_, AppState>, patch: Value) -> PatchResult {
+pub fn settings_patch(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    patch: Value,
+) -> PatchResult {
     let (result, active) = state.patch_settings(&patch);
     reload(&state, active);
+    crate::system::apply_config(&app);
     result
 }
 

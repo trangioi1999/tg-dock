@@ -15,6 +15,7 @@ pub mod ide;
 pub mod jira;
 pub mod logfile;
 pub mod models;
+pub mod notify;
 pub mod options;
 pub mod plans;
 pub mod repos;

@@ -43,7 +43,16 @@ export function Review() {
   const data = b?.linearb.data ?? undefined;
   const [selected, setSelected] = usePersistentState<string | null>("review.selected", null);
   const [openRun, setOpenRun] = useState<string | null>(null);
+  // "projectId:iid" selects an MR; "run:<id>" (notifications, tray) opens that run.
   useFocusRequest("review", (id) => {
+    if (id.startsWith("run:")) {
+      const run = reviewRuns.value.find((r) => r.id === id.slice(4));
+      if (run) {
+        setSelected(mrKey(run));
+        setOpenRun(run.id);
+        return;
+      }
+    }
     setSelected(id);
     setOpenRun(null);
   });

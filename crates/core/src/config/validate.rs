@@ -57,6 +57,7 @@ pub const PATCH_KEYS: &[&str] = &[
     "notify.linearbNew",
     "notify.agentDone",
     "notify.tagPipelineFailed",
+    "notify.mrReviewNew",
 ];
 
 /// Cleaned values by dotted key, plus one message per rejected key.
@@ -425,7 +426,8 @@ fn check(key: &str, v: &Value) -> Checked {
         | "system.launchAtLogin"
         | "notify.linearbNew"
         | "notify.agentDone"
-        | "notify.tagPipelineFailed" => check_bool(v),
+        | "notify.tagPipelineFailed"
+        | "notify.mrReviewNew" => check_bool(v),
         _ => unreachable!("check() is only called for PATCH_KEYS"),
     }
 }

@@ -155,6 +155,8 @@ impl ReviewFixHost for AppHost {
         let list: Vec<&ReviewRun> = runs.iter().map(|r| &r.run).collect();
         let _ = self.app.emit(RUNS_EVENT, &list);
         self.store.save(runs);
+        let owned: Vec<ReviewRun> = list.into_iter().cloned().collect();
+        crate::system::on_runs(&self.app, &owned);
     }
 
     fn log(&self, line: &str) {

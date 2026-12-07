@@ -124,6 +124,7 @@ fn watch(app: &AppHandle, client: GitLabClient, plan: &TagPlan) {
                             .map_or("none", |p| p.raw_status.as_str())
                     ));
                     reload_deploy(&state);
+                    crate::system::on_tag_watch(&app, &update);
                 }
             },
         )
