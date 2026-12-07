@@ -35,8 +35,8 @@ fn add(issues: &mut HashMap<String, TaskItem>, list: Vec<TaskItem>) {
     }
 }
 
-/// 1. My issues from the JQL. 2. Their missing parents (story, then epic). 3. All sub-tasks of
-/// the stories involved. Steps 2–3 are best effort: on failure my issues are still returned.
+/// Load my issues from the JQL, their missing parents (story, then epic) and all sub-tasks of
+/// the stories involved. The last two steps are best effort: on failure my issues are still returned.
 pub async fn load_jira_data(
     client: &JiraClient,
     jql: &str,
