@@ -1,0 +1,73 @@
+# Checklist phát hành tg-dock
+
+Chạy hết danh sách này trên **một máy macOS và một máy Windows** trước khi công bố bản nháp trên GitHub Releases.
+
+## 1. Chuẩn bị
+
+- [ ] Nhánh phát hành xanh trên CI (core, ui, app).
+- [ ] Đặt version ở mọi nơi bằng một lệnh, rồi cập nhật các file lock:
+  ```bash
+  node scripts/set-version.mjs 0.2.0
+  ```
+  ```bash
+  cargo check --workspace && npm install --prefix ui && npm install
+  ```
+- [ ] `node scripts/set-version.mjs --check` báo `ok` cho cả 4 file: `Cargo.toml`, `src-tauri/tauri.conf.json`, `ui/package.json`, `package.json`.
+- [ ] Commit "chore: release v0.2.0", tạo tag `v0.2.0` rồi push tag. Workflow **Release** sẽ build và tạo GitHub Release ở dạng nháp.
+
+## 2. Secret (tùy chọn)
+
+Thiếu secret thì vẫn build được, chỉ là bản cài chưa ký.
+
+| Secret | Dùng cho |
+|---|---|
+| `APPLE_CERTIFICATE` (p12 dạng base64), `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY` | ký app macOS |
+| `APPLE_ID`, `APPLE_PASSWORD` (app-specific password), `APPLE_TEAM_ID` | notarize |
+
+- Chưa ký trên macOS: lần đầu mở, bấm chuột phải vào app → Open. Hoặc chạy `xattr -dr com.apple.quarantine /Applications/tg-dock.app`.
+- Windows chưa ký: SmartScreen sẽ cảnh báo, bấm "More info" → "Run anyway". Muốn ký thì thêm `bundle.windows.certificateThumbprint` hoặc `signCommand` vào `tauri.conf.json`.
+
+## 3. Kiểm tra bản cài (mỗi hệ điều hành)
+
+**Cài đặt**
+- [ ] Cài được: macOS dùng `.dmg` (universal, chạy trên cả Apple Silicon lẫn Intel); Windows dùng `.msi` hoặc `-setup.exe`.
+- [ ] Icon đúng ở Dock / Start / thanh tác vụ. Icon trên menu bar (macOS) là icon đơn sắc và đổi màu theo nền sáng/tối.
+
+**Mở lần đầu và kết nối**
+- [ ] Mở lần đầu với config trống thì vào màn Lần mở đầu (4 bước).
+- [ ] Nhập token Jira và GitLab, bấm Kiểm tra kết nối thì báo "kết nối được".
+- [ ] Token nằm trong Keychain / Credential Manager, không có trong `config.json` và không có trong file log.
+
+**Các màn hình chính**
+- [ ] Công việc, Sprint, Merge Request, Deploy và Review LinearB đều tải được dữ liệu thật.
+- [ ] Deploy: tạo một tag thử thì hộp xác nhận của hệ điều hành hiện ra; tag được tạo; pipeline được theo dõi.
+- [ ] Review LinearB, chạy thật một lần trên MR thử:
+  - [ ] Chọn comment → AI sửa → diff hiện ra kèm comment.
+  - [ ] Bấm "Duyệt & push…" → "Commit & push" thì nhánh có commit mới và comment đã được trả lời + resolve.
+  - [ ] Có người push lên nhánh trong lúc chờ duyệt thì push bị từ chối (lease), lần chạy quay về chờ duyệt kèm lỗi.
+
+**Khay hệ thống và chạy nền**
+- [ ] Bật khay trong Cài đặt > Hệ thống:
+  - [ ] Đóng cửa sổ thì app vẫn chạy trên khay. Trên macOS icon Dock biến mất.
+  - [ ] Bấm icon khay / chọn "Mở tg-dock" thì cửa sổ hiện lại.
+- [ ] Menu khay hiện "đồng bộ N phút trước", MR cần review, LinearB, Diff chờ duyệt. Bấm từng mục thì mở đúng màn.
+- [ ] Tắt khay rồi đóng cửa sổ thì app thoát.
+- [ ] Thông báo:
+  - [ ] Mở app không bắn thông báo nào.
+  - [ ] Sau một lần poll có comment LinearB mới hoặc MR mới cần review thì có thông báo.
+  - [ ] Agent sửa xong thì có thông báo "AI sửa xong".
+  - [ ] Pipeline của tag lỗi thì có thông báo.
+  - [ ] Bấm thông báo thì cửa sổ mở đúng màn.
+- [ ] Cho máy ngủ vài phút rồi đánh thức: app làm mới dữ liệu.
+- [ ] Bật "Mở khi đăng nhập", đăng xuất rồi đăng nhập lại: app chạy ẩn trên khay (`--hidden`).
+- [ ] Mở app lần thứ hai thì cửa sổ cũ được đưa lên, không mở thêm app mới.
+
+## 4. Công bố
+
+- [ ] Ghi chú phát hành trong bản nháp: tính năng mới, lỗi đã sửa, lưu ý khi cài.
+- [ ] Bấm Publish release.
+
+## Ghi chú
+
+- Bundle id là `dev.tgdock.app`, đã chốt trong spec (đường dẫn config phụ thuộc vào nó). Tauri cảnh báo vì id kết thúc bằng `.app`, có thể bỏ qua.
+- Bản Linux (`.deb`) build được bằng `npx tauri build --bundles deb`, nhưng chưa được hỗ trợ chính thức.

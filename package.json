@@ -1,0 +1,13 @@
+{
+  "name": "tg-dock",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Tauri CLI for icons and release builds (the UI lives in ui/).",
+  "scripts": {
+    "tauri": "tauri",
+    "version:set": "node scripts/set-version.mjs"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.9.0"
+  }
+}

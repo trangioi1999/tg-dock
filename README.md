@@ -4,7 +4,39 @@
 task Jira, giờ log sprint, Merge Request, deploy GitLab, và một chỗ để AI sửa comment review của LinearB,
 xem diff rồi mới push.
 
-**Trạng thái:** thiết kế UI/UX đã chốt, đã có spec kỹ thuật và kế hoạch. Chưa có code.
+**Trạng thái:** đã làm xong roadmap M0–M10: các màn hình, Review LinearB có AI sửa, khay hệ thống, thông báo, đóng gói.
+Chưa có bản phát hành chính thức. Bản cài được tạo khi push tag `v*` (xem [`docs/release-checklist.md`](docs/release-checklist.md)).
+
+## Cài đặt
+
+1. Tải bản cài mới nhất ở trang **Releases** của repo:
+   - **macOS:** `tg-dock_<version>_universal.dmg` (chạy trên cả Apple Silicon và Intel). Mở file dmg, kéo tg-dock vào Applications.
+     Nếu bản cài chưa ký, lần đầu mở bấm chuột phải vào app → Open.
+   - **Windows:** `tg-dock_<version>_x64_en-US.msi` hoặc `tg-dock_<version>_x64-setup.exe`.
+     Nếu SmartScreen cảnh báo, bấm "More info" → "Run anyway".
+2. Mở tg-dock. Lần đầu mở, app đưa bạn qua 4 bước:
+   - Jira: URL, email, token.
+   - GitLab: URL, token scope `api`.
+   - Repo trên máy.
+   - LinearB và agent (`claude` hoặc `kiro-cli` phải có trong PATH).
+   Nếu từng dùng TaskPilot, có nút nhập lại cấu hình cũ.
+3. Token chỉ được lưu trong Keychain (macOS) hoặc Credential Manager (Windows), không nằm trong file cấu hình.
+   File cấu hình ở `~/Library/Application Support/dev.tgdock.app/config.json` (macOS) hoặc `%APPDATA%\dev.tgdock.app\config.json` (Windows).
+4. Cài đặt > Hệ thống: bật/tắt icon trên menu bar / khay, mở khi đăng nhập máy, chu kỳ làm mới và từng loại thông báo.
+
+## Phát triển
+
+```bash
+npm install && npm --prefix ui install
+```
+
+```bash
+npx tauri dev
+```
+
+- Xem UI không cần Rust: chạy `cd ui && npx vite --port 1420` rồi mở `http://localhost:1420/?mock=1`.
+- Kiểm tra trước khi commit: xem [`docs/HANDOFF.md`](docs/HANDOFF.md) §3.
+- Phát hành: chạy `node scripts/set-version.mjs <x.y.z>`, push tag `v<x.y.z>`, rồi làm theo [`docs/release-checklist.md`](docs/release-checklist.md).
 
 ## Thiết kế
 
@@ -23,7 +55,7 @@ xem diff rồi mới push.
 - Kế hoạch chi tiết giai đoạn đầu (khung dự án + lõi thuần):
   [`docs/superpowers/plans/2026-12-07-m0-m1-foundation.md`](docs/superpowers/plans/2026-12-07-m0-m1-foundation.md)
 
-## Công nghệ dự kiến
+## Công nghệ
 
 - [Tauri v2](https://tauri.app): phần xử lý viết bằng Rust, giao diện web (Preact).
 - Chạy trên macOS và Windows; bản build và ký file cài đặt chạy qua GitHub Actions.

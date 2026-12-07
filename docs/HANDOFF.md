@@ -1,7 +1,7 @@
 # HANDOFF — tg-dock (làm tiếp roadmap M8 → M10)
 
 > Viết cho người, hoặc phiên Claude khác, sẽ làm tiếp. Đọc hết file này trước khi đụng vào code.
-> Cập nhật lần cuối: sau commit M9 (tray, poll nền, thông báo, autostart). Nhật ký chi tiết từng mục nằm ở `.superpowers/progress-all.md`.
+> Cập nhật lần cuối: sau commit M10 (đóng gói). Roadmap M0–M10 đã xong; việc còn lại ở §6b. Nhật ký chi tiết nằm ở `.superpowers/progress-all.md`.
 
 ## 1. Bối cảnh
 
@@ -20,7 +20,7 @@
 
 ## 2. Tiến độ
 
-Khoảng 75% khối lượng đã xong (tính theo cỡ S/M/L).
+Roadmap M0–M10 đã xong; còn kiểm thử tay trên macOS/Windows và chạy Release thật (§6b).
 
 | Mốc | Trạng thái | Commit chính |
 |---|---|---|
@@ -37,7 +37,7 @@ Khoảng 75% khối lượng đã xong (tính theo cỡ S/M/L).
 | M8.5b UI — nền tảng: api `review*`, sự kiện `runs://update` → signal `reviewRuns` (store.ts, nạp ở app.tsx), mock chạy giả cả luồng, `lib/review.ts` + test, `focusItem("review")` | xong | (xem log) |
 | M8.5c `screens/Review.tsx` (màn danh sách + màn chạy + hộp push) | xong | (xem log) |
 | M9 Tray, poll nền, thông báo, autostart | xong (chưa thử tay trên macOS/Windows) | (xem log) |
-| **M10 Icon, release.yml, version, README** | **CHƯA — làm tiếp ở đây** | — |
+| M10 Icon, release.yml, version, README | xong (chưa chạy workflow Release thật) | (xem log) |
 
 ## 3. Chạy và kiểm tra
 
@@ -162,11 +162,20 @@ Nguồn dữ liệu `linearb` đã có (`gitlab/linearb.rs` và `LinearbData { b
 - **UI:** `lib/nav.ts` (`resolveNavigate`) + app.tsx gọi `focusItem`; màn Review nhận focus `run:<id>` để mở thẳng lần chạy.
 - **Chưa thử tay:** tray/thông báo/autostart trên macOS và Windows (container chỉ chạy được Linux dưới Xvfb, không có D-Bus).
 
-### M10 — Đóng gói
+### M10 — Đóng gói — ✅ ĐÃ XONG
 
-- **M10.1:** chạy `npx tauri icon design/brand/tg-dock-icon-1024.png`, thêm icon tray đơn sắc.
-- **M10.2:** `.github/workflows/release.yml` dùng tauri-action: dmg universal, msi + nsis, ký/notarize nếu có secret. Tag `v*` tạo GitHub Release nháp.
-- **M10.3:** đồng bộ version giữa `Cargo.toml` workspace, `src-tauri/tauri.conf.json` và `ui/package.json`; viết `docs/release-checklist.md`; README phần cài đặt.
+- **Icon:** `npx tauri icon design/brand/tg-dock-icon-1024.png -o src-tauri/icons` (đã có từ M0, chỉ `icon.icns` đổi; bỏ android/ios). Icon tray đơn sắc: `src-tauri/icons/tray-template.png` (44×44, vẽ từ `design/brand/tg-dock-mark.svg`).
+- **`package.json` ở gốc:** chỉ chứa `@tauri-apps/cli` (lệnh `npx tauri …`) và script `version:set`.
+- **`tauri.conf.json`:** `beforeDevCommand`/`beforeBuildCommand` sửa thành `npm --prefix ui …` (lệnh chạy ở gốc repo; bản cũ `../ui` làm `tauri build` hỏng). Đã thử `npx tauri build --debug --bundles deb` thành công trên Linux.
+- **Version:** `node scripts/set-version.mjs <x.y.z>` đặt version cho Cargo.toml (workspace), tauri.conf.json, ui/package.json, package.json; `--check [vX.Y.Z]` chạy trong CI và đầu workflow Release.
+- **`.github/workflows/release.yml`:** tag `v*` (hoặc chạy tay với tag có sẵn) → kiểm version → tauri-action trên macos-latest (`--target universal-apple-darwin`) và windows-latest (msi + nsis) → GitHub Release nháp. Secret Apple chỉ được export khi có (thiếu thì build không ký).
+- **Tài liệu:** `docs/release-checklist.md`, README có phần Cài đặt và Phát triển.
+
+## 6b. Việc còn lại sau roadmap
+
+- Chạy thật workflow Release (push tag `v0.1.0`) và đi hết `docs/release-checklist.md` trên macOS + Windows.
+- Thử tay: tray/menu bar, thông báo, autostart, `--hidden`, ngủ/thức trên macOS và Windows; một lần AI sửa thật trên MR thử.
+- Ký Windows (chưa cấu hình `certificateThumbprint`/`signCommand`).
 
 ## 7. Bẫy đã gặp
 

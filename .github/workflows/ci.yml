@@ -14,6 +14,8 @@ jobs:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
+      - name: Versions agree
+        run: node scripts/set-version.mjs --check
       - run: cargo clippy -p tg-dock-core --all-targets -- -D warnings
       - run: cargo test -p tg-dock-core
       - name: Bindings are up to date
