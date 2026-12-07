@@ -13,5 +13,20 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = [] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-window-state = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-dialog = "2"
+keyring = { version = "3", features = ["apple-native", "windows-native", "linux-native"] }
 serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+url.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+futures.workspace = true
+ts-rs.workspace = true
 tg-dock-core = { path = "../crates/core" }
+
+[dev-dependencies]
+tempfile.workspace = true

@@ -1,0 +1,191 @@
+//! Everything the commands share: config (file + memory), tokens, the board, the log.
+
+use std::path::PathBuf;
+use std::sync::{Arc, RwLock};
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use tg_dock_core::board::{BoardDeps, BoardEvent, BoardService};
+use tg_dock_core::config::{validate_patch, Config, ConfigStore};
+use tg_dock_core::http::{Log, Transport};
+use tg_dock_core::logfile::LogFile;
+use tg_dock_core::models::SourceId;
+use tg_dock_core::secrets::{current_secrets, redact, TokenKind, TokenProvider};
+use ts_rs::TS;
+
+pub const HTTP_TIMEOUT: Duration = Duration::from_secs(20);
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct TokenFlags {
+    pub jira: bool,
+    pub gitlab: bool,
+}
+
+/// What Settings shows: the config (never a token) and whether each token is set.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SettingsView {
+    pub config: Config,
+    pub has_token: TokenFlags,
+    pub config_path: String,
+    pub log_path: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PatchResult {
+    /// One message per rejected key; valid keys are saved anyway.
+    pub errors: Vec<String>,
+}
+
+pub struct AppPaths {
+    pub config_file: PathBuf,
+    pub log_file: PathBuf,
+}
+
+pub struct AppState {
+    pub store: ConfigStore,
+    pub config: Arc<RwLock<Config>>,
+    pub tokens: Arc<dyn TokenProvider>,
+    pub board: BoardService,
+    pub log: Log,
+    pub paths: AppPaths,
+}
+
+/// Sources whose data depends on a settings key.
+pub fn sources_for_key(key: &str) -> &'static [SourceId] {
+    use SourceId::*;
+    match key.split('.').next().unwrap_or("") {
+        "jira" => &[Jira, Sprint],
+        "gitlab" => &[Gitlab, Mr, Linearb, Deploy, Sprint],
+        "sprint" => &[Sprint],
+        "deploy" => &[Deploy],
+        "review" if key == "review.linearbBot" => &[Linearb],
+        _ => &[],
+    }
+}
+
+pub fn sources_for_token(kind: TokenKind) -> &'static [SourceId] {
+    use SourceId::*;
+    match kind {
+        TokenKind::Jira => &[Jira, Sprint],
+        TokenKind::Gitlab => &[Gitlab, Mr, Linearb, Deploy, Sprint],
+    }
+}
+
+impl AppState {
+    pub fn new(
+        paths: AppPaths,
+        tokens: Arc<dyn TokenProvider>,
+        transport: Arc<dyn Transport>,
+        on_event: Arc<dyn Fn(BoardEvent) + Send + Sync>,
+    ) -> Self {
+        let store = ConfigStore::new(paths.config_file.clone());
+        let config = Arc::new(RwLock::new(store.load()));
+        let file = Arc::new(LogFile::new(paths.log_file.clone()));
+        let log_tokens = tokens.clone();
+        let log: Log = Arc::new(move |line: &str| {
+            let clean = redact(line, &current_secrets(log_tokens.as_ref()));
+            if cfg!(debug_assertions) {
+                eprintln!("{clean}");
+            }
+            file.write(&clean);
+        });
+        let config_for_board = config.clone();
+        let tokens_for_board = tokens.clone();
+        let board = BoardService::new(BoardDeps {
+            config: Arc::new(move || config_for_board.read().expect("config lock").clone()),
+            token: Arc::new(move |k| tokens_for_board.get(k)),
+            transport,
+            log: log.clone(),
+            on_event,
+            clock: Arc::new(chrono::Utc::now),
+            timeout: HTTP_TIMEOUT,
+        });
+        AppState {
+            store,
+            config,
+            tokens,
+            board,
+            log,
+            paths,
+        }
+    }
+
+    pub fn config(&self) -> Config {
+        self.config.read().expect("config lock").clone()
+    }
+
+    pub fn has_token(&self, kind: TokenKind) -> bool {
+        self.tokens.get(kind).is_some()
+    }
+
+    pub fn settings_view(&self) -> SettingsView {
+        SettingsView {
+            config: self.config(),
+            has_token: TokenFlags {
+                jira: self.has_token(TokenKind::Jira),
+                gitlab: self.has_token(TokenKind::Gitlab),
+            },
+            config_path: self.paths.config_file.display().to_string(),
+            log_path: self.paths.log_file.display().to_string(),
+        }
+    }
+
+    /// Validate, apply and save a settings patch. Returns the errors and the sources that were in
+    /// use and must be reloaded.
+    pub fn patch_settings(&self, patch: &Value) -> (PatchResult, Vec<SourceId>) {
+        let validated = validate_patch(patch);
+        let mut errors = validated.errors;
+        if validated.values.is_empty() {
+            return (PatchResult { errors }, Vec::new());
+        }
+        let updated = {
+            let mut config = self.config.write().expect("config lock");
+            config.apply(&validated.values);
+            config.clone()
+        };
+        if let Err(e) = self.store.save(&updated) {
+            (self.log)(&format!("[settings] save failed: {e}"));
+            errors.push(format!("Không ghi được file cấu hình: {e}"));
+        }
+        let mut sources: Vec<SourceId> = Vec::new();
+        for key in validated.values.keys() {
+            for s in sources_for_key(key) {
+                if !sources.contains(s) {
+                    sources.push(*s);
+                }
+            }
+        }
+        let active = self.board.invalidate(&sources);
+        (PatchResult { errors }, active)
+    }
+
+    /// Store or clear a token; returns the sources to reload.
+    pub fn set_token(&self, kind: TokenKind, token: Option<&str>) -> Result<Vec<SourceId>, String> {
+        match token {
+            Some(t) => self.tokens.set(kind, t)?,
+            None => self.tokens.clear(kind)?,
+        }
+        (self.log)(&format!(
+            "[settings] {} token {}",
+            kind.as_str(),
+            if token.is_some() { "saved" } else { "cleared" }
+        ));
+        Ok(self.board.invalidate(sources_for_token(kind)))
+    }
+
+    /// Base URLs links may point to.
+    pub fn allowed_url_bases(&self) -> Vec<String> {
+        let c = self.config();
+        [c.jira.base_url, c.gitlab.base_url]
+            .into_iter()
+            .filter(|u| !u.is_empty())
+            .collect()
+    }
+}

@@ -53,4 +53,5 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
-      - run: cargo check -p tg-dock-app
+      - run: cargo clippy -p tg-dock-app --all-targets -- -D warnings
+      - run: cargo test -p tg-dock-app

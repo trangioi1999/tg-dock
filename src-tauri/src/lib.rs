@@ -1,26 +1,75 @@
-use serde::Serialize;
+//! tg-dock desktop app: Tauri shell around `tg-dock-core`.
 
-/// Basic information about the running app. Temporary home; moves to
-/// `commands/system.rs` in M3.
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AppInfo {
-    pub version: String,
-    pub os: String,
-}
+pub mod commands;
+pub mod secrets;
+pub mod state;
 
-#[tauri::command]
-fn app_info() -> AppInfo {
-    AppInfo {
-        version: tg_dock_core::VERSION.to_string(),
-        os: std::env::consts::OS.to_string(),
+use std::sync::Arc;
+
+use tauri::{Emitter, Manager};
+use tg_dock_core::board::BoardEvent;
+use tg_dock_core::http::ReqwestTransport;
+
+use crate::state::{AppPaths, AppState};
+
+/// Event carrying one source's new state (`SourceChange`).
+pub const BOARD_EVENT: &str = "board://state";
+
+fn show_main(app: &tauri::AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
     }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![app_info])
+        // Must be first: a second launch only brings the running window forward.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            show_main(app)
+        }))
+        .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            let config_dir = app.path().app_config_dir()?;
+            let log_dir = app.path().app_log_dir()?;
+            let paths = AppPaths {
+                config_file: config_dir.join("config.json"),
+                log_file: log_dir.join("tg-dock.log"),
+            };
+            let handle = app.handle().clone();
+            let on_event = Arc::new(move |event: BoardEvent| {
+                if let BoardEvent::Source(change) = event {
+                    let _ = handle.emit(BOARD_EVENT, &*change);
+                }
+            });
+            let state = AppState::new(
+                paths,
+                Arc::new(secrets::KeyringTokens::default()),
+                Arc::new(ReqwestTransport::new()),
+                on_event,
+            );
+            (state.log)(&format!("[app] tg-dock {} started", tg_dock_core::VERSION));
+            app.manage(state);
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::board::board_get,
+            commands::board::board_ensure,
+            commands::board::board_refresh,
+            commands::settings::settings_get,
+            commands::settings::settings_patch,
+            commands::settings::token_set,
+            commands::settings::token_clear,
+            commands::settings::connection_test,
+            commands::settings::jira_boards,
+            commands::settings::gitlab_projects,
+            commands::system::app_info,
+            commands::system::open_url,
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tg-dock");
 }
