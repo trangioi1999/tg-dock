@@ -23,7 +23,7 @@ pub(crate) fn uint(v: &Value, k: &str) -> u64 {
     v.get(k).and_then(Value::as_u64).unwrap_or(0)
 }
 
-fn flag(v: &Value, k: &str) -> Option<bool> {
+pub(crate) fn flag(v: &Value, k: &str) -> Option<bool> {
     v.get(k).and_then(Value::as_bool)
 }
 

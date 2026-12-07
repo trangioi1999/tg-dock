@@ -5,6 +5,7 @@ use std::sync::Arc;
 use chrono::Local;
 use tg_dock_core::config::JiraDeployment;
 use tg_dock_core::gitlab::dashboard::{load_dashboard, LinkOptions};
+use tg_dock_core::gitlab::mr::{load_merge_requests, load_mr_detail};
 use tg_dock_core::gitlab::GitLabClient;
 use tg_dock_core::http::{FakeTransport, Http};
 use tg_dock_core::jira::sprint::{load_sprint_report, SprintLoadOptions};
@@ -23,6 +24,8 @@ fn loaders_are_send() {
     let options = LinkOptions::default();
     assert_send(load_jira_data(&jira, "jql", 10, &cancel, None));
     assert_send(load_dashboard(&gitlab, &options, &cancel, None));
+    assert_send(load_merge_requests(&gitlab, &cancel, None));
+    assert_send(load_mr_detail(&gitlab, 1, 2, "me", &cancel));
     let days = [];
     assert_send(load_sprint_report(
         &jira,

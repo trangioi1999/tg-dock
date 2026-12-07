@@ -146,6 +146,8 @@ pub enum UiErrorKind {
     Network,
     Http,
     Parse,
+    /// The resource changed since it was shown (GitLab 409).
+    Conflict,
 }
 
 // ---------------------------------------------------------------------------
@@ -705,6 +707,79 @@ impl<T> Default for SourceState<T> {
             missing: None,
         }
     }
+}
+
+/// The three MR tabs of the current user. Each MR sits in one tab: reviewer, then assignee, then author.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MergeRequestLists {
+    /// Not yet approved by me first, then newest update.
+    pub review: Vec<MergeRequestItem>,
+    pub assigned: Vec<MergeRequestItem>,
+    pub created: Vec<MergeRequestItem>,
+    /// My GitLab username.
+    pub me: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MrFile {
+    pub old_path: String,
+    pub new_path: String,
+    pub new_file: bool,
+    pub renamed_file: bool,
+    pub deleted_file: bool,
+    /// Unified diff of the file; empty when `tooLarge` or `collapsed`.
+    pub diff: String,
+    pub additions: u32,
+    pub deletions: u32,
+    /// Too big to show here: the UI links to GitLab instead.
+    pub too_large: bool,
+    pub collapsed: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MrNote {
+    #[ts(type = "number")]
+    pub id: u64,
+    pub author: UserRef,
+    pub body: String,
+    /// ISO 8601.
+    pub created_at: String,
+    pub system: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MrDiscussion {
+    pub id: String,
+    pub resolvable: bool,
+    pub resolved: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub line: Option<u32>,
+    pub notes: Vec<MrNote>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MrDetail {
+    pub mr: MergeRequestItem,
+    pub description: String,
+    pub files: Vec<MrFile>,
+    /// More files than the app shows (200).
+    pub files_truncated: bool,
+    /// Discussions without system notes, oldest first.
+    pub discussions: Vec<MrDiscussion>,
 }
 
 // ---------------------------------------------------------------------------

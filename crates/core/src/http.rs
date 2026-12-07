@@ -540,7 +540,7 @@ pub fn to_ui_error(error: &RequestError, service: &str, timeout: Duration) -> Ui
             e.status,
             format!("Phản hồi từ {service} không đúng định dạng JSON."),
         ),
-        UiErrorKind::Http | UiErrorKind::Config => {
+        UiErrorKind::Http | UiErrorKind::Config | UiErrorKind::Conflict => {
             let status = e.status.map(|s| s.to_string()).unwrap_or_default();
             ui(
                 UiErrorKind::Http,
