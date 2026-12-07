@@ -4,3 +4,4 @@
 /// Version of the core crate.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub mod models;
+pub mod semver;
