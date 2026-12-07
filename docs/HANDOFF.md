@@ -31,7 +31,8 @@ Khoảng 75% khối lượng đã xong (tính theo cỡ S/M/L).
 | M7.2 Màn Deploy | xong | b47a9cd |
 | M8.1 git cho agent (khóa repo, worktree, staged diff, push lease, squash, xóa worktree) | xong | (xem log) |
 | M8.2 agent/process.rs + prompt.rs (tham số, quote cmd, stream-json, timeout, cancel, kill cả cây) | xong | (xem log) |
-| **M8.3–M8.5 Review LinearB** | **chưa** | — |
+| M8.3 agent/runner.rs (ReviewFixRunner + trait ReviewFixHost, model ReviewRun/RunStatus) | xong | (xem log) |
+| **M8.4–M8.5 Review LinearB** | **chưa** | — |
 | **M9 Tray, poll nền, thông báo, autostart** | **chưa** | — |
 | **M10 Icon, release.yml, version, README** | **chưa** | — |
 
@@ -127,7 +128,7 @@ Nguồn dữ liệu `linearb` đã có (`gitlab/linearb.rs` và `LinearbData { b
    - Prompt gồm các thread LinearB: path, line, body.
    - Test dùng agent giả là một script shell.
    - Nguồn: agentProcess.ts, prompt.ts.
-3. **M8.3 `agent/runner.rs`:**
+3. ✅ **M8.3 — ĐÃ XONG:** `agent::runner::ReviewFixRunner<H: ReviewFixHost>` (`new(host) -> Arc`, `start(StartFix)`, `approve(id, reply_and_resolve, squash) -> bool`, `redo(id, extra)`, `pause`, `resume`, `cancel`, `dismiss`, `list`, `snapshot`, `restore(Vec<SavedRun>)`, `worktrees_in_use`, `shutdown`). Host cung cấp: config, load_mr, find_repo, worktree_root, resolve_agent, confirm_push (hộp OS), reply_and_resolve, changed(snapshot) (emit + lưu), log. Model TS: `ReviewRun`, `RunStatus` (preparing/coding/awaiting_approval/pushing/paused/done/failed/cancelled), `RunLogLine`. Push bị từ chối (lease) → quay về awaiting_approval kèm `error`. Test: `tests/agent_runner.rs` (agent giả là script sh + bare remote). Ghi chú gốc:
    - Trạng thái chạy qua: preparing → coding → awaiting_approval (hiện diff để người dùng duyệt) → pushing → done | failed | cancelled.
    - Có retry, cancel, giới hạn song song `agent.maxParallel` (slots.ts), trait `ReviewFixHost` để test.
    - Nguồn: reviewFixRunner.ts, types.ts.

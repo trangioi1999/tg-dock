@@ -1029,3 +1029,94 @@ pub struct JobPlan {
     #[ts(optional)]
     pub commit_title: Option<String>,
 }
+
+// ---------------------------------------------------------------------------
+// Review LinearB: AI fix runs
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum RunStatus {
+    /// Reading the MR and comments, creating the worktree.
+    Preparing,
+    Coding,
+    /// The diff waits for the user; nothing has left the machine.
+    AwaitingApproval,
+    Pushing,
+    /// Stopped by the user or by quitting the app; the worktree and changes are kept.
+    Paused,
+    Done,
+    Failed,
+    Cancelled,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct RunLogLine {
+    /// ISO 8601.
+    pub at: String,
+    pub message: String,
+}
+
+/// One AI fix of one or more review threads of an MR (event `runs://update` carries the list).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ReviewRun {
+    pub id: String,
+    pub status: RunStatus,
+    pub agent: crate::config::AgentKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub model: Option<String>,
+    #[ts(type = "number")]
+    pub project_id: u64,
+    #[ts(type = "number")]
+    pub mr_iid: u64,
+    pub discussion_ids: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub mr_reference: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub mr_title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub mr_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub source_branch: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub target_branch: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub jira_key: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub worktree_path: Option<String>,
+    pub log: Vec<RunLogLine>,
+    /// Unified diff of the agent's changes, shown for approval.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub diff: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub diff_stat: Option<String>,
+    /// The agent's final answer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub summary: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub commit_sha: Option<String>,
+    #[serde(default)]
+    pub resolved_ids: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub error: Option<String>,
+    /// ISO 8601.
+    pub created_at: String,
+}
