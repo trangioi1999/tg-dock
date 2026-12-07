@@ -782,6 +782,29 @@ pub struct MrDetail {
     pub discussions: Vec<MrDiscussion>,
 }
 
+/// One of my MRs with the LinearB threads still open on it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct LinearbMr {
+    pub mr: MergeRequestItem,
+    pub threads: Vec<ReviewThread>,
+    /// Set when this MR's discussions could not be read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub error: Option<UiError>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct LinearbData {
+    /// Only MRs with open threads (or an error), newest update first.
+    pub items: Vec<LinearbMr>,
+    /// The bot username the threads were filtered by.
+    pub bot: String,
+}
+
 // ---------------------------------------------------------------------------
 // Deploy
 // ---------------------------------------------------------------------------
