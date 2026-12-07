@@ -1,0 +1,174 @@
+# HANDOFF — tg-dock (làm tiếp roadmap M8 → M10)
+
+> Viết cho người, hoặc phiên Claude khác, sẽ làm tiếp. Đọc hết file này trước khi đụng vào code.
+> Cập nhật lần cuối: sau commit M7.2 (màn Deploy). Nhật ký chi tiết từng mục nằm ở `.superpowers/progress-all.md`.
+
+## 1. Bối cảnh
+
+- **Repo:** `trangioi1999/tg-dock`. **Nhánh làm việc:** `claude/modest-euler-08mlui`. Chỉ push lên nhánh này và **không tạo PR** khi chủ repo chưa yêu cầu.
+- **Kế hoạch:** `docs/superpowers/plans/2026-12-07-tg-dock-roadmap.md` (45 task, từ M0 đến M10).
+- **Spec:** `docs/superpowers/specs/2026-12-07-tg-dock-design.md`. Các mục cần cho phần còn lại:
+  - §6.5: Review LinearB
+  - §6.7: Repo trên máy
+  - §9: Menu bar, khay, thông báo
+  - §11–12: Phát hành
+- **Design:** ảnh ở `design/screens/*.png` (08-Review, 09-ReviewRun, 10-ReviewPush, 13-System, 14-Rail, 17-ReviewRunDark) và file chi tiết `design/canvas/*.dc.html`.
+- **Code gốc để dịch sang Rust/TS:** repo `trangioi1999/task-pilot`, clone ở `../task-pilot`. Các file agent nằm ở `src/agent/*.ts`:
+  - agentProcess.ts, git.ts, prompt.ts, resolveCommand.ts
+  - reviewFixRunner.ts, runStore.ts, slots.ts, types.ts, worktreeJanitor.ts
+- **Người dùng:** viết tiếng Việt và muốn "làm hết, xong cái nào commit cái đó".
+
+## 2. Tiến độ
+
+Khoảng 75% khối lượng đã xong (tính theo cỡ S/M/L).
+
+| Mốc | Trạng thái | Commit chính |
+|---|---|---|
+| M0–M4 | xong | (xem `git log`) |
+| M5 Công việc / Sprint / Cài đặt / Onboarding | xong | 2596167, 0e6335a, 3a36563, 40ce4c2, c22ba50 |
+| M6 Merge Request (lệnh + màn + mở IDE) | xong | c4da73b, 31d297b |
+| M7.1 + M7.3 Deploy core: plan_id hết hạn 5', xác nhận, theo dõi pipeline | xong | 62f1fdb |
+| M7.2 Màn Deploy | xong | b47a9cd |
+| **M8 Review LinearB** | **chưa** | — |
+| **M9 Tray, poll nền, thông báo, autostart** | **chưa** | — |
+| **M10 Icon, release.yml, version, README** | **chưa** | — |
+
+## 3. Chạy và kiểm tra
+
+Chạy đủ các bước sau trước mỗi commit, tất cả phải đạt.
+
+```bash
+cd /home/user/tg-dock && cargo fmt --all && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
+```
+
+```bash
+cd /home/user/tg-dock/ui && npx tsc --noEmit -p . && npx vitest run && npm run build
+```
+
+- **Bindings TS:** `cargo test` (crate core) sinh lại các file `ui/src/bindings/*.ts` bằng ts-rs. Nhớ commit các file này.
+- **UI giả lập, không cần Rust:**
+  1. Chạy `cd ui && npx vite --port 1420`.
+  2. Mở `http://localhost:1420/?mock=1`. Dùng `?mock=empty` để thấy onboarding.
+  3. Dữ liệu giả ở `ui/src/mock/fixtures.ts`, các lệnh giả ở `ui/src/api.mock.ts`.
+- **Chụp màn hình:** Playwright có sẵn, `require('playwright')` và `chromium.launch()` là đủ. Chụp cả sáng lẫn tối rồi so với `design/screens`. Muốn ép chế độ tối thì gọi `p.emulateMedia({colorScheme:'dark'})`.
+
+## 4. Kiến trúc và quy ước
+
+### Rust
+
+- **`crates/core` (tg-dock-core):** logic thuần, không phụ thuộc Tauri. Các module chính:
+  - `gitlab/{client,mapper,mr,deploy,watch,linearb,dashboard}.rs`
+  - `jira/*`, `board.rs` (BoardService)
+  - `config/*`: config, validate, import
+  - `git.rs`: chạy git bằng mảng tham số, `GIT_TERMINAL_PROMPT=0`; có `ensure_branch_worktree`
+  - `repos.rs`, `worktrees.rs`
+  - `agent/resolve.rs`: tìm lệnh claude/kiro, probe phiên bản
+  - `plans.rs`: PlanStore TTL 5'
+  - `ide.rs`, `secrets.rs` (redact)
+- **`src-tauri` (tg-dock-app, lib `tg_dock_app_lib`):**
+  - `state.rs`: AppState gồm config, tokens, board, log, paths, plans.
+  - `commands/{board,settings,mr,deploy,local,system}.rs`, đăng ký trong `lib.rs`.
+  - Sự kiện: `board://state` (`SourceChange`), `deploy://watch` (`TagWatch`), `app://navigate`.
+- **Model dùng chung với TS** nằm trong `crates/core/src/models.rs` với `#[derive(TS)] #[ts(export)]` và `#[serde(rename_all="camelCase")]`. Quy tắc kiểu:
+  - `Option<_>` dùng `#[serde(default, skip_serializing_if="Option::is_none")] #[ts(optional)]` để TS ra `?:`.
+  - `u64` dùng `#[ts(type="number")]`.
+- **Lỗi trả về UI** là `UiError { kind, message, status?, retryAfterSeconds? }`, `kind` thuộc `config|auth|forbidden|notFound|rateLimit|timeout|network|http|parse|conflict`. Message viết tiếng Việt.
+- **Test:** đặt ở `crates/core/tests/*.rs`. Thay vì wiremock, dùng `FakeTransport` trong tiến trình. Có tokio `test-util` để dùng `start_paused`. Test git dùng repo tạm cộng bare remote; xem `tests/repos.rs` và test `ensure_branch_worktree`.
+
+### UI
+
+UI viết bằng Vite, Preact và @preact/signals, ở `ui/src`.
+
+- **`api.ts`:** map `Commands` (tên lệnh → [args, result]) và object `api`. Mỗi lệnh mới phải thêm ở đây **và** trong `api.mock.ts`.
+- **`store.ts`:** các signal `board` và `settings`, cùng `refresh(sources)`, `navigate(screen)`, `toast(text, kind)`.
+- **Màn hình:** `screens/*.tsx`, đăng ký trong `screens/index.ts` bằng `registerScreen(id, View)`. Đã đăng ký: tasks, sprint, settings, onboarding, mr, deploy. **Còn thiếu "review"** (hiện là Placeholder).
+- **Component dùng chung:**
+  - `components/common.tsx`: SourceView, EmptyBox, ErrorBox, Avatar, Ago, `usePersistentState`, `useFocusRequest`, `copyText`, `openExternal`, `goSettings`
+  - `components/layout.tsx`: Header, Tabs, Segmented, Dialog, SyncPill
+  - `components/DiffView.tsx`: DiffView và HunkRows, dùng cho Review
+  - `components/Markdown.tsx`, `components/icons.tsx`
+- **Logic thuần:** `lib/*.ts`, luôn có `*.test.ts` đi kèm. Đã có taskTree, taskGit, sprint, settingsDraft, mr, deploy, diff, gitLinks, format, palette, pipeline.
+- **CSS:** `styles/tokens.css` (biến `--tp-*` cho sáng và tối) và `styles/app.css`, chia theo khối `/* ---------- xxx screen ---------- */`.
+
+### Commit
+
+- **Mỗi mục một commit:** `feat(...): ... (M8.x)`, rồi thêm một dòng vào `.superpowers/progress-all.md` (ghi "Rulings" cho các quyết định tự đưa ra).
+- **Không ghi tên model** trong code hay commit.
+
+## 5. Luật bảo mật (spec)
+
+- **Token:** chỉ nằm trong keychain (`secrets.rs`). Không bao giờ xuất hiện trong config, log, event, lỗi hay UI. Log luôn đi qua `redact`.
+- **`open_url`:** chỉ mở host Jira/GitLab đã cấu hình.
+- **`agent.*.command` và `agent.*.args`:** không sửa được từ UI.
+- **Git:** truyền tham số dạng mảng, không chạy qua shell.
+- **Mọi thao tác ghi lên GitLab:** kiểm tra lại với GitLab ngay trước khi ghi (approve gửi kèm sha; deploy dùng plan_id rồi kiểm tra lại tag và head).
+
+## 6. Việc còn lại, chi tiết
+
+### M8 — Review LinearB (lớn nhất, rủi ro nhất)
+
+Nguồn dữ liệu `linearb` đã có (`gitlab/linearb.rs` và `LinearbData { bot, items:[{ mr, threads: ReviewThread[] }] }`), và fixture `linearbData()` cũng đã có.
+
+1. **M8.1 `git.rs` (bổ sung):**
+   - Khóa theo repo: `Mutex` theo đường dẫn.
+   - Tạo worktree cho nhánh nguồn của MR. Có thể dùng lại `ensure_branch_worktree`, thư mục `<worktreeRoot>/<slug>/lb-<iid>-<runId>`.
+   - Lấy `git diff --staged`.
+   - Commit, rồi `push --force-with-lease=<branch>:<sha gốc>`.
+   - Xóa worktree.
+   - Test với bare remote: lease phải bị từ chối khi remote đã đổi.
+   - Nguồn: `../task-pilot/src/agent/git.ts`.
+2. **M8.2 `agent/process.rs` + `agent/prompt.rs`:**
+   - Dựng tham số từ `config.agent.{claude,kiro}`. Với claude: `-p --output-format stream-json --verbose --model X`.
+   - `quoteForCmd` cho Windows.
+   - Đọc stream-json thành từng bước tóm tắt.
+   - Timeout `agent.timeoutMinutes` và kill cả cây tiến trình.
+   - Prompt gồm các thread LinearB: path, line, body.
+   - Test dùng agent giả là một script shell.
+   - Nguồn: agentProcess.ts, prompt.ts.
+3. **M8.3 `agent/runner.rs`:**
+   - Trạng thái chạy qua: preparing → coding → awaiting_approval (hiện diff để người dùng duyệt) → pushing → done | failed | cancelled.
+   - Có retry, cancel, giới hạn song song `agent.maxParallel` (slots.ts), trait `ReviewFixHost` để test.
+   - Nguồn: reviewFixRunner.ts, types.ts.
+4. **M8.4 `agent/store.rs` + `janitor.rs`:**
+   - Lưu các run ra JSON trong thư mục dữ liệu app.
+   - Khi app mở lại, run đang dở chuyển sang `paused`.
+   - Janitor xóa worktree mồ côi.
+   - Sau đó điền `held_worktrees()` trong `src-tauri/src/commands/local.rs` (hiện trả về rỗng) bằng các worktree của run còn sống.
+5. **M8.5 lệnh và màn hình:**
+   - Lệnh `review_start(mrRef, threadIds, agent, model)`, `review_runs`, `review_approve_push(runId)`, `review_cancel`, `review_retry`, `review_discard`. Sự kiện `runs://update`.
+   - Màn `screens/Review.tsx`: danh sách MR có thread LinearB, chọn thread, chọn agent, chạy.
+   - Màn chạy: log từng bước cùng `DiffView` của staged diff.
+   - Hộp push: xác nhận force-with-lease.
+   - Đăng ký `registerScreen("review", Review)` và so với ảnh 08, 09, 10, 17.
+   - Trong Tasks, nút "Xem & AI sửa" đã `navigate("review")` + `focusItem`; nhớ đọc `useFocusRequest("review"…)`. Kiểu `focus kind` hiện chỉ có `task|mr|deploy`, cần thêm "review".
+
+### M9 — Hệ thống
+
+- **M9.1 Tray/menu bar:**
+  - Bật feature `tray-icon` của tauri.
+  - Menu theo `design/canvas/System.dc.html` / `design/screens/13-System.png`.
+  - Đóng cửa sổ thì chỉ ẩn khi `config.system.tray` bật.
+  - Trên macOS dùng `ActivationPolicy::Accessory`.
+- **M9.2 Poll nền mỗi `system.pollMinutes`:**
+  - Refresh MR và LinearB.
+  - So sánh lần tải trước với lần sau để bắn thông báo: có thread LinearB mới, agent xong, pipeline của tag lỗi (`notify.*` trong config).
+  - Không bắn ở lần tải đầu. Khi máy thức dậy thì làm mới.
+  - Viết phần so sánh thành hàm thuần trong core rồi test.
+- **M9.3:**
+  - Thông báo bằng `tauri-plugin-notification`; bấm vào thì phát `app://navigate`. `events.ts` đã có kiểu `app://navigate`, App cần lắng nghe.
+  - Autostart bằng `tauri-plugin-autostart` với đối số `--hidden`, theo `system.launchAtLogin`. Toggle trong Settings > Hệ thống đã có.
+
+### M10 — Đóng gói
+
+- **M10.1:** chạy `npx tauri icon design/brand/tg-dock-icon-1024.png`, thêm icon tray đơn sắc.
+- **M10.2:** `.github/workflows/release.yml` dùng tauri-action: dmg universal, msi + nsis, ký/notarize nếu có secret. Tag `v*` tạo GitHub Release nháp.
+- **M10.3:** đồng bộ version giữa `Cargo.toml` workspace, `src-tauri/tauri.conf.json` và `ui/package.json`; viết `docs/release-checklist.md`; README phần cài đặt.
+
+## 7. Bẫy đã gặp
+
+- Struct không derive TS mà vẫn gắn `#[ts(optional)]` thì sẽ lỗi biên dịch.
+- Khởi tạo `ValidatedPatch` / `PatchResult` cần `..Default::default()`, vì có trường `field_errors`.
+- Phần tử `<span>` rỗng trong flex bị cao 0: set `height:100%` (xem `.change-bar`).
+- Trong `Segmented`, tránh để nút bị kéo giãn: đã có `align-self`.
+- Worker có thể khởi động lại giữa chừng làm dev server vite chết: chạy lại `npx vite --port 1420`.
+- Push đôi khi lỗi TLS: thử lại 2–4 lần.
