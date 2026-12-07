@@ -4,6 +4,7 @@
 import type { Args, CommandName, Handler, Result } from "./api";
 import type { BoardState } from "./bindings/BoardState";
 import type { Config } from "./bindings/Config";
+import type { ReviewRun } from "./bindings/ReviewRun";
 import type { SourceId } from "./bindings/SourceId";
 import type { SourceState } from "./bindings/SourceState";
 import { emitLocal } from "./events";
@@ -38,6 +39,36 @@ export function createMock(options: MockOptions = {}): Handler {
   const state: BoardState = { jira: idle, gitlab: idle, mr: idle, linearb: idle, sprint: idle, deploy: idle, context: full.context };
   const loaded = new Set<SourceId>();
   const plans = new Map<string, unknown>();
+  let runs: ReviewRun[] = [];
+  const timers = new Map<string, ReturnType<typeof setTimeout>[]>();
+  const pushRuns = () => emitLocal("runs://update", runs);
+  const patchRun = (id: string, patch: Partial<ReviewRun>, line?: string) => {
+    runs = runs.map((r) => (r.id === id ? { ...r, ...patch, log: line ? [...r.log, { at: new Date().toISOString(), message: line }] : r.log } : r));
+    pushRuns();
+  };
+  const later = (id: string, ms: number, f: () => void) => {
+    const t = setTimeout(f, ms);
+    timers.set(id, [...(timers.get(id) ?? []), t]);
+  };
+  const stopTimers = (id: string) => {
+    for (const t of timers.get(id) ?? []) clearTimeout(t);
+    timers.delete(id);
+  };
+  const playAgent = (id: string) => {
+    const run = runs.find((r) => r.id === id)!;
+    const agent = run.agent === "kiro" ? "kiro-cli" : "Claude Code";
+    patchRun(id, { status: "coding", error: undefined, diff: undefined }, `Chạy ${run.agent} (${agent})…`);
+    later(id, 900, () => patchRun(id, {}, "Đọc src/refund/partial.ts"));
+    later(id, 1700, () => patchRun(id, {}, "> Edit src/refund/partial.ts"));
+    later(id, 2500, () => patchRun(id, {}, "> Bash npm test -- refund"));
+    later(id, 3300, () =>
+      patchRun(
+        id,
+        { status: "awaiting_approval", diff: fx.agentDiff(), diffStat: " src/refund/partial.ts     | 18 ++++++++++++------\n test/refund/partial.test.ts | 22 ++++++++++++++++++++++\n 2 files changed, 36 insertions(+), 4 deletions(-)", summary: "Bọc phần hoàn tiền trong transaction và khóa đơn bằng getForUpdate. Khi cổng thanh toán lỗi: ghi log, đánh dấu FAILED và ném RefundGatewayError. Thêm 3 test cho hai trường hợp." },
+        "Xong sau 9 lượt: đã sửa 2 file, test đạt.",
+      ),
+    );
+  };
   let planSeq = 0;
   const tagPlanOf = (c: ReturnType<typeof fx.deployComponents>[number], branch: string, bump: "patch" | "minor" | "major") => {
     const b = c.branches.find((x) => x.name === branch);
@@ -153,6 +184,74 @@ export function createMock(options: MockOptions = {}): Handler {
     worktrees_usage: () => ({ root: config.review.worktreeRoot, count: 3, bytes: 412_000_000 }),
     worktrees_clean: async () => (await sleep(delay), { removed: 3, kept: 0, freedBytes: 412_000_000, errors: [] }),
     app_info: () => ({ version: "0.1.0", os: "macos", configPath: "config.json", logPath: "tg-dock.log" }),
+    review_runs: () => runs,
+    review_start: async ({ req }) => {
+      await sleep(delay);
+      if (runs.some((r) => r.projectId === req.projectId && r.mrIid === req.mrIid && !["done", "failed", "cancelled"].includes(r.status)))
+        throw { kind: "conflict", message: "MR này đang có một phiên AI sửa. Duyệt hoặc hủy phiên đó trước." };
+      const item = fx.linearbData().items.find((i) => i.mr.projectId === req.projectId && i.mr.iid === req.mrIid);
+      const id = Math.random().toString(16).slice(2, 10);
+      const run: ReviewRun = {
+        id,
+        status: "preparing",
+        agent: req.agent,
+        model: req.model,
+        projectId: req.projectId,
+        mrIid: req.mrIid,
+        discussionIds: req.discussionIds,
+        mrReference: item?.mr.reference,
+        mrTitle: item?.mr.title,
+        mrUrl: item?.mr.url,
+        sourceBranch: item?.mr.sourceBranch,
+        targetBranch: item?.mr.targetBranch,
+        jiraKey: item ? (item.mr.title.match(/[A-Z][A-Z0-9]+-\d+/)?.[0] ?? undefined) : undefined,
+        worktreePath: `~/.tg-dock/worktrees/bb-payment-service/lb-${req.mrIid}-${id}`,
+        log: [{ at: new Date().toISOString(), message: "Đọc MR và comment…" }],
+        resolvedIds: [],
+        createdAt: new Date().toISOString(),
+      };
+      runs = [...runs.filter((r) => !(r.projectId === req.projectId && r.mrIid === req.mrIid)), run];
+      pushRuns();
+      later(id, 500, () => patchRun(id, {}, `Tạo worktree ${run.worktreePath} từ origin/${run.sourceBranch}`));
+      later(id, 900, () => playAgent(id));
+      return run;
+    },
+    review_approve: async ({ runId, replyAndResolve, squash }) => {
+      const run = runs.find((r) => r.id === runId);
+      if (!run || run.status !== "awaiting_approval") throw { kind: "conflict", message: "Phiên này không ở bước chờ duyệt." };
+      patchRun(runId, { status: "pushing" });
+      await sleep(900);
+      patchRun(runId, { commitSha: "9f3a1c2" }, squash ? "Đã gộp 3 commit + bản sửa thành 9f3a1c2 và force push." : `Đã push 9f3a1c2 lên ${run.sourceBranch}.`);
+      if (replyAndResolve) patchRun(runId, { resolvedIds: run.discussionIds }, `Đã trả lời và resolve ${run.discussionIds.length} comment.`);
+      patchRun(runId, { status: "done", worktreePath: undefined });
+      return true;
+    },
+    review_redo: async ({ runId }) => {
+      await sleep(delay);
+      patchRun(runId, {}, "Chạy lại với hướng dẫn thêm…");
+      playAgent(runId);
+      return null;
+    },
+    review_pause: ({ runId }) => {
+      stopTimers(runId);
+      patchRun(runId, { status: "paused" }, "Đã tạm dừng. Thay đổi đang làm dở vẫn giữ trong worktree.");
+      return null;
+    },
+    review_resume: ({ runId }) => {
+      patchRun(runId, {}, "Tiếp tục…");
+      playAgent(runId);
+      return null;
+    },
+    review_cancel: ({ runId }) => {
+      stopTimers(runId);
+      patchRun(runId, { status: "cancelled", worktreePath: undefined }, "Đã hủy và xóa worktree.");
+      return null;
+    },
+    review_dismiss: ({ runId }) => {
+      runs = runs.filter((r) => r.id !== runId);
+      pushRuns();
+      return null;
+    },
     deploy_plan_tag: async ({ component, branch, bump }) => {
       await sleep(delay);
       const c = fx.deployComponents().find((x) => x.name === component);

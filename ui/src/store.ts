@@ -4,6 +4,7 @@ import { computed, signal } from "@preact/signals";
 import type { BoardState } from "./bindings/BoardState";
 import type { PatchResult } from "./bindings/PatchResult";
 import type { SettingsView } from "./bindings/SettingsView";
+import type { ReviewRun } from "./bindings/ReviewRun";
 import type { SourceChange } from "./bindings/SourceChange";
 import type { SourceId } from "./bindings/SourceId";
 import type { Theme } from "./bindings/Theme";
@@ -30,6 +31,8 @@ export const screen = signal<Screen>(initialScreen());
 export const board = signal<BoardState | null>(null);
 export const settings = signal<SettingsView | null>(null);
 export const paletteOpen = signal(false);
+/** AI fix runs (Review LinearB), from `runs://update`. */
+export const reviewRuns = signal<ReviewRun[]>([]);
 
 export interface Toast {
   id: number;

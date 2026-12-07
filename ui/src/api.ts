@@ -21,6 +21,8 @@ import type { MrDetail } from "./bindings/MrDetail";
 import type { PatchResult } from "./bindings/PatchResult";
 import type { ProjectOption } from "./bindings/ProjectOption";
 import type { RepoCandidate } from "./bindings/RepoCandidate";
+import type { ReviewRun } from "./bindings/ReviewRun";
+import type { AgentKind } from "./bindings/AgentKind";
 import type { RepoLink } from "./bindings/RepoLink";
 import type { RepoStatus } from "./bindings/RepoStatus";
 import type { SettingsView } from "./bindings/SettingsView";
@@ -56,6 +58,14 @@ export interface Commands {
   deploy_plan_job: [{ component: string; jobId: number; action: JobAction }, Planned<JobPlan>];
   deploy_run_job: [{ planId: string }, boolean];
   deploy_presets_save: [{ presets: DeployPreset[] }, PatchResult];
+  review_runs: [{}, ReviewRun[]];
+  review_start: [{ req: { projectId: number; mrIid: number; discussionIds: string[]; agent: AgentKind; model?: string } }, ReviewRun];
+  review_approve: [{ runId: string; replyAndResolve: boolean; squash: boolean; message: string | null }, boolean];
+  review_redo: [{ runId: string; extra: string }, null];
+  review_pause: [{ runId: string }, null];
+  review_resume: [{ runId: string }, null];
+  review_cancel: [{ runId: string }, null];
+  review_dismiss: [{ runId: string }, null];
   import_taskpilot: [{}, ImportResult];
   pick_folder: [{}, string | null];
   repos_scan: [{ dir: string }, RepoCandidate[]];
@@ -124,6 +134,14 @@ export const api = {
   deployPlanJob: (component: string, jobId: number, action: JobAction) => call("deploy_plan_job", { component, jobId, action }),
   deployRunJob: (planId: string) => call("deploy_run_job", { planId }),
   deployPresetsSave: (presets: DeployPreset[]) => call("deploy_presets_save", { presets }),
+  reviewRuns: () => call("review_runs", {}),
+  reviewStart: (req: Args<"review_start">["req"]) => call("review_start", { req }),
+  reviewApprove: (runId: string, replyAndResolve: boolean, squash: boolean, message: string | null) => call("review_approve", { runId, replyAndResolve, squash, message }),
+  reviewRedo: (runId: string, extra: string) => call("review_redo", { runId, extra }),
+  reviewPause: (runId: string) => call("review_pause", { runId }),
+  reviewResume: (runId: string) => call("review_resume", { runId }),
+  reviewCancel: (runId: string) => call("review_cancel", { runId }),
+  reviewDismiss: (runId: string) => call("review_dismiss", { runId }),
   importTaskpilot: () => call("import_taskpilot", {}),
   pickFolder: () => call("pick_folder", {}),
   reposScan: (dir: string) => call("repos_scan", { dir }),

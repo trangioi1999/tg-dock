@@ -21,7 +21,7 @@ pub fn review_start(runner: State<'_, Runner>, req: StartFix) -> Result<ReviewRu
     runner.start(req).map_err(err)
 }
 
-/// Push the reviewed diff after the OS confirmation; false when the user said no.
+/// Push the reviewed diff; the app's push dialog (message, reply & resolve, squash) is the confirmation.
 #[tauri::command]
 pub async fn review_approve(
     state: State<'_, crate::state::AppState>,
@@ -29,10 +29,11 @@ pub async fn review_approve(
     run_id: String,
     reply_and_resolve: bool,
     squash: bool,
+    message: Option<String>,
 ) -> Result<bool, UiError> {
     let runner = runner.inner().clone();
     let pushed = runner
-        .approve(&run_id, reply_and_resolve, squash)
+        .approve(&run_id, reply_and_resolve, squash, message)
         .await
         .map_err(err)?;
     if pushed {

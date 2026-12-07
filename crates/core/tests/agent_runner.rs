@@ -173,7 +173,7 @@ async fn full_flow_pushes_replies_and_cleans_up() {
     let wt = PathBuf::from(waiting.worktree_path.clone().unwrap());
     assert!(wt.exists());
 
-    assert!(runner.approve(&run.id, true, false).await.unwrap());
+    assert!(runner.approve(&run.id, true, false, None).await.unwrap());
     let done = runner.list().into_iter().find(|r| r.id == run.id).unwrap();
     assert_eq!(done.status, RunStatus::Done);
     assert_eq!(done.resolved_ids, ["d1", "d2"]);

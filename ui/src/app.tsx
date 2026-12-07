@@ -1,12 +1,12 @@
 import { useEffect } from "preact/hooks";
-import { asUiError, isTauri } from "./api";
+import { api, asUiError, isTauri } from "./api";
 import { Palette } from "./components/Palette";
 import { ErrorBox } from "./components/common";
 import { Rail, Toasts } from "./components/layout";
 import { on } from "./events";
 import { Placeholder } from "./screens/Placeholder";
 import { installShortcuts } from "./shortcuts";
-import { applySourceChange, board, ensure, loadBoard, loadSettings, navigate, paletteOpen, resolvedTheme, screen, settings, sourcesOf, toast, type Screen } from "./store";
+import { applySourceChange, board, ensure, loadBoard, loadSettings, navigate, paletteOpen, resolvedTheme, reviewRuns, screen, settings, sourcesOf, toast, type Screen } from "./store";
 import { signal } from "@preact/signals";
 
 const startError = signal<string | null>(null);
@@ -42,6 +42,14 @@ export function App() {
       const prev = unlisten;
       unlisten = () => (prev?.(), u());
     });
+    void on("runs://update", (runs) => (reviewRuns.value = runs)).then((u) => {
+      const prev = unlisten;
+      unlisten = () => (prev?.(), u());
+    });
+    void api
+      .reviewRuns()
+      .then((runs) => (reviewRuns.value = runs))
+      .catch(() => undefined);
     void start();
     document.documentElement.classList.toggle("platform-macos", /Mac/.test(navigator.platform) && isTauri());
     return () => (off(), unlisten?.());

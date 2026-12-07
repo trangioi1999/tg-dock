@@ -6,7 +6,6 @@ use std::sync::Arc;
 
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager};
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tg_dock_core::agent::janitor::clean_orphans;
 use tg_dock_core::agent::prompt::{find_jira_key, ReviewComment, ReviewFixInput};
 use tg_dock_core::agent::resolve::{is_executable, resolve_command};
@@ -124,33 +123,9 @@ impl ReviewFixHost for AppHost {
         )
     }
 
-    async fn confirm_push(&self, run: ReviewRun, squash: Option<usize>) -> bool {
-        let branch = run.source_branch.clone().unwrap_or_default();
-        let what = match squash {
-            Some(n) => format!(
-                "Gộp {n} commit của nhánh và bản sửa thành 1 commit rồi force push (with lease) lên {branch}?"
-            ),
-            None => format!("Commit bản sửa và push lên {branch}?"),
-        };
-        let text = format!(
-            "{what}\n\nMR: {}\n{}",
-            run.mr_reference.unwrap_or_default(),
-            run.diff_stat.unwrap_or_default()
-        );
-        let app = self.app.clone();
-        tauri::async_runtime::spawn_blocking(move || {
-            app.dialog()
-                .message(text)
-                .title("Push bản sửa của agent")
-                .kind(MessageDialogKind::Warning)
-                .buttons(MessageDialogButtons::OkCancelCustom(
-                    "Push".into(),
-                    "Hủy".into(),
-                ))
-                .blocking_show()
-        })
-        .await
-        .unwrap_or(false)
+    /// The push dialog in the app (commit message, reply & resolve, squash) already asked.
+    async fn confirm_push(&self, _run: ReviewRun, _squash: Option<usize>) -> bool {
+        true
     }
 
     async fn reply_and_resolve(

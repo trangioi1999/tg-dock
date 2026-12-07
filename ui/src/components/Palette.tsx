@@ -8,7 +8,7 @@ import { openExternal } from "./common";
 import { Icon } from "./icons";
 
 /** Ask a screen to show one item (task key, MR, component). */
-export function focusItem(kind: "task" | "mr" | "deploy", id: string): void {
+export function focusItem(kind: "task" | "mr" | "deploy" | "review", id: string): void {
   sessionStorage.setItem(`tg-dock.focus.${kind}`, id);
   window.dispatchEvent(new CustomEvent("tg-dock:focus", { detail: { kind, id } }));
 }

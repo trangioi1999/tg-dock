@@ -325,3 +325,40 @@ export function mrDetail(mr: MergeRequestItem): MrDetail {
     ],
   };
 }
+
+/** The diff a fake agent run produces. */
+export function agentDiff(): string {
+  return [
+    "diff --git a/src/refund/partial.ts b/src/refund/partial.ts",
+    "--- a/src/refund/partial.ts",
+    "+++ b/src/refund/partial.ts",
+    "@@ -40,9 +40,11 @@ export async function partialRefund(orderId: string, amount: number) {",
+    " export async function partialRefund(orderId: string, amount: number) {",
+    "-  const order = await orders.get(orderId);",
+    "+  return db.transaction(async (tx) => {",
+    "+    const order = await tx.orders.getForUpdate(orderId);",
+    "     const remaining = order.paid - order.refunded;",
+    "     if (amount > remaining) throw new RefundTooLarge(remaining);",
+    "     const refund = await gateway.refund(order.paymentId, amount);",
+    "@@ -55,6 +57,10 @@",
+    "     try {",
+    "       await gateway.confirm(refund.id);",
+    "-    } catch (e) {",
+    "-      // ignore",
+    "+    } catch (err) {",
+    "+      log.error({ orderId, refundId: refund.id, err }, \"refund confirm failed\");",
+    "+      await tx.refunds.markFailed(refund.id, String(err));",
+    "+      throw new RefundGatewayError(err);",
+    "     }",
+    "diff --git a/test/refund/partial.test.ts b/test/refund/partial.test.ts",
+    "new file mode 100644",
+    "--- /dev/null",
+    "+++ b/test/refund/partial.test.ts",
+    "@@ -0,0 +1,4 @@",
+    "+import { partialRefund } from \"../../src/refund/partial\";",
+    "+it(\"locks the order\", async () => {",
+    "+  await expect(partialRefund(\"o1\", 10)).resolves.toBeDefined();",
+    "+});",
+    "",
+  ].join("\n");
+}

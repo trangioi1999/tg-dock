@@ -141,6 +141,24 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> 
         .map_err(|e| format!("Tác vụ nền lỗi: {e}"))
 }
 
+/// Commit message proposed for a run (the user can edit it before pushing).
+pub fn default_message(run: &ReviewRun) -> String {
+    let count = run.discussion_ids.len();
+    let what = if count > 1 {
+        format!("{count} review comments")
+    } else {
+        "review comment".into()
+    };
+    format!(
+        "fix: address {what} on {}{}",
+        run.mr_reference.clone().unwrap_or_default(),
+        run.jira_key
+            .as_deref()
+            .map(|k| format!(" ({k})"))
+            .unwrap_or_default()
+    )
+}
+
 pub struct ReviewFixRunner<H: ReviewFixHost> {
     host: H,
     runs: Mutex<Vec<Ctx>>,
@@ -518,6 +536,7 @@ impl<H: ReviewFixHost> ReviewFixRunner<H> {
         id: &str,
         reply_and_resolve: bool,
         squash: bool,
+        message: Option<String>,
     ) -> Result<bool, String> {
         let saved = self.get(id)?;
         if saved.run.status != RunStatus::AwaitingApproval {
@@ -554,22 +573,10 @@ impl<H: ReviewFixHost> ReviewFixRunner<H> {
             c.saved.run.status = RunStatus::Pushing;
             c.saved.run.error = None;
         });
-        let count = saved.run.discussion_ids.len();
-        let what = if count > 1 {
-            format!("{count} review comments")
-        } else {
-            "review comment".into()
-        };
-        let message = format!(
-            "fix: address {what} on {}{}",
-            saved.run.mr_reference.clone().unwrap_or_default(),
-            saved
-                .run
-                .jira_key
-                .as_deref()
-                .map(|k| format!(" ({k})"))
-                .unwrap_or_default()
-        );
+        let message = message
+            .map(|m| m.trim().to_string())
+            .filter(|m| !m.is_empty())
+            .unwrap_or_else(|| default_message(&saved.run));
         let pushed = {
             let (repo, dir, source, lease, message) = (
                 repo.clone(),

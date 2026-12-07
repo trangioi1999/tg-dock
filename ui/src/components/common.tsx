@@ -253,7 +253,7 @@ export function usePersistentState<T>(key: string, initial: T): [T, (v: T) => vo
 }
 
 /** Calls `onFocus` with the id the palette asked to show (now, or when it is asked later). */
-export function useFocusRequest(kind: "task" | "mr" | "deploy", onFocus: (id: string) => void): void {
+export function useFocusRequest(kind: "task" | "mr" | "deploy" | "review", onFocus: (id: string) => void): void {
   useEffect(() => {
     const key = `tg-dock.focus.${kind}`;
     const pending = sessionStorage.getItem(key);

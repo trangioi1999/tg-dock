@@ -1,0 +1,95 @@
+// Rules of the Review LinearB screen: MRs grouped by project, which threads a run covers, the run's
+// steps, and the commit message proposed before pushing.
+
+import type { LinearbData } from "../bindings/LinearbData";
+import type { LinearbMr } from "../bindings/LinearbMr";
+import type { RepoLink } from "../bindings/RepoLink";
+import type { ReviewRun } from "../bindings/ReviewRun";
+import type { ReviewThread } from "../bindings/ReviewThread";
+import type { RunStatus } from "../bindings/RunStatus";
+import { projectOf } from "./mr";
+
+export interface ProjectGroup {
+  project: string;
+  items: LinearbMr[];
+}
+
+export function groupByProject(data: LinearbData): ProjectGroup[] {
+  const out: ProjectGroup[] = [];
+  for (const item of data.items) {
+    const project = projectOf(item.mr);
+    let g = out.find((x) => x.project === project);
+    if (!g) out.push((g = { project, items: [] }));
+    g.items.push(item);
+  }
+  return out;
+}
+
+export const mrKey = (m: { projectId: number; iid?: number; mrIid?: number }) => `${m.projectId}:${m.iid ?? m.mrIid}`;
+
+export function hasRepo(repos: RepoLink[], project: string): boolean {
+  return repos.some((r) => r.project.toLowerCase() === project.toLowerCase());
+}
+
+export const isFinished = (s: RunStatus) => s === "done" || s === "failed" || s === "cancelled";
+
+/** The run still in progress on this MR, if any (one per MR). */
+export function activeRunOf(runs: ReviewRun[], projectId: number, iid: number): ReviewRun | undefined {
+  return runs.find((r) => r.projectId === projectId && r.mrIid === iid && !isFinished(r.status));
+}
+
+/** The latest run on this MR (active first, else the newest finished one). */
+export function latestRunOf(runs: ReviewRun[], projectId: number, iid: number): ReviewRun | undefined {
+  const mine = runs.filter((r) => r.projectId === projectId && r.mrIid === iid);
+  return mine.find((r) => !isFinished(r.status)) ?? [...mine].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+}
+
+/** Threads sorted by file then line (threads without a file last). */
+export function sortThreads(threads: ReviewThread[]): ReviewThread[] {
+  return [...threads].sort((a, b) => (a.path ?? "￿").localeCompare(b.path ?? "￿") || (a.line ?? 0) - (b.line ?? 0));
+}
+
+export type Step = "pick" | "fix" | "push";
+
+/** Where the run is in "Chọn comment — AI đã sửa — Duyệt & push". */
+export function stepOf(status: RunStatus): { step: Step; done: Step[] } {
+  if (status === "preparing" || status === "coding" || status === "paused") return { step: "fix", done: ["pick"] };
+  if (status === "awaiting_approval" || status === "pushing") return { step: "push", done: ["pick", "fix"] };
+  if (status === "done") return { step: "push", done: ["pick", "fix", "push"] };
+  return { step: "fix", done: ["pick"] };
+}
+
+export const STATUS_LABEL: Record<RunStatus, string> = {
+  preparing: "Đang chuẩn bị",
+  coding: "Agent đang sửa",
+  awaiting_approval: "Chờ bạn duyệt",
+  pushing: "Đang push",
+  paused: "Tạm dừng",
+  done: "Đã push",
+  failed: "Lỗi",
+  cancelled: "Đã hủy",
+};
+
+export const STATUS_TONE: Record<RunStatus, "" | "accent" | "warn" | "ok" | "err"> = {
+  preparing: "accent",
+  coding: "accent",
+  awaiting_approval: "warn",
+  pushing: "accent",
+  paused: "",
+  done: "ok",
+  failed: "err",
+  cancelled: "",
+};
+
+/** Same default as the core: "fix: address 2 review comments on group/app!12 (PAY-1)". */
+export function defaultMessage(run: Pick<ReviewRun, "discussionIds" | "mrReference" | "jiraKey">): string {
+  const n = run.discussionIds.length;
+  return `fix: address ${n > 1 ? `${n} review comments` : "review comment"} on ${run.mrReference ?? ""}${run.jiraKey ? ` (${run.jiraKey})` : ""}`;
+}
+
+/** "+36 −4" totals from a diff stat's last line ("2 files changed, 36 insertions(+), 4 deletions(-)"). */
+export function statTotals(stat: string | undefined): { files: number; add: number; del: number } {
+  const last = stat?.trim().split("\n").pop() ?? "";
+  const num = (re: RegExp) => Number(last.match(re)?.[1] ?? 0);
+  return { files: num(/(\d+) files? changed/), add: num(/(\d+) insertions?/), del: num(/(\d+) deletions?/) };
+}

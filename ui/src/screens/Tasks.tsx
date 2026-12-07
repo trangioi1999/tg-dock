@@ -502,7 +502,7 @@ function LinearbCallout({ count, mr }: { count: number; mr: MergeRequestItem }) 
         class="btn purple"
         onClick={() => {
           navigate("review");
-          focusItem("mr", `${mr.projectId}:${mr.iid}`);
+          focusItem("review", `${mr.projectId}:${mr.iid}`);
         }}
       >
         Xem &amp; AI sửa
