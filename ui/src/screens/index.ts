@@ -9,3 +9,6 @@ registerScreen("sprint", Sprint);
 import { Settings } from "./Settings";
 
 registerScreen("settings", Settings);
+import { Onboarding } from "./Onboarding";
+
+registerScreen("onboarding", Onboarding);

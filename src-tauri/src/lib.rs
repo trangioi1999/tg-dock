@@ -67,6 +67,7 @@ pub fn run() {
             commands::settings::connection_test,
             commands::settings::jira_boards,
             commands::settings::gitlab_projects,
+            commands::settings::import_taskpilot,
             commands::local::pick_folder,
             commands::local::repos_scan,
             commands::local::repos_status,

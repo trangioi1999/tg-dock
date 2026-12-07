@@ -500,3 +500,38 @@ fn non_utf8_file_is_kept_aside() {
     assert!(dir.path().join("config.json.bad").exists());
     assert!(!path.exists());
 }
+
+#[test]
+fn imports_from_the_first_settings_files() {
+    use tg_dock_core::config::import::{import_from_files, settings_candidates};
+    let tmp = tempfile::tempdir().unwrap();
+    let code = tmp.path().join("code.json");
+    let kiro = tmp.path().join("kiro.json");
+    let none = tmp.path().join("plain.json");
+    std::fs::write(
+        &code,
+        r#"{ // VS Code
+        "taskpilot.jira.baseUrl": "https://acme.atlassian.net",
+        "taskpilot.jira.maxResults": "x",
+        "editor.fontSize": 13,
+    }"#,
+    )
+    .unwrap();
+    std::fs::write(&kiro, r#"{"taskpilot.jira.baseUrl": "https://other.atlassian.net", "taskpilot.jira.maxResults": 80, "taskpilot.review.linearbBot": "lb"}"#).unwrap();
+    std::fs::write(&none, r#"{"editor.fontSize": 12}"#).unwrap();
+    let missing = tmp.path().join("missing.json");
+    let (patch, used) = import_from_files(&[missing, none, code.clone(), kiro.clone()]);
+    assert_eq!(
+        used,
+        vec![code.display().to_string(), kiro.display().to_string()]
+    );
+    assert_eq!(patch.values["jira.baseUrl"], "https://acme.atlassian.net");
+    assert_eq!(patch.values["jira.maxResults"], 80);
+    assert_eq!(patch.values["review.linearbBot"], "lb");
+    assert!(patch.field_errors.is_empty(), "{:?}", patch.field_errors);
+    assert!(patch.errors.is_empty(), "{:?}", patch.errors);
+
+    let found = settings_candidates(std::path::Path::new("/home/me"), None);
+    assert!(found.iter().all(|p| p.ends_with("User/settings.json")));
+    assert_eq!(found.len(), 2);
+}

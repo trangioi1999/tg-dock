@@ -136,3 +136,59 @@ pub fn from_vscode_settings(text: &str) -> ValidatedPatch {
     }
     validate_patch(&Value::Object(patch))
 }
+
+/// Where VS Code and Kiro keep user settings, for this OS (existing or not).
+pub fn settings_candidates(
+    home: &std::path::Path,
+    appdata: Option<&std::path::Path>,
+) -> Vec<std::path::PathBuf> {
+    let bases: Vec<std::path::PathBuf> = if cfg!(target_os = "macos") {
+        vec![home.join("Library/Application Support")]
+    } else if cfg!(windows) {
+        appdata.map(|a| vec![a.to_path_buf()]).unwrap_or_default()
+    } else {
+        vec![home.join(".config")]
+    };
+    bases
+        .iter()
+        .flat_map(|b| ["Code", "Kiro"].map(|app| b.join(app).join("User").join("settings.json")))
+        .collect()
+}
+
+/// TaskPilot settings from the first files that exist: keys from later files only fill gaps.
+/// Returns the patch and the files that were read.
+pub fn import_from_files(paths: &[std::path::PathBuf]) -> (ValidatedPatch, Vec<String>) {
+    let mut merged = ValidatedPatch::default();
+    let mut used = Vec::new();
+    for path in paths {
+        let Ok(text) = std::fs::read_to_string(path) else {
+            continue;
+        };
+        let patch = from_vscode_settings(&text);
+        if patch.values.is_empty() && patch.errors.is_empty() {
+            continue; // no TaskPilot keys in this file
+        }
+        used.push(path.display().to_string());
+        let field_messages: Vec<String> = patch.field_errors.values().cloned().collect();
+        for (k, v) in patch.values {
+            merged.values.entry(k).or_insert(v);
+        }
+        for (k, m) in patch.field_errors {
+            merged.field_errors.entry(k).or_insert(m);
+        }
+        // File-level errors (unreadable JSON); key errors are listed once, at the end.
+        merged.errors.extend(
+            patch
+                .errors
+                .into_iter()
+                .filter(|e| !field_messages.contains(e))
+                .map(|e| format!("{}: {e}", path.display())),
+        );
+    }
+    // A bad value in one file does not count when another file gave a good one.
+    merged
+        .field_errors
+        .retain(|k, _| !merged.values.contains_key(k));
+    merged.errors.extend(merged.field_errors.values().cloned());
+    (merged, used)
+}

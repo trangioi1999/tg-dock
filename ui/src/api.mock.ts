@@ -98,6 +98,11 @@ export function createMock(options: MockOptions = {}): Handler {
       { path: "bb/payment-service", name: "payment-service" },
       { path: "bb/refund-worker", name: "refund-worker" },
     ],
+    import_taskpilot: async () => {
+      await sleep(delay);
+      config = { ...config, jira: { ...config.jira, baseUrl: "https://acme.atlassian.net", email: "gioi@acme.vn" }, gitlab: { ...config.gitlab, groupIds: ["bb"] } };
+      return { imported: ["jira.baseUrl", "jira.email", "gitlab.groupIds"], files: ["~/Library/Application Support/Code/User/settings.json"], errors: [] };
+    },
     pick_folder: () => "~/code",
     repos_scan: async () => {
       await sleep(delay);

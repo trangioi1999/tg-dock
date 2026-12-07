@@ -7,6 +7,7 @@ import type { AppInfo } from "./bindings/AppInfo";
 import type { BoardOption } from "./bindings/BoardOption";
 import type { BoardState } from "./bindings/BoardState";
 import type { CleanResult } from "./bindings/CleanResult";
+import type { ImportResult } from "./bindings/ImportResult";
 import type { ConnectionCheck } from "./bindings/ConnectionCheck";
 import type { PatchResult } from "./bindings/PatchResult";
 import type { ProjectOption } from "./bindings/ProjectOption";
@@ -32,6 +33,7 @@ export interface Commands {
   connection_test: [{}, ConnectionCheck[]];
   jira_boards: [{}, BoardOption[]];
   gitlab_projects: [{ groupIds: string[] }, ProjectOption[]];
+  import_taskpilot: [{}, ImportResult];
   pick_folder: [{}, string | null];
   repos_scan: [{ dir: string }, RepoCandidate[]];
   repos_status: [{}, RepoStatus[]];
@@ -85,6 +87,7 @@ export const api = {
   connectionTest: () => call("connection_test", {}),
   jiraBoards: () => call("jira_boards", {}),
   gitlabProjects: (groupIds: string[]) => call("gitlab_projects", { groupIds }),
+  importTaskpilot: () => call("import_taskpilot", {}),
   pickFolder: () => call("pick_folder", {}),
   reposScan: (dir: string) => call("repos_scan", { dir }),
   reposStatus: () => call("repos_status", {}),

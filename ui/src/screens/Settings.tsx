@@ -23,7 +23,7 @@ import { IconButton, Skeleton } from "../components/common";
 import { Icon } from "../components/icons";
 import { Dialog, Header, Segmented } from "../components/layout";
 import { changedKeys, formatBytes, patchOf, splitItems, tabOf, toDraft, type Draft, type DraftKey, type SettingsTab } from "../lib/settingsDraft";
-import { loadSettings, patchSettings, settings, toast } from "../store";
+import { loadSettings, navigate, patchSettings, settings, toast } from "../store";
 
 const TABS: { id: SettingsTab; label: string }[] = [
   { id: "connect", label: "Kết nối" },
@@ -1026,6 +1026,9 @@ function SystemTab({ view, d }: { view: SettingsView; d: Draft }) {
           <dt>File log</dt>
           <dd class="mono small">{view.logPath}</dd>
         </dl>
+        <button class="btn secondary small fit" onClick={() => navigate("onboarding")}>
+          Mở lại hướng dẫn lần đầu
+        </button>
       </section>
     </>
   );
