@@ -1,0 +1,833 @@
+//! Data models shared by the core, the app and the UI.
+//!
+//! Translated from `task-pilot/src/core/models.ts` and extended per spec §5. Every type here
+//! derives `TS`; `cargo test -p tg-dock-core` writes the TypeScript bindings to
+//! `ui/src/bindings/` (see `.cargo/config.toml`). JSON field names and string values match
+//! TaskPilot exactly so the reused UI components keep working.
+
+use chrono::NaiveDate;
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+/// `[major, minor, patch]`.
+pub type Version = [u32; 3];
+
+// ---------------------------------------------------------------------------
+// Small enums
+// ---------------------------------------------------------------------------
+
+/// Data sources the board loads independently.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum SourceId {
+    Jira,
+    Gitlab,
+    Mr,
+    Linearb,
+    Sprint,
+    Deploy,
+}
+
+/// Literal `"jira"` tag on Jira items.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub enum JiraSource {
+    #[default]
+    #[serde(rename = "jira")]
+    Jira,
+}
+
+/// Literal `"gitlab"` tag on GitLab items.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub enum GitLabSource {
+    #[default]
+    #[serde(rename = "gitlab")]
+    Gitlab,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum StatusCategory {
+    Todo,
+    Inprogress,
+    Done,
+    Unknown,
+}
+
+/// Position in the Jira hierarchy: Epic → standard issue (Story/Task/Bug) → Sub-task.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum IssueLevel {
+    Epic,
+    Standard,
+    Subtask,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum PipelineStatus {
+    Success,
+    Failed,
+    Running,
+    Pending,
+    Canceled,
+    Skipped,
+    Manual,
+    Unknown,
+}
+
+/// Day of the week as stored in `sprint.workDays`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum WeekdayId {
+    Mon,
+    Tue,
+    Wed,
+    Thu,
+    Fri,
+    Sat,
+    Sun,
+}
+
+impl WeekdayId {
+    pub const ALL: [WeekdayId; 7] = [
+        WeekdayId::Mon,
+        WeekdayId::Tue,
+        WeekdayId::Wed,
+        WeekdayId::Thu,
+        WeekdayId::Fri,
+        WeekdayId::Sat,
+        WeekdayId::Sun,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            WeekdayId::Mon => "mon",
+            WeekdayId::Tue => "tue",
+            WeekdayId::Wed => "wed",
+            WeekdayId::Thu => "thu",
+            WeekdayId::Fri => "fri",
+            WeekdayId::Sat => "sat",
+            WeekdayId::Sun => "sun",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<WeekdayId> {
+        WeekdayId::ALL.into_iter().find(|d| d.as_str() == s)
+    }
+}
+
+/// Which part of a version a new tag increments.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum Bump {
+    Patch,
+    Minor,
+    Major,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum UiErrorKind {
+    Config,
+    Auth,
+    Forbidden,
+    NotFound,
+    RateLimit,
+    Timeout,
+    Network,
+    Http,
+    Parse,
+}
+
+// ---------------------------------------------------------------------------
+// Jira
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct TaskItem {
+    pub source: JiraSource,
+    pub key: String,
+    pub title: String,
+    pub status: String,
+    pub status_category: StatusCategory,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub priority: Option<String>,
+    #[serde(default, rename = "type", skip_serializing_if = "Option::is_none")]
+    #[ts(optional, rename = "type")]
+    pub issue_type: Option<String>,
+    pub level: IssueLevel,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub parent_key: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub assignee: Option<String>,
+    /// ISO 8601.
+    pub updated_at: String,
+    /// Local date "YYYY-MM-DD", when a due date is set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub due_date: Option<NaiveDate>,
+    /// Time logged by everyone, in seconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub time_spent_seconds: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub original_estimate_seconds: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub remaining_estimate_seconds: Option<u64>,
+    pub url: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct TaskTreeNode {
+    pub key: String,
+    pub children: Vec<TaskTreeNode>,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct JiraData {
+    /// Every issue shown: my JQL results plus their parents and sibling sub-tasks.
+    pub issues: std::collections::HashMap<String, TaskItem>,
+    /// Keys returned by my JQL, in JQL order.
+    pub mine: Vec<String>,
+    /// Epic → standard → sub-task. Roots are epics first, then issues without an epic.
+    pub tree: Vec<TaskTreeNode>,
+}
+
+// ---------------------------------------------------------------------------
+// GitLab
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PipelineRef {
+    /// Normalized status used for icons and colors.
+    pub status: PipelineStatus,
+    /// Raw GitLab status, e.g. "waiting_for_resource".
+    pub raw_status: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub url: Option<String>,
+}
+
+/// Role of the current user on a merge request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum MrRole {
+    Author,
+    Assignee,
+    Reviewer,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct UserRef {
+    pub username: String,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub avatar_url: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Approvals {
+    pub approved_by: Vec<UserRef>,
+    /// Only on GitLab Premium; hidden in the UI when missing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub required: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub left: Option<u32>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct DiffStat {
+    pub files: u32,
+    pub additions: u32,
+    pub deletions: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MergeRequestItem {
+    pub source: GitLabSource,
+    #[ts(type = "number")]
+    pub id: u64,
+    #[ts(type = "number")]
+    pub iid: u64,
+    #[ts(type = "number")]
+    pub project_id: u64,
+    /// e.g. "group/project!12".
+    pub reference: String,
+    pub title: String,
+    pub draft: bool,
+    pub source_branch: String,
+    pub target_branch: String,
+    /// Roles of the current user on this MR.
+    pub roles: Vec<MrRole>,
+    /// ISO 8601.
+    pub updated_at: String,
+    pub url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub pipeline: Option<PipelineRef>,
+    #[serde(default)]
+    pub approved_by_me: bool,
+    #[serde(default)]
+    pub approvals: Approvals,
+    #[serde(default)]
+    pub reviewers: Vec<UserRef>,
+    #[serde(default)]
+    pub unresolved_threads: u32,
+    /// Unresolved LinearB threads (0 when the MR is not mine).
+    #[serde(default)]
+    pub linearb_open: u32,
+    #[serde(default)]
+    pub head_sha: String,
+    /// Present once the detail has been loaded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub changes: Option<DiffStat>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PipelineItem {
+    pub source: GitLabSource,
+    #[ts(type = "number")]
+    pub id: u64,
+    /// Normalized status used for icons and colors.
+    pub status: PipelineStatus,
+    /// Raw GitLab status, e.g. "waiting_for_resource".
+    pub raw_status: String,
+    #[serde(rename = "ref")]
+    #[ts(rename = "ref")]
+    pub git_ref: String,
+    pub sha: String,
+    /// ISO 8601.
+    pub updated_at: String,
+    pub url: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ProjectPipelines {
+    /// The project ID or path as configured.
+    pub project: String,
+    /// Link to the project's pipeline list, when it can be derived.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub url: Option<String>,
+    pub pipelines: Vec<PipelineItem>,
+    /// Set when this single project failed to load.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub error: Option<UiError>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum MrState {
+    Opened,
+    Merged,
+    Closed,
+    Locked,
+}
+
+/// A merge request from the group/project index, used to link Git work to Jira keys.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct IndexedMr {
+    #[ts(type = "number")]
+    pub iid: u64,
+    #[ts(type = "number")]
+    pub project_id: u64,
+    /// e.g. "group/project!12".
+    pub reference: String,
+    pub title: String,
+    pub source_branch: String,
+    pub target_branch: String,
+    pub state: MrState,
+    pub draft: bool,
+    pub has_conflicts: bool,
+    /// Review threads that block merging are still open.
+    pub unresolved_threads: bool,
+    /// ISO 8601.
+    pub updated_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub merged_at: Option<String>,
+    pub url: String,
+}
+
+/// One of my pushes (GitLab events API).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PushInfo {
+    #[ts(type = "number")]
+    pub project_id: u64,
+    pub branch: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub commit_title: Option<String>,
+    pub commit_count: u32,
+    /// ISO 8601.
+    pub at: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum LinkScope {
+    Group,
+    Projects,
+    None,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct GitLabData {
+    pub merge_requests: Vec<MergeRequestItem>,
+    pub projects: Vec<ProjectPipelines>,
+    /// Recent MRs of the configured group (or projects), for linking by Jira key.
+    pub mr_index: Vec<IndexedMr>,
+    /// My pushes over the last weeks.
+    pub pushes: Vec<PushInfo>,
+    /// Where `mrIndex` came from; "none" when neither a group nor projects are configured.
+    pub link_scope: LinkScope,
+    /// Set when the index or pushes could not be loaded (the rest still works).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub link_error: Option<UiError>,
+}
+
+/// An unresolved review thread on a merge request.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ReviewThread {
+    pub id: String,
+    pub author: String,
+    pub body: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub line: Option<u32>,
+    /// ISO 8601.
+    pub created_at: String,
+    pub replies: u32,
+    pub resolved: bool,
+}
+
+// ---------------------------------------------------------------------------
+// Sprint
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct WorklogEntry {
+    pub issue_key: String,
+    pub issue_title: String,
+    pub hours: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub comment: Option<String>,
+    /// ISO 8601.
+    pub started_at: String,
+    pub url: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum SprintDayStatus {
+    Full,
+    Short,
+    Today,
+    Future,
+    Off,
+}
+
+/// A task I logged time on during one day, and whether it counts toward that day's FTE.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct DayTask {
+    pub issue_key: String,
+    pub issue_title: String,
+    pub hours: f64,
+    /// In the sprint, directly or through its parent.
+    pub in_sprint: bool,
+    /// I pushed code mentioning the key on that day.
+    pub pushed: bool,
+    pub branches: Vec<String>,
+    pub counted: bool,
+    pub url: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SprintDay {
+    /// Local date, YYYY-MM-DD.
+    pub date: NaiveDate,
+    /// 1 = Monday … 7 = Sunday.
+    pub weekday: u32,
+    pub is_work_day: bool,
+    pub is_today: bool,
+    pub is_future: bool,
+    pub hours: f64,
+    /// null for future days, or when FTE cannot be computed (no GitLab data).
+    pub fte: Option<f64>,
+    pub status: SprintDayStatus,
+    /// Hours missing to reach the standard day (only for past work days).
+    pub short_by: f64,
+    pub entries: Vec<WorklogEntry>,
+    pub tasks: Vec<DayTask>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SprintTotals {
+    /// Hours logged from sprint start through today.
+    pub logged_hours: f64,
+    pub today_hours: f64,
+    /// Completed work days (before today).
+    pub past_work_days: u32,
+    pub remaining_work_days: u32,
+    pub total_work_days: u32,
+    /// Standard hours for completed work days.
+    pub expected_hours_to_date: f64,
+    /// Standard hours for the whole sprint.
+    pub expected_hours_sprint: f64,
+    /// Average daily FTE over completed work days; null when unknown.
+    pub fte_to_date: Option<f64>,
+    /// Provisional FTE for today.
+    pub fte_today: Option<f64>,
+    /// Completed work days with FTE 0.
+    pub zero_fte_days: u32,
+    pub short_days: u32,
+    pub short_hours: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SprintInfo {
+    #[ts(type = "number")]
+    pub id: u64,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub goal: Option<String>,
+    /// Local date, YYYY-MM-DD.
+    pub start_date: NaiveDate,
+    pub end_date: NaiveDate,
+    #[ts(type = "number")]
+    pub board_id: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SprintReport {
+    pub sprint: SprintInfo,
+    pub hours_per_day: f64,
+    pub days: Vec<SprintDay>,
+    pub totals: SprintTotals,
+    /// Description of the FTE formula, shown in the UI.
+    pub fte_formula: String,
+    /// False when GitLab push data was not available, so FTE could not be computed.
+    pub fte_available: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub fte_note: Option<String>,
+}
+
+// ---------------------------------------------------------------------------
+// Errors and source state
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct UiError {
+    pub kind: UiErrorKind,
+    pub message: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub status: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub retry_after_seconds: Option<u32>,
+}
+
+/// Which required setting or token is missing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub enum MissingItemId {
+    #[serde(rename = "jira.baseUrl")]
+    JiraBaseUrl,
+    #[serde(rename = "jira.email")]
+    JiraEmail,
+    #[serde(rename = "jira.token")]
+    JiraToken,
+    #[serde(rename = "gitlab.baseUrl")]
+    GitlabBaseUrl,
+    #[serde(rename = "gitlab.token")]
+    GitlabToken,
+    #[serde(rename = "sprint.boardId")]
+    SprintBoardId,
+    #[serde(rename = "deploy.components")]
+    DeployComponents,
+}
+
+impl MissingItemId {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            MissingItemId::JiraBaseUrl => "jira.baseUrl",
+            MissingItemId::JiraEmail => "jira.email",
+            MissingItemId::JiraToken => "jira.token",
+            MissingItemId::GitlabBaseUrl => "gitlab.baseUrl",
+            MissingItemId::GitlabToken => "gitlab.token",
+            MissingItemId::SprintBoardId => "sprint.boardId",
+            MissingItemId::DeployComponents => "deploy.components",
+        }
+    }
+}
+
+impl PartialEq<&str> for MissingItemId {
+    fn eq(&self, other: &&str) -> bool {
+        self.as_str() == *other
+    }
+}
+
+/// How to fix a missing item from the UI.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum MissingAction {
+    OpenSettings,
+    SetJiraToken,
+    SetGitLabToken,
+}
+
+/// A required setting or token that is not set yet.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MissingItem {
+    pub id: MissingItemId,
+    pub label: String,
+    /// How to fix it from the dashboard.
+    pub action: MissingAction,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum SourceStatus {
+    Idle,
+    Loading,
+    Ready,
+    Error,
+    Unconfigured,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SourceState<T> {
+    pub status: SourceStatus,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub data: Option<T>,
+    /// ISO 8601 time the data was fetched.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub updated_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub error: Option<UiError>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub missing: Option<Vec<MissingItem>>,
+}
+
+impl<T> Default for SourceState<T> {
+    fn default() -> Self {
+        SourceState {
+            status: SourceStatus::Idle,
+            data: None,
+            updated_at: None,
+            error: None,
+            missing: None,
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Deploy
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct DeployBranch {
+    pub name: String,
+    /// Head commit, when the branch exists.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub sha: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub short_sha: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub title: Option<String>,
+    /// ISO 8601.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub committed_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub missing: Option<bool>,
+}
+
+/// How many commits a branch has beyond the latest tag's commit.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct BranchAhead {
+    pub branch: String,
+    pub commits: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum JobAction {
+    Play,
+    Retry,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct DeployJob {
+    #[ts(type = "number")]
+    pub id: u64,
+    pub name: String,
+    pub status: PipelineStatus,
+    pub raw_status: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub url: Option<String>,
+    pub allow_failure: bool,
+    /// ISO 8601.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub started_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub finished_at: Option<String>,
+    /// What the user can do now: start a manual job, or run a failed/cancelled one again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub action: Option<JobAction>,
+}
+
+/// One stage of a tag pipeline, with the latest attempt of each of its jobs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct DeployStage {
+    pub name: String,
+    pub status: PipelineStatus,
+    pub jobs: Vec<DeployJob>,
+}
+
+/// One deployable component: its latest version tag and the branches a new tag can be made from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct DeployComponent {
+    pub name: String,
+    pub project: String,
+    pub tag_prefix: String,
+    /// GitLab group: every path segment of `project` but the last.
+    pub group: String,
+    pub icon: String,
+    pub color: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub latest_tag: Option<String>,
+    /// `[major, minor, patch]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub latest_version: Option<Version>,
+    /// ISO 8601 of the latest tag's commit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub latest_at: Option<String>,
+    /// Pipeline run for the latest tag.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub pipeline: Option<PipelineRef>,
+    /// Stages of that pipeline in run order; missing when jobs could not be read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub stages: Option<Vec<DeployStage>>,
+    pub branches: Vec<DeployBranch>,
+    /// Commits each allowed branch has beyond the latest tag.
+    #[serde(default)]
+    pub ahead: Vec<BranchAhead>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub error: Option<UiError>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct DeployData {
+    pub components: Vec<DeployComponent>,
+}
