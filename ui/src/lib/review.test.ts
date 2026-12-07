@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { linearbData } from "../mock/fixtures";
 import type { ReviewRun } from "../bindings/ReviewRun";
-import { activeRunOf, defaultMessage, groupByProject, hasRepo, latestRunOf, sortThreads, statTotals, stepOf } from "./review";
+import { activeRunOf, defaultMessage, groupByProject, hasRepo, latestRunOf, logSteps, sortThreads, statTotals, stepOf, threadKind } from "./review";
 
 const run = (over: Partial<ReviewRun>): ReviewRun => ({ id: "r", status: "coding", agent: "claude", projectId: 1, mrIid: 2, discussionIds: ["a"], log: [], resolvedIds: [], createdAt: "2026-12-07T00:00:00Z", ...over });
 
@@ -27,5 +27,24 @@ describe("review helpers", () => {
     expect(defaultMessage({ discussionIds: ["a", "b"], mrReference: "bb/app!12", jiraKey: "PAY-1" })).toBe("fix: address 2 review comments on bb/app!12 (PAY-1)");
     expect(statTotals(" a | 3 ++-\n 2 files changed, 36 insertions(+), 4 deletions(-)")).toEqual({ files: 2, add: 36, del: 4 });
     expect(statTotals(" 1 file changed, 1 insertion(+)")).toEqual({ files: 1, add: 1, del: 0 });
+  });
+});
+
+describe("thread kinds and log steps", () => {
+  it("labels comments", () => {
+    expect(threadKind("**Possible bug:** `amount` can be negative")?.label).toBe("Lỗi tiềm ẩn");
+    expect(threadKind("Consider renaming `tmp` to `remaining`")?.label).toBe("Đặt tên");
+    expect(threadKind("This loop runs a query per item (N+1).")?.label).toBe("Hiệu năng");
+    expect(threadKind("Looks fine")).toBeUndefined();
+  });
+
+  it("marks the last log line active while working", () => {
+    const log = [
+      { at: "1", message: "a" },
+      { at: "2", message: "b" },
+    ];
+    expect(logSteps({ log, status: "coding" }).map((s) => s.state)).toEqual(["done", "active"]);
+    expect(logSteps({ log, status: "failed" }).map((s) => s.state)).toEqual(["done", "error"]);
+    expect(logSteps({ log, status: "awaiting_approval" }).map((s) => s.state)).toEqual(["done", "done"]);
   });
 });

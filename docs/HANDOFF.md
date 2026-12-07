@@ -1,7 +1,7 @@
 # HANDOFF — tg-dock (làm tiếp roadmap M8 → M10)
 
 > Viết cho người, hoặc phiên Claude khác, sẽ làm tiếp. Đọc hết file này trước khi đụng vào code.
-> Cập nhật lần cuối: sau commit M7.2 (màn Deploy). Nhật ký chi tiết từng mục nằm ở `.superpowers/progress-all.md`.
+> Cập nhật lần cuối: sau commit M8.5c (màn Review LinearB). Nhật ký chi tiết từng mục nằm ở `.superpowers/progress-all.md`.
 
 ## 1. Bối cảnh
 
@@ -35,8 +35,8 @@ Khoảng 75% khối lượng đã xong (tính theo cỡ S/M/L).
 | M8.4 agent/store.rs + janitor.rs | xong | (xem log) |
 | M8.5a phía Rust: `src-tauri/src/review.rs` (AppHost, setup/shutdown), lệnh `review_*`, sự kiện `runs://update` | xong | (xem log) |
 | M8.5b UI — nền tảng: api `review*`, sự kiện `runs://update` → signal `reviewRuns` (store.ts, nạp ở app.tsx), mock chạy giả cả luồng, `lib/review.ts` + test, `focusItem("review")` | xong | (xem log) |
-| **M8.5c `screens/Review.tsx` (màn danh sách + màn chạy + hộp push)** | **CHƯA — làm tiếp ở đây** | — |
-| **M9 Tray, poll nền, thông báo, autostart** | **chưa** | — |
+| M8.5c `screens/Review.tsx` (màn danh sách + màn chạy + hộp push) | xong | (xem log) |
+| **M9 Tray, poll nền, thông báo, autostart** | **CHƯA — làm tiếp ở đây** | — |
 | **M10 Icon, release.yml, version, README** | **chưa** | — |
 
 ## 3. Chạy và kiểm tra
@@ -87,7 +87,7 @@ UI viết bằng Vite, Preact và @preact/signals, ở `ui/src`.
 
 - **`api.ts`:** map `Commands` (tên lệnh → [args, result]) và object `api`. Mỗi lệnh mới phải thêm ở đây **và** trong `api.mock.ts`.
 - **`store.ts`:** các signal `board` và `settings`, cùng `refresh(sources)`, `navigate(screen)`, `toast(text, kind)`.
-- **Màn hình:** `screens/*.tsx`, đăng ký trong `screens/index.ts` bằng `registerScreen(id, View)`. Đã đăng ký: tasks, sprint, settings, onboarding, mr, deploy. **Còn thiếu "review"** (hiện là Placeholder).
+- **Màn hình:** `screens/*.tsx`, đăng ký trong `screens/index.ts` bằng `registerScreen(id, View)`. Đã đăng ký: tasks, sprint, settings, onboarding, mr, deploy, review.
 - **Component dùng chung:**
   - `components/common.tsx`: SourceView, EmptyBox, ErrorBox, Avatar, Ago, `usePersistentState`, `useFocusRequest`, `copyText`, `openExternal`, `goSettings`
   - `components/layout.tsx`: Header, Tabs, Segmented, Dialog, SyncPill
@@ -142,12 +142,7 @@ Nguồn dữ liệu `linearb` đã có (`gitlab/linearb.rs` và `LinearbData { b
    - Sau đó điền `held_worktrees()` trong `src-tauri/src/commands/local.rs` (hiện trả về rỗng) bằng các worktree của run còn sống.
 5. ✅ **M8.5a (Rust) — ĐÃ XONG:** `src-tauri/src/review.rs`: `AppHost` (load_mr đọc MR + từng discussion, từ chối MR fork; confirm_push bằng hộp OS; reply+resolve), `setup()` (đọc `review-runs.json` trong app data dir → `restore_run` → `runner.restore`, janitor chạy nền), `shutdown()` gọi ở `RunEvent::Exit`. Lệnh: `review_runs`, `review_start(req:{projectId,mrIid,discussionIds,agent,model?})`, `review_approve(runId, replyAndResolve, squash) -> bool`, `review_redo(runId, extra)`, `review_pause/resume/cancel/dismiss(runId)`. Sự kiện `runs://update` mang `ReviewRun[]`. `worktrees_clean` giữ worktree của run. Thay đổi sau: `approve(id, reply, squash, message: Option<String>)`; host thật **không** hỏi hộp OS nữa vì hộp push trong app (theo ảnh 10-ReviewPush) là bước xác nhận.
 
-   **ĐANG DỞ — M8.5c, việc tiếp theo cụ thể:** viết `ui/src/screens/Review.tsx` rồi `registerScreen("review", Review)` trong `screens/index.ts`. Đã có sẵn: `api.reviewStart({projectId, mrIid, discussionIds, agent, model?})`, `api.reviewApprove(runId, replyAndResolve, squash, message|null)`, `reviewRedo/Pause/Resume/Cancel/Dismiss(runId)`, signal `reviewRuns` (store), `lib/review.ts` (`groupByProject`, `hasRepo`, `activeRunOf`, `latestRunOf`, `sortThreads`, `stepOf`, `STATUS_LABEL/TONE`, `defaultMessage`, `statTotals`), mock (`?mock=1`: start → coding → awaiting_approval sau ~4 s với `fx.agentDiff()`). Bố cục cần làm:
-   - **Màn danh sách (ảnh 08):** Header "Review LinearB" với phụ đề "N comment chưa resolve · M MR · chọn comment để AI sửa", bên phải chip tên bot và `SyncPill(["linearb"])`. Cột trái liệt kê MR theo project (`board.linearb.data`); MR chưa khai báo repo thì hiện cảnh báo và link `goSettings("repos")`. Cột phải: tiêu đề MR, nhánh, pipeline, "Repo trên máy", ô "Chọn tất cả", từng thread có checkbox và các nút "AI sửa comment này", "Trả lời…" (`api.mrReply`), "Resolve, không sửa" (`api.mrResolve` rồi `refresh(["linearb"])`). Thanh đáy: chọn Agent (claude/kiro), Model (`settings.config.agent.claude.models`), nút "AI sửa N comment" → `reviewStart` rồi mở màn chạy. MR đang có run thì hiện banner "Phiên AI sửa: <trạng thái> — Mở".
-   - **Màn chạy (ảnh 09, tối là 17):** nút quay lại, tiêu đề "AI sửa N comment LinearB", stepper "Chọn comment — AI đã sửa — Duyệt & push". Cột trái "Lần chạy" gồm `run.log`, "Agent tóm tắt" (`run.summary`), ghi chú "Agent không được commit, push hay đọc .env. Thời gian tối đa X phút", và lỗi nếu có. Cột phải `DiffView diff={run.diff} notesFor={path => threads của run theo path}`. Thanh đáy đổi theo trạng thái: coding → Tạm dừng/Hủy; awaiting_approval → "Hủy & xóa worktree", "Yêu cầu sửa lại…" (hộp nhập → `reviewRedo`), "Duyệt & push…"; paused → Tiếp tục/Hủy; failed → Thử lại (`reviewRedo`)/Đóng (`reviewDismiss`); done → Đóng.
-   - **Hộp push (ảnh 10):** Repo, Nhánh, Thay đổi (`statTotals(run.diffStat)`); textarea message (mặc định `defaultMessage(run)`); checkbox "Trả lời và resolve N comment" (mặc định bật); checkbox "Gộp nhánh thành 1 commit · force push" (nhớ trong localStorage). Nút "Commit & push" → `reviewApprove`; lỗi lease thì toast, run quay về awaiting_approval kèm `error`.
-   - Đọc `useFocusRequest("review", "projectId:iid")` để chọn MR (nút "Xem & AI sửa" ở màn Công việc đã gửi đúng kind này).
-   - Chụp sáng/tối và so với ảnh 08, 09, 10, 17. CSS đặt ở khối `/* ---------- review screen ---------- */` trong app.css.
+6. ✅ **M8.5c — ĐÃ XONG:** `ui/src/screens/Review.tsx` đã đăng ký `registerScreen("review", Review)`. Màn danh sách (MR theo project, cảnh báo chưa có repo → `goSettings("repos")`, thread có checkbox, nhãn loại comment từ `threadKind`, AI sửa / Trả lời… / Resolve, banner phiên đang chạy, thanh đáy Agent/Model), màn chạy (stepper, log `logSteps`, tóm tắt, ghi chú giới hạn, `DiffView` có comment theo dòng, nút theo trạng thái), hộp push (message sửa được, reply+resolve, squash nhớ ở `tg-dock.review.squash`), hộp "Yêu cầu sửa lại…" / "Thử lại…". CSS ở khối `review screen`. Đã chụp sáng/tối với mock.
 
    Ghi chú gốc:
    - Lệnh `review_start(mrRef, threadIds, agent, model)`, `review_runs`, `review_approve_push(runId)`, `review_cancel`, `review_retry`, `review_discard`. Sự kiện `runs://update`.

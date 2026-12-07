@@ -18,3 +18,6 @@ registerScreen("mr", MergeRequests);
 import { Deploy } from "./Deploy";
 
 registerScreen("deploy", Deploy);
+import { Review } from "./Review";
+
+registerScreen("review", Review);

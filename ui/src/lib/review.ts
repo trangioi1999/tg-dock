@@ -93,3 +93,28 @@ export function statTotals(stat: string | undefined): { files: number; add: numb
   const num = (re: RegExp) => Number(last.match(re)?.[1] ?? 0);
   return { files: num(/(\d+) files? changed/), add: num(/(\d+) insertions?/), del: num(/(\d+) deletions?/) };
 }
+
+export interface ThreadKind {
+  label: string;
+  tone: "err" | "warn" | "";
+}
+
+/** A short label for a LinearB comment, from its leading words ("**Possible bug:** …" → "Lỗi tiềm ẩn"). */
+export function threadKind(body: string): ThreadKind | undefined {
+  const head = body.slice(0, 120).toLowerCase();
+  if (/bug|lỗi|error handling|exception|race/.test(head)) return { label: "Lỗi tiềm ẩn", tone: "err" };
+  if (/secur|bảo mật|inject|leak/.test(head)) return { label: "Bảo mật", tone: "err" };
+  if (/perf|n\+1|hiệu năng|slow|query per/.test(head)) return { label: "Hiệu năng", tone: "warn" };
+  if (/renam|naming|đặt tên|đổi tên|name /.test(head)) return { label: "Đặt tên", tone: "" };
+  if (/test/.test(head)) return { label: "Test", tone: "" };
+  return undefined;
+}
+
+/** Steps of the run log: every line is done except the last one while the agent still works. */
+export function logSteps(run: Pick<ReviewRun, "log" | "status">): { message: string; at: string; state: "done" | "active" | "error" }[] {
+  const working = run.status === "preparing" || run.status === "coding" || run.status === "pushing";
+  return run.log.map((l, i) => {
+    const last = i === run.log.length - 1;
+    return { ...l, state: last && working ? "active" : last && run.status === "failed" ? "error" : "done" };
+  });
+}
