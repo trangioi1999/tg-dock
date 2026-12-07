@@ -30,7 +30,8 @@ Khoảng 75% khối lượng đã xong (tính theo cỡ S/M/L).
 | M7.1 + M7.3 Deploy core: plan_id hết hạn 5', xác nhận, theo dõi pipeline | xong | 62f1fdb |
 | M7.2 Màn Deploy | xong | b47a9cd |
 | M8.1 git cho agent (khóa repo, worktree, staged diff, push lease, squash, xóa worktree) | xong | (xem log) |
-| **M8.2–M8.5 Review LinearB** | **chưa** | — |
+| M8.2 agent/process.rs + prompt.rs (tham số, quote cmd, stream-json, timeout, cancel, kill cả cây) | xong | (xem log) |
+| **M8.3–M8.5 Review LinearB** | **chưa** | — |
 | **M9 Tray, poll nền, thông báo, autostart** | **chưa** | — |
 | **M10 Icon, release.yml, version, README** | **chưa** | — |
 
@@ -118,7 +119,7 @@ Nguồn dữ liệu `linearb` đã có (`gitlab/linearb.rs` và `LinearbData { b
    - Xóa worktree.
    - Test với bare remote: lease phải bị từ chối khi remote đã đổi.
    - Nguồn: `../task-pilot/src/agent/git.ts`.
-2. **M8.2 `agent/process.rs` + `agent/prompt.rs`:**
+2. ✅ **M8.2 — ĐÃ XONG:** `agent::process::{build_args, command_of, quote_for_cmd, summarize_claude_event, final_output, run_agent(program,args,cwd,timeout,claude_stream,cancel,on_line) -> AgentOutcome{code,timed_out,stopped,output}}` (unix: process_group + `kill -s KILL -- -pid`; windows: `taskkill /T /F`, `.cmd` chạy qua `cmd /D /S /C`). `agent::prompt::{TASK_FILE=.tg-dock-task.md, AGENT_PROMPT, CONTINUE_NOTE, ReviewFixInput, ReviewComment, build_review_fix_task(input, extra, boundary), new_boundary}`. Test: `tests/agent_process.rs`. Ghi chú gốc:
    - Dựng tham số từ `config.agent.{claude,kiro}`. Với claude: `-p --output-format stream-json --verbose --model X`.
    - `quoteForCmd` cho Windows.
    - Đọc stream-json thành từng bước tóm tắt.
