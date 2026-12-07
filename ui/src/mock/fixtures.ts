@@ -1,0 +1,289 @@
+// Sample data shaped like design/canvas (a payment team in sprint 42). Dates are relative to now.
+
+import type { BoardState } from "../bindings/BoardState";
+import type { Config } from "../bindings/Config";
+import type { DeployComponent } from "../bindings/DeployComponent";
+import type { DeployStage } from "../bindings/DeployStage";
+import type { JiraData } from "../bindings/JiraData";
+import type { LinearbData } from "../bindings/LinearbData";
+import type { MergeRequestItem } from "../bindings/MergeRequestItem";
+import type { MergeRequestLists } from "../bindings/MergeRequestLists";
+import type { ReviewThread } from "../bindings/ReviewThread";
+import type { SprintDay } from "../bindings/SprintDay";
+import type { SprintReport } from "../bindings/SprintReport";
+import type { TaskItem } from "../bindings/TaskItem";
+import type { GitLabData } from "../bindings/GitLabData";
+
+const DAY = 86_400_000;
+export const now = () => Date.now();
+const iso = (msAgo: number) => new Date(now() - msAgo).toISOString();
+const dateKey = (offsetDays: number) => {
+  const d = new Date(now() + offsetDays * DAY);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+};
+
+export const JIRA = "https://acme.atlassian.net";
+export const GITLAB = "https://gitlab.acme.vn";
+
+function task(key: string, title: string, extra: Partial<TaskItem>): TaskItem {
+  return {
+    source: "jira",
+    key,
+    title,
+    status: "To Do",
+    statusCategory: "todo",
+    level: "standard",
+    updatedAt: iso(3_600_000),
+    url: `${JIRA}/browse/${key}`,
+    ...extra,
+  };
+}
+
+const h = (hours: number) => hours * 3600;
+
+export function jiraData(): JiraData {
+  const issues: TaskItem[] = [
+    task("PAY-400", "Hoàn tiền cho đơn hàng", { level: "epic", type: "Epic", status: "In Progress", statusCategory: "inprogress", timeSpentSeconds: h(18.5), originalEstimateSeconds: h(40) }),
+    task("PAY-410", "Khách hủy đơn sau khi đã giao", { type: "Story", parentKey: "PAY-400", status: "In Progress", statusCategory: "inprogress", timeSpentSeconds: h(12), originalEstimateSeconds: h(24) }),
+    task("PAY-415", "API hoàn tiền một phần", { level: "subtask", type: "Sub-task", parentKey: "PAY-410", status: "In Progress", statusCategory: "inprogress", dueDate: dateKey(-1), timeSpentSeconds: h(6), originalEstimateSeconds: h(8), assignee: "Trần Giới" }),
+    task("PAY-416", "Ghi log giao dịch hoàn tiền", { level: "subtask", type: "Sub-task", parentKey: "PAY-410", dueDate: dateKey(0), timeSpentSeconds: 0, originalEstimateSeconds: h(4), assignee: "Trần Giới" }),
+    task("PAY-414", "Kiểm tra số tiền hoàn tối đa", { level: "subtask", type: "Sub-task", parentKey: "PAY-410", status: "In Review", statusCategory: "inprogress", timeSpentSeconds: h(6), originalEstimateSeconds: h(6), assignee: "Trần Giới" }),
+    task("PAY-411", "Hoàn tiền qua ví điện tử", { type: "Story", parentKey: "PAY-400", timeSpentSeconds: h(6.5), originalEstimateSeconds: h(16) }),
+    task("PAY-418", "Thông báo hoàn tiền qua email", { level: "subtask", type: "Sub-task", parentKey: "PAY-411", timeSpentSeconds: h(1), originalEstimateSeconds: h(4), assignee: "Trần Giới" }),
+    task("BB-120", "Đồng bộ tồn kho giữa các kho", { level: "epic", type: "Epic", timeSpentSeconds: h(9), originalEstimateSeconds: h(32) }),
+    task("BB-131", "Job đối soát tồn kho mỗi đêm", { type: "Task", parentKey: "BB-120", status: "Done", statusCategory: "done", timeSpentSeconds: h(9), originalEstimateSeconds: h(8), assignee: "Trần Giới" }),
+  ];
+  return {
+    issues: Object.fromEntries(issues.map((t) => [t.key, t])),
+    mine: ["PAY-415", "PAY-416", "PAY-414", "PAY-418", "BB-131"],
+    tree: [
+      { key: "PAY-400", children: [{ key: "PAY-410", children: [{ key: "PAY-415", children: [] }, { key: "PAY-416", children: [] }, { key: "PAY-414", children: [] }] }, { key: "PAY-411", children: [{ key: "PAY-418", children: [] }] }] },
+      { key: "BB-120", children: [{ key: "BB-131", children: [] }] },
+    ],
+  };
+}
+
+const user = (username: string, name: string) => ({ username, name });
+
+function mr(iid: number, title: string, extra: Partial<MergeRequestItem>): MergeRequestItem {
+  return {
+    source: "gitlab",
+    id: 9000 + iid,
+    iid,
+    projectId: 12,
+    reference: `bb/payment-service!${iid}`,
+    title,
+    draft: false,
+    sourceBranch: `feature/${title.split(" ")[0]}`,
+    targetBranch: "develop",
+    roles: ["author"],
+    updatedAt: iso(20 * 60_000),
+    url: `${GITLAB}/bb/payment-service/-/merge_requests/${iid}`,
+    approvedByMe: false,
+    approvals: { approvedBy: [], required: 2, left: 2 },
+    reviewers: [user("quanghuy", "Quang Huy")],
+    unresolvedThreads: 0,
+    linearbOpen: 0,
+    headSha: `a1c9e2f${iid}`,
+    author: user("tgioi", "Trần Giới"),
+    ...extra,
+  };
+}
+
+export function mrLists(): MergeRequestLists {
+  return {
+    me: "tgioi",
+    review: [
+      mr(491, "BB-140 Đồng bộ tồn kho theo lô", { roles: ["reviewer"], author: user("lanpt", "Phạm Lan"), reviewers: [user("tgioi", "Trần Giới")], pipeline: { status: "success", rawStatus: "success" }, approvals: { approvedBy: [user("minhnv", "Nguyễn Minh")], required: 2, left: 1 }, unresolvedThreads: 2, projectId: 14, reference: "bb/inventory!491", sourceBranch: "feature/BB-140-batch-sync" }),
+      mr(488, "PAY-402 Đổi tên bảng refund_log", { roles: ["reviewer", "assignee"], author: user("quanghuy", "Quang Huy"), reviewers: [user("tgioi", "Trần Giới")], pipeline: { status: "running", rawStatus: "running" }, updatedAt: iso(2 * 3_600_000) }),
+      mr(470, "PAY-400 Gộp nhánh CR hoàn tiền", { roles: ["reviewer"], author: user("quanghuy", "Quang Huy"), reviewers: [user("tgioi", "Trần Giới")], approvedByMe: true, approvals: { approvedBy: [user("tgioi", "Trần Giới")], required: 2, left: 1 }, pipeline: { status: "failed", rawStatus: "failed" }, sourceBranch: "cr/PAY-400", updatedAt: iso(DAY) }),
+    ],
+    assigned: [mr(479, "PAY-414 Kiểm tra số tiền hoàn tối đa", { roles: ["assignee"], pipeline: { status: "running", rawStatus: "running" }, sourceBranch: "feature/PAY-414-max-refund", targetBranch: "cr/PAY-400" })],
+    created: [
+      mr(482, "PAY-415 API hoàn tiền một phần", { pipeline: { status: "success", rawStatus: "success" }, linearbOpen: 3, sourceBranch: "feature/PAY-415-partial-refund", targetBranch: "cr/PAY-400", approvals: { approvedBy: [user("quanghuy", "Quang Huy")], required: 2, left: 1 } }),
+      mr(476, "BB-131 Job đối soát tồn kho", { draft: true, projectId: 14, reference: "bb/inventory!476", pipeline: { status: "manual", rawStatus: "manual" }, updatedAt: iso(3 * DAY) }),
+    ],
+  };
+}
+
+export function gitlabData(): GitLabData {
+  const lists = mrLists();
+  return {
+    mergeRequests: [...lists.created, ...lists.assigned],
+    projects: [
+      {
+        project: "bb/payment-service",
+        url: `${GITLAB}/bb/payment-service/-/pipelines`,
+        pipelines: [
+          { source: "gitlab", id: 88213, status: "success", rawStatus: "success", ref: "feature/PAY-415-partial-refund", sha: "a1c9e2f", updatedAt: iso(15 * 60_000), url: `${GITLAB}/bb/payment-service/-/pipelines/88213` },
+          { source: "gitlab", id: 88190, status: "failed", rawStatus: "failed", ref: "cr/PAY-400", sha: "77b1c0d", updatedAt: iso(2 * 3_600_000), url: `${GITLAB}/bb/payment-service/-/pipelines/88190` },
+        ],
+      },
+    ],
+    mrIndex: [
+      { iid: 482, projectId: 12, reference: "bb/payment-service!482", title: "PAY-415 API hoàn tiền một phần", sourceBranch: "feature/PAY-415-partial-refund", targetBranch: "cr/PAY-400", state: "opened", draft: false, hasConflicts: false, unresolvedThreads: true, updatedAt: iso(20 * 60_000), url: `${GITLAB}/bb/payment-service/-/merge_requests/482` },
+      { iid: 479, projectId: 12, reference: "bb/payment-service!479", title: "PAY-414 Kiểm tra số tiền hoàn tối đa", sourceBranch: "feature/PAY-414-max-refund", targetBranch: "cr/PAY-400", state: "opened", draft: false, hasConflicts: false, unresolvedThreads: false, updatedAt: iso(3_600_000), url: `${GITLAB}/bb/payment-service/-/merge_requests/479` },
+      { iid: 470, projectId: 12, reference: "bb/payment-service!470", title: "PAY-400 Gộp nhánh CR hoàn tiền", sourceBranch: "cr/PAY-400", targetBranch: "develop", state: "opened", draft: false, hasConflicts: true, unresolvedThreads: false, updatedAt: iso(DAY), url: `${GITLAB}/bb/payment-service/-/merge_requests/470` },
+      { iid: 465, projectId: 14, reference: "bb/inventory!465", title: "BB-131 Job đối soát", sourceBranch: "feature/BB-131-reconcile", targetBranch: "develop", state: "merged", draft: false, hasConflicts: false, unresolvedThreads: false, updatedAt: iso(4 * DAY), mergedAt: iso(4 * DAY), url: `${GITLAB}/bb/inventory/-/merge_requests/465` },
+    ],
+    pushes: [
+      { projectId: 12, branch: "feature/PAY-415-partial-refund", commitTitle: "PAY-415 validate partial amount", commitCount: 4, at: iso(40 * 60_000) },
+      { projectId: 12, branch: "resolve/PAY-400-conflict", commitTitle: "Resolve conflict with develop", commitCount: 1, at: iso(DAY) },
+    ],
+    linkScope: "group",
+  };
+}
+
+function day(offset: number, hours: number, extra: Partial<SprintDay> = {}): SprintDay {
+  const d = new Date(now() + offset * DAY);
+  const weekday = ((d.getDay() + 6) % 7) + 1;
+  const isWorkDay = weekday <= 5;
+  const isFuture = offset > 0;
+  const fte = isFuture || !isWorkDay ? null : hours >= 8 ? 1 : hours > 0 ? 1 : 0;
+  return {
+    date: dateKey(offset),
+    weekday,
+    isWorkDay,
+    isToday: offset === 0,
+    isFuture,
+    hours,
+    fte,
+    status: isFuture ? "future" : !isWorkDay ? "off" : offset === 0 ? "today" : hours >= 8 ? "full" : "short",
+    shortBy: !isFuture && isWorkDay && offset < 0 ? Math.max(0, 8 - hours) : 0,
+    entries: hours ? [{ issueKey: "PAY-415", issueTitle: "API hoàn tiền một phần", hours, startedAt: new Date(now() + offset * DAY).toISOString(), url: `${JIRA}/browse/PAY-415` }] : [],
+    tasks: hours ? [{ issueKey: "PAY-415", issueTitle: "API hoàn tiền một phần", hours, inSprint: true, pushed: offset !== -2, branches: ["feature/PAY-415-partial-refund"], counted: offset !== -2, url: `${JIRA}/browse/PAY-415` }] : [],
+    ...extra,
+  };
+}
+
+export function sprintReport(): SprintReport {
+  const days = [-8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5].map((o, i) => day(o, o > 0 ? 0 : [8, 7.5, 8, 0, 0, 8, 6, 8, 5.5][i] ?? 0));
+  const work = days.filter((d) => d.isWorkDay);
+  const past = work.filter((d) => !d.isFuture && !d.isToday);
+  const logged = days.filter((d) => !d.isFuture).reduce((n, d) => n + d.hours, 0);
+  return {
+    sprint: { id: 42, name: "Sprint 42", goal: "Hoàn tiền một phần và đối soát tồn kho", startDate: days[0].date, endDate: days[days.length - 1].date, boardId: 34 },
+    hoursPerDay: 8,
+    days,
+    totals: {
+      loggedHours: logged,
+      todayHours: 5.5,
+      pastWorkDays: past.length,
+      remainingWorkDays: work.filter((d) => d.isFuture || d.isToday).length,
+      totalWorkDays: work.length,
+      expectedHoursToDate: past.length * 8,
+      expectedHoursSprint: work.length * 8,
+      fteToDate: 0.78,
+      fteToday: 1,
+      zeroFteDays: past.filter((d) => d.fte === 0).length,
+      shortDays: past.filter((d) => d.shortBy > 0).length,
+      shortHours: past.reduce((n, d) => n + d.shortBy, 0),
+    },
+    fteFormula: "FTE ngày = 1 khi có log giờ cho task trong sprint và có push code nhắc tới mã task trong ngày; FTE sprint = trung bình các ngày làm việc đã qua.",
+    fteAvailable: true,
+  };
+}
+
+const stages = (statuses: [string, string][]): DeployStage[] =>
+  statuses.map(([name, status], i) => ({
+    name,
+    status: status as DeployStage["status"],
+    jobs: [{ id: 700 + i, name: `${name}-job`, status: status as DeployStage["status"], rawStatus: status, allowFailure: false, action: status === "manual" ? "play" : status === "failed" ? "retry" : undefined }],
+  }));
+
+function component(name: string, project: string, tag: [number, number, number] | null, extra: Partial<DeployComponent> = {}): DeployComponent {
+  const prefix = `${name}-v`;
+  return {
+    name,
+    project,
+    tagPrefix: prefix,
+    group: project.split("/").slice(0, -1).join("/"),
+    icon: "box",
+    color: "#2F6BFF",
+    latestTag: tag ? `${prefix}${tag.join(".")}` : undefined,
+    latestVersion: tag ?? undefined,
+    latestAt: iso(2 * DAY),
+    pipeline: tag ? { status: "success", rawStatus: "success" } : undefined,
+    stages: tag ? stages([["build", "success"], ["dev", "success"], ["uat", "manual"]]) : undefined,
+    branches: [
+      { name: "develop", sha: "a1c9e2f0000", shortSha: "a1c9e2f", title: "Merge cr/PAY-400 into develop", committedAt: iso(3 * 3_600_000) },
+      { name: "master", sha: "77b1c0d0000", shortSha: "77b1c0d", title: "Release 0.2", committedAt: iso(5 * DAY) },
+    ],
+    ahead: [
+      { branch: "develop", commits: 3 },
+      { branch: "master", commits: 0 },
+    ],
+    ...extra,
+  };
+}
+
+export function deployComponents(): DeployComponent[] {
+  return [
+    component("payment", "bb/payment-service", [0, 2, 10], { icon: "card", color: "#E2621F" }),
+    component("gateway", "bb/payment-gateway", [1, 4, 2], { icon: "shield", color: "#6D4FD0", pipeline: { status: "running", rawStatus: "running" }, stages: stages([["build", "success"], ["dev", "running"], ["uat", "created"]]) }),
+    component("refund-worker", "bb/refund-worker", [0, 1, 29], { icon: "bolt", color: "#0E8F86", ahead: [{ branch: "develop", commits: 0 }, { branch: "master", commits: 0 }] }),
+    component("inventory", "bb/ops/inventory", [0, 9, 3], { icon: "database", color: "#12A06A", pipeline: { status: "failed", rawStatus: "failed" }, stages: stages([["build", "success"], ["dev", "failed"]]) }),
+    component("stock-sync", "bb/ops/stock-sync", null, { icon: "cloud", color: "#0369A1", ahead: [{ branch: "develop", commits: 1 }] }),
+  ];
+}
+
+export function threads(): ReviewThread[] {
+  return [
+    { id: "d1", author: "linearb-bot", body: "**Possible bug:** `amount` can be negative here. Validate it before calling `refund()`.", path: "src/refund/partial.ts", line: 42, createdAt: iso(3_600_000), replies: 0, resolved: false },
+    { id: "d2", author: "linearb-bot", body: "Consider renaming `tmp` to `remaining` for clarity.\n\n```suggestion\nconst remaining = order.total - refunded;\n```", path: "src/refund/partial.ts", line: 57, createdAt: iso(3_600_000), replies: 0, resolved: false },
+    { id: "d3", author: "linearb-bot", body: "Missing error handling when the gateway times out.", path: "src/refund/gateway.ts", line: 18, createdAt: iso(3_600_000), replies: 1, resolved: false },
+  ];
+}
+
+export function linearbData(): LinearbData {
+  const lists = mrLists();
+  return {
+    bot: "linearb-bot",
+    items: [
+      { mr: { ...lists.created[0], linearbOpen: 3 }, threads: threads() },
+      { mr: { ...lists.assigned[0], linearbOpen: 1 }, threads: [{ id: "d9", author: "linearb-bot", body: "This loop runs a query per item (N+1).", path: "src/refund/limits.ts", line: 23, createdAt: iso(2 * 3_600_000), replies: 0, resolved: false }] },
+    ],
+  };
+}
+
+export function config(): Config {
+  return {
+    version: 1,
+    jira: { deployment: "cloud", baseUrl: JIRA, email: "gioi@acme.vn", jql: "assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC", maxResults: 50 },
+    gitlab: { baseUrl: GITLAB, projectIds: ["bb/payment-service"], groupIds: ["bb"] },
+    sprint: { boardId: 34, hoursPerDay: 8, workDays: ["mon", "tue", "wed", "thu", "fri"] },
+    cache: { ttlSeconds: 300 },
+    deploy: {
+      branches: ["develop", "master"],
+      components: deployComponents().map((c) => ({ name: c.name, project: c.project, tagPrefix: c.tagPrefix, icon: c.icon, color: c.color })),
+      presets: [{ name: "Thanh toán", components: ["payment", "gateway", "refund-worker"] }],
+    },
+    repos: [{ path: "~/code/payment-service", project: "bb/payment-service" }],
+    review: { linearbBot: "linearb-bot", worktreeRoot: "~/.tg-dock/worktrees" },
+    agent: {
+      default: "claude",
+      timeoutMinutes: 20,
+      maxParallel: 2,
+      claude: { command: "claude", args: ["-p", "--output-format", "stream-json", "--verbose"], model: "sonnet", models: ["sonnet", "opus", "haiku"] },
+      kiro: { command: "kiro-cli", args: ["chat", "--no-interactive"] },
+    },
+    ui: { theme: "system" },
+    system: { tray: true, launchAtLogin: false, pollMinutes: 10 },
+    notify: { linearbNew: true, agentDone: true, tagPipelineFailed: true },
+  };
+}
+
+export function readyBoard(): BoardState {
+  const updatedAt = iso(2 * 60_000);
+  const ready = <T,>(data: T) => ({ status: "ready" as const, data, updatedAt });
+  return {
+    jira: ready(jiraData()),
+    gitlab: ready(gitlabData()),
+    mr: ready(mrLists()),
+    linearb: ready(linearbData()),
+    sprint: ready(sprintReport()),
+    deploy: ready({ components: deployComponents() }),
+    context: { jql: config().jira.jql, jiraHost: "acme.atlassian.net", gitlabHost: "gitlab.acme.vn" },
+  };
+}

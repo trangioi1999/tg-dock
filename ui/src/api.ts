@@ -1,0 +1,77 @@
+// Typed wrappers around the Tauri commands. In mock mode (`npm run dev:mock`, tests, or a plain
+// browser without Tauri) the same functions answer from `api.mock.ts`.
+
+import { invoke } from "@tauri-apps/api/core";
+import type { AppInfo } from "./bindings/AppInfo";
+import type { BoardOption } from "./bindings/BoardOption";
+import type { BoardState } from "./bindings/BoardState";
+import type { ConnectionCheck } from "./bindings/ConnectionCheck";
+import type { PatchResult } from "./bindings/PatchResult";
+import type { ProjectOption } from "./bindings/ProjectOption";
+import type { SettingsView } from "./bindings/SettingsView";
+import type { SourceId } from "./bindings/SourceId";
+import type { UiError } from "./bindings/UiError";
+
+export type TokenSource = "jira" | "gitlab";
+
+/** Every command, by name: arguments and result. */
+export interface Commands {
+  board_get: [{}, BoardState];
+  board_ensure: [{ sources: SourceId[] }, BoardState];
+  board_refresh: [{ sources: SourceId[] }, BoardState];
+  settings_get: [{}, SettingsView];
+  settings_patch: [{ patch: Record<string, unknown> }, PatchResult];
+  token_set: [{ source: TokenSource; token: string }, null];
+  token_clear: [{ source: TokenSource }, null];
+  connection_test: [{}, ConnectionCheck[]];
+  jira_boards: [{}, BoardOption[]];
+  gitlab_projects: [{ groupIds: string[] }, ProjectOption[]];
+  app_info: [{}, AppInfo];
+  open_url: [{ url: string }, null];
+}
+
+export type CommandName = keyof Commands;
+export type Args<C extends CommandName> = Commands[C][0];
+export type Result<C extends CommandName> = Commands[C][1];
+
+export type Handler = <C extends CommandName>(command: C, args: Args<C>) => Promise<Result<C>>;
+
+export function isTauri(): boolean {
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
+let handler: Handler = (command, args) => invoke(command, args as Record<string, unknown>);
+
+/** Replace the transport (mock mode, tests). */
+export function setHandler(next: Handler): void {
+  handler = next;
+}
+
+/** A thrown command error, normalized to `UiError`. */
+export function asUiError(error: unknown): UiError {
+  if (error && typeof error === "object" && "kind" in error && "message" in error) return error as UiError;
+  return { kind: "http", message: error instanceof Error ? error.message : String(error) };
+}
+
+export async function call<C extends CommandName>(command: C, args: Args<C>): Promise<Result<C>> {
+  try {
+    return await handler(command, args);
+  } catch (error) {
+    throw asUiError(error);
+  }
+}
+
+export const api = {
+  boardGet: () => call("board_get", {}),
+  boardEnsure: (sources: SourceId[]) => call("board_ensure", { sources }),
+  boardRefresh: (sources: SourceId[]) => call("board_refresh", { sources }),
+  settingsGet: () => call("settings_get", {}),
+  settingsPatch: (patch: Record<string, unknown>) => call("settings_patch", { patch }),
+  tokenSet: (source: TokenSource, token: string) => call("token_set", { source, token }),
+  tokenClear: (source: TokenSource) => call("token_clear", { source }),
+  connectionTest: () => call("connection_test", {}),
+  jiraBoards: () => call("jira_boards", {}),
+  gitlabProjects: (groupIds: string[]) => call("gitlab_projects", { groupIds }),
+  appInfo: () => call("app_info", {}),
+  openUrl: (url: string) => call("open_url", { url }),
+};

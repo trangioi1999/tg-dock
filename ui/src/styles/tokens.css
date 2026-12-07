@@ -1,0 +1,113 @@
+/* Design tokens from design/canvas/Main.dc.html ("Màu", "Màu · tối"). Every color goes through --tp-*. */
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --tp-bg: #f6f7f9;
+  --tp-surface: #ffffff;
+  --tp-sidebar: #eef0f3;
+  --tp-fg: #15171c;
+  --tp-fg-2: #4a5160;
+  --tp-muted: #646b78;
+  --tp-faint: #8a919e;
+  --tp-border: #e3e6eb;
+  --tp-border-strong: #d5d9e0;
+  --tp-hover: #eef0f3;
+  --tp-accent: #2f55d4;
+  --tp-accent-fg: #2f55d4;
+  --tp-accent-hover: #2445b0;
+  --tp-accent-soft: #eef2fd;
+  --tp-accent-border: #c7d3f7;
+  --tp-on-accent: #ffffff;
+  --tp-ok: #1f7a4d;
+  --tp-ok-soft: #e5f4ec;
+  --tp-warn: #b76e00;
+  --tp-warn-fg: #8a5200;
+  --tp-warn-soft: #fff3dc;
+  --tp-err: #b42318;
+  --tp-err-soft: #fdecea;
+  --tp-err-border: #f1c4bf;
+  --tp-purple: #5b3ba8;
+  --tp-purple-soft: #f1ecfb;
+  --tp-purple-btn: #5b3ba8;
+  --tp-neutral-soft: #eef0f3;
+  --tp-shadow: 0 1px 2px rgba(21, 23, 28, 0.06), 0 4px 16px rgba(21, 23, 28, 0.06);
+  --tp-shadow-pop: 0 12px 40px rgba(21, 23, 28, 0.18);
+  --tp-overlay: rgba(21, 23, 28, 0.32);
+  --tp-skel: #e8eaee;
+
+  /* Rail colors per screen. */
+  --tp-rail-tasks: #2f6bff;
+  --tp-rail-mr: #e2621f;
+  --tp-rail-sprint: #0e8f86;
+  --tp-rail-deploy: #12a06a;
+  --tp-rail-review: #6d4fd0;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --tp-bg: #111317;
+  --tp-surface: #1c1f25;
+  --tp-sidebar: #15171c;
+  --tp-fg: #e8eaee;
+  --tp-fg-2: #c3c8d1;
+  --tp-muted: #9aa1ad;
+  --tp-faint: #737a87;
+  --tp-border: #2a2e36;
+  --tp-border-strong: #363b45;
+  --tp-hover: #252931;
+  --tp-accent: #3d63e0;
+  --tp-accent-fg: #8ea8f7;
+  --tp-accent-hover: #3a4c9c;
+  --tp-accent-soft: #232c47;
+  --tp-accent-border: #3a4c9c;
+  --tp-on-accent: #ffffff;
+  --tp-ok: #5bcb95;
+  --tp-ok-soft: #17322a;
+  --tp-warn: #e8ae4c;
+  --tp-warn-fg: #e8ae4c;
+  --tp-warn-soft: #3a2e17;
+  --tp-err: #f0857a;
+  --tp-err-soft: #3b1f1d;
+  --tp-err-border: #5c2b27;
+  --tp-purple: #b39cf0;
+  --tp-purple-soft: #2b2342;
+  --tp-purple-btn: #6d4fd0;
+  --tp-neutral-soft: #2a2e36;
+  --tp-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --tp-shadow-pop: 0 12px 40px rgba(0, 0, 0, 0.5);
+  --tp-overlay: rgba(0, 0, 0, 0.5);
+  --tp-skel: #2a2e36;
+
+  --tp-rail-tasks: #6f97ff;
+  --tp-rail-mr: #f08a52;
+  --tp-rail-sprint: #3cc2b8;
+  --tp-rail-deploy: #4fcf94;
+  --tp-rail-review: #a48cf0;
+}
+
+:root {
+  --tp-font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --tp-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --tp-radius: 8px;
+  --tp-radius-lg: 12px;
+  /* Motion (design/canvas/Motion.dc.html): 120–200 ms, ease-out. */
+  --tp-fast: 120ms;
+  --tp-med: 160ms;
+  --tp-slow: 200ms;
+  --tp-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --tp-fast: 0ms;
+    --tp-med: 0ms;
+    --tp-slow: 0ms;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0ms !important;
+    transition-duration: 0ms !important;
+  }
+}
