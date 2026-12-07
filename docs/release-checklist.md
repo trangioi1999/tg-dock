@@ -71,3 +71,11 @@ Thiếu secret thì vẫn build được, chỉ là bản cài chưa ký.
 
 - Bundle id là `dev.tgdock.app`, đã chốt trong spec (đường dẫn config phụ thuộc vào nó). Tauri cảnh báo vì id kết thúc bằng `.app`, có thể bỏ qua.
 - Bản Linux (`.deb`) build được bằng `npx tauri build --bundles deb`, nhưng chưa được hỗ trợ chính thức.
+- Build bản Windows ngay trên Linux (khi chưa có máy Windows hay CI), dùng MinGW, bản chưa ký:
+  ```bash
+  sudo apt-get install -y nsis gcc-mingw-w64-x86-64 && rustup target add x86_64-pc-windows-gnu
+  ```
+  ```bash
+  npx tauri build --target x86_64-pc-windows-gnu --bundles nsis
+  ```
+  Kết quả: `target/x86_64-pc-windows-gnu/release/bundle/nsis/tg-dock_<version>_x64-setup.exe`. Bộ cài đã chứa `WebView2Loader.dll`. Bản chính thức vẫn nên build bằng MSVC qua workflow Release.
