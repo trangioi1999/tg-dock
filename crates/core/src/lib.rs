@@ -7,4 +7,5 @@ pub mod dates;
 pub mod fte;
 pub mod models;
 pub mod semver;
+pub mod task_tree;
 pub mod text;

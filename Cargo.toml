@@ -14,5 +14,5 @@ thiserror = "2"
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
 regex = "1"
 url = "2"
-ts-rs = { version = "10", features = ["chrono-impl", "serde-json-impl"] }
+ts-rs = { version = "10", features = ["chrono-impl", "serde-json-impl", "no-serde-warnings"] }
 tempfile = "3"
