@@ -489,3 +489,14 @@ fn strip_jsonc_handles_escapes_and_unterminated_comments() {
     assert_eq!(strip_jsonc("{\"a\": 1 /* never closed"), "{\"a\": 1 ");
     assert_eq!(strip_jsonc("\u{feff}{}"), "{}");
 }
+
+#[test]
+fn non_utf8_file_is_kept_aside() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("config.json");
+    std::fs::write(&path, b"{\"jira\": \"\xff\xfe\"}").unwrap();
+    let store = ConfigStore::new(path.clone());
+    assert_eq!(store.load(), Config::default());
+    assert!(dir.path().join("config.json.bad").exists());
+    assert!(!path.exists());
+}

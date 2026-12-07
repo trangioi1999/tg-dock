@@ -34,14 +34,18 @@ impl ConfigStore {
     /// - not JSON → the file is renamed to `config.json.bad` (kept for the user) and defaults are used;
     /// - JSON with some wrong keys → those keys get their defaults, the rest is kept.
     pub fn load(&self) -> Config {
-        let text = match fs::read_to_string(&self.path) {
-            Ok(text) => text,
+        let bytes = match fs::read(&self.path) {
+            Ok(bytes) => bytes,
             Err(_) => return Config::default(),
         };
-        let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
-        match serde_json::from_str::<serde_json::Value>(text) {
-            Ok(value) => Config::from_value(&value),
-            Err(_) => {
+        // Bytes that are not UTF-8 count as a broken file too, so they are kept aside.
+        let parsed = std::str::from_utf8(&bytes).ok().and_then(|text| {
+            let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+            serde_json::from_str::<serde_json::Value>(text).ok()
+        });
+        match parsed {
+            Some(value) => Config::from_value(&value),
+            None => {
                 // Best effort: if the rename fails the next save overwrites the bad file.
                 let _ = fs::rename(&self.path, sibling(&self.path, ".bad"));
                 Config::default()
