@@ -159,6 +159,11 @@ export function createMock(options: MockOptions = {}): Handler {
       config = { ...config, jira: { ...config.jira, baseUrl: "https://acme.atlassian.net", email: "gioi@acme.vn" }, gitlab: { ...config.gitlab, groupIds: ["bb"] } };
       return { imported: ["jira.baseUrl", "jira.email", "gitlab.groupIds"], files: ["~/Library/Application Support/Code/User/settings.json"], errors: [] };
     },
+    config_import_file: async () => {
+      await sleep(delay);
+      config = { ...config, jira: { ...config.jira, baseUrl: "https://acme.atlassian.net", email: "gioi@acme.vn" } };
+      return { imported: ["config.json"], files: ["~/Downloads/config.json"], errors: [] };
+    },
     pick_folder: () => "~/code",
     repos_scan: async () => {
       await sleep(delay);

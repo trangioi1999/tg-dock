@@ -82,6 +82,7 @@ pub fn run() {
             commands::settings::jira_boards,
             commands::settings::gitlab_projects,
             commands::settings::import_taskpilot,
+            commands::settings::config_import_file,
             commands::mr::mr_detail,
             commands::mr::mr_approve,
             commands::mr::mr_unapprove,

@@ -176,6 +176,7 @@ Nguồn dữ liệu `linearb` đã có (`gitlab/linearb.rs` và `LinearbData { b
 - Chạy thật workflow Release (push tag `v0.1.0`) và đi hết `docs/release-checklist.md` trên macOS + Windows.
 - Thử tay: tray/menu bar, thông báo, autostart, `--hidden`, ngủ/thức trên macOS và Windows; một lần AI sửa thật trên MR thử.
 - Ký Windows (chưa cấu hình `certificateThumbprint`/`signCommand`).
+- Đã có (sau v0.1.0): Cài đặt › Kết nối có khối "Thiết lập nhanh" — Nhập từ TaskPilot, Nhập từ file… (`config_import_file`: config.json của TG Dock thay toàn bộ, settings.json VS Code/Kiro chỉ lấy key `taskpilot.*`), Mở hướng dẫn lần đầu. Bộ cài NSIS cài theo user (`installMode: currentUser`), không cần admin.
 
 ## 7. Bẫy đã gặp
 

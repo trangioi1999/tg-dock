@@ -67,6 +67,7 @@ export interface Commands {
   review_cancel: [{ runId: string }, null];
   review_dismiss: [{ runId: string }, null];
   import_taskpilot: [{}, ImportResult];
+  config_import_file: [{}, ImportResult | null];
   pick_folder: [{}, string | null];
   repos_scan: [{ dir: string }, RepoCandidate[]];
   repos_status: [{}, RepoStatus[]];
@@ -143,6 +144,7 @@ export const api = {
   reviewCancel: (runId: string) => call("review_cancel", { runId }),
   reviewDismiss: (runId: string) => call("review_dismiss", { runId }),
   importTaskpilot: () => call("import_taskpilot", {}),
+  configImportFile: () => call("config_import_file", {}),
   pickFolder: () => call("pick_folder", {}),
   reposScan: (dir: string) => call("repos_scan", { dir }),
   reposStatus: () => call("repos_status", {}),

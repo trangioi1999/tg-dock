@@ -535,3 +535,23 @@ fn imports_from_the_first_settings_files() {
     assert!(found.iter().all(|p| p.ends_with("User/settings.json")));
     assert_eq!(found.len(), 2);
 }
+
+#[test]
+fn import_file_tells_tg_dock_config_from_vscode_settings() {
+    use tg_dock_core::config::import::{read_import_file, FileImport};
+    let tg = "\u{feff}{\"version\":1,\"jira\":{\"baseUrl\":\"https://x.atlassian.net\",\"email\":\"a@b.c\"},\"gitlab\":{\"baseUrl\":\"https://gitlab.x.vn\"}}";
+    match read_import_file(tg).unwrap() {
+        FileImport::TgDock(c) => {
+            assert_eq!(c.jira.base_url, "https://x.atlassian.net");
+            assert_eq!(c.gitlab.base_url, "https://gitlab.x.vn");
+        }
+        other => panic!("{other:?}"),
+    }
+    let vs = "{ // comment\n \"editor.fontSize\": 13, \"taskpilot.gitlab.baseUrl\": \"https://gitlab.x.vn\" }";
+    match read_import_file(vs).unwrap() {
+        FileImport::TaskPilot(p) => assert!(p.values.contains_key("gitlab.baseUrl")),
+        other => panic!("{other:?}"),
+    }
+    assert!(read_import_file("{\"editor.fontSize\": 13}").is_err());
+    assert!(read_import_file("not json").is_err());
+}

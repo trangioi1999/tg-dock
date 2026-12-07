@@ -192,6 +192,16 @@ impl AppState {
         )
     }
 
+    /// Replace the whole config (import of a TG Dock `config.json`); returns the sources to reload.
+    pub fn replace_config(&self, next: Config) -> Result<Vec<SourceId>, String> {
+        self.store
+            .save(&next)
+            .map_err(|e| format!("Không ghi được file cấu hình: {e}"))?;
+        *self.config.write().expect("config lock") = next;
+        (self.log)("[settings] config replaced from an imported file");
+        Ok(self.board.invalidate(&tg_dock_core::board::ALL_SOURCES))
+    }
+
     /// Store or clear a token; returns the sources to reload.
     pub fn set_token(&self, kind: TokenKind, token: Option<&str>) -> Result<Vec<SourceId>, String> {
         match token {

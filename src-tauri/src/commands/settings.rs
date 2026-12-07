@@ -99,6 +99,65 @@ pub struct ImportResult {
 }
 
 /// Copy TaskPilot's settings from VS Code / Kiro (tokens cannot be imported: they are encrypted by the IDE).
+/// "Nhập từ file…": a TG Dock `config.json` replaces the config; a VS Code / Kiro
+/// `settings.json` with TaskPilot keys is applied like `import_taskpilot`. `None` when cancelled.
+#[tauri::command]
+pub async fn config_import_file(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Option<ImportResult>, UiError> {
+    use tauri_plugin_dialog::DialogExt;
+    use tg_dock_core::config::import::{read_import_file, FileImport};
+    let picker = app.clone();
+    let path = tauri::async_runtime::spawn_blocking(move || {
+        picker
+            .dialog()
+            .file()
+            .add_filter("JSON", &["json"])
+            .blocking_pick_file()
+            .and_then(|p| p.into_path().ok())
+    })
+    .await
+    .map_err(|e| ui_error(UiErrorKind::Http, format!("Tác vụ nền lỗi: {e}")))?;
+    let Some(path) = path else { return Ok(None) };
+    let text = std::fs::read_to_string(&path).map_err(|e| {
+        ui_error(
+            UiErrorKind::Config,
+            format!("Không đọc được {}: {e}", path.display()),
+        )
+    })?;
+    let file = path.display().to_string();
+    let result = match read_import_file(&text).map_err(|m| ui_error(UiErrorKind::Config, m))? {
+        FileImport::TgDock(config) => {
+            let active = state
+                .replace_config(*config)
+                .map_err(|m| ui_error(UiErrorKind::Config, m))?;
+            reload(&state, active);
+            ImportResult {
+                imported: vec!["config.json".to_string()],
+                files: vec![file],
+                errors: Vec::new(),
+            }
+        }
+        FileImport::TaskPilot(patch) => {
+            let imported: Vec<String> = patch.values.keys().cloned().collect();
+            let mut errors = patch.errors;
+            if !imported.is_empty() {
+                let (r, active) = state.patch_settings(&Value::Object(patch.values));
+                errors.extend(r.errors);
+                reload(&state, active);
+            }
+            ImportResult {
+                imported,
+                files: vec![file],
+                errors,
+            }
+        }
+    };
+    crate::system::apply_config(&app);
+    Ok(Some(result))
+}
+
 #[tauri::command]
 pub async fn import_taskpilot(state: State<'_, AppState>) -> Result<ImportResult, UiError> {
     use tg_dock_core::config::import::{import_from_files, settings_candidates};

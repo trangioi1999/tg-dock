@@ -192,3 +192,32 @@ pub fn import_from_files(paths: &[std::path::PathBuf]) -> (ValidatedPatch, Vec<S
     merged.errors.extend(merged.field_errors.values().cloned());
     (merged, used)
 }
+
+/// What a file picked with "Nhập từ file…" turned out to be.
+#[derive(Debug)]
+pub enum FileImport {
+    /// A TG Dock `config.json` (a backup, or the file from another machine): replaces the config.
+    TgDock(Box<crate::config::Config>),
+    /// A VS Code / Kiro `settings.json` with TaskPilot keys: applied as a settings patch.
+    TaskPilot(ValidatedPatch),
+}
+
+pub fn read_import_file(text: &str) -> Result<FileImport, String> {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let value: Value = serde_json::from_str(&strip_jsonc(text))
+        .map_err(|e| format!("File không phải JSON hợp lệ: {e}."))?;
+    let obj = value
+        .as_object()
+        .ok_or("File JSON không phải là một đối tượng.")?;
+    if obj.get("jira").is_some_and(Value::is_object)
+        || obj.get("gitlab").is_some_and(Value::is_object)
+    {
+        return Ok(FileImport::TgDock(Box::new(
+            crate::config::Config::from_value(&value),
+        )));
+    }
+    if obj.keys().any(|k| k.starts_with(PREFIX)) {
+        return Ok(FileImport::TaskPilot(from_vscode_settings(text)));
+    }
+    Err("File này không phải config.json của TG Dock, cũng không có cài đặt TaskPilot (taskpilot.*).".into())
+}

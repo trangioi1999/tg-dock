@@ -286,10 +286,63 @@ const checkOf = (target: ConnectionCheck["target"]) => checks.value?.find((c) =>
 
 // ---------- Kết nối ----------
 
+/** After an import: reload the settings and drop the old draft so the form shows the new values. */
+async function afterImport(r: { imported: string[]; files: string[]; errors: string[] } | null, what: string) {
+  if (!r) return;
+  const view = await loadSettings();
+  draft.value = toDraft(view.config);
+  fieldErrors.value = {};
+  if (r.imported.length) toast(`Đã nhập ${what}${r.files[0] ? ` từ ${r.files[0]}` : ""}. Token vẫn giữ nguyên trong Keychain / Credential Manager.`, "ok", 7000);
+  if (r.errors.length) toast(r.errors.join(" "), "error", 9000);
+}
+
+/** Quick set-up: take the config from TaskPilot or a file, or walk through the first-run steps. */
+function QuickSetup({ empty }: { empty: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const run = async (f: () => Promise<void>) => {
+    setBusy(true);
+    try {
+      await f();
+    } catch (e) {
+      toast(asUiError(e).message, "error", 8000);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section class={`card card-pad quick-setup ${empty ? "accent" : ""}`} aria-labelledby="s-quick">
+      <div class="grow min0">
+        <h2 id="s-quick" class="card-title">
+          {empty ? "Chưa có cấu hình? Lấy nhanh" : "Thiết lập nhanh"}
+        </h2>
+        <p class="small muted">Lấy lại cấu hình có sẵn trên máy thay vì gõ tay. Token không nằm trong file nên vẫn giữ nguyên.</p>
+      </div>
+      <div class="row wrap">
+        <button class="btn secondary" disabled={busy} onClick={() => run(async () => afterImport(await api.importTaskpilot(), "cài đặt TaskPilot"))}>
+          Nhập từ TaskPilot
+        </button>
+        <button
+          class="btn secondary"
+          disabled={busy}
+          title="config.json của TG Dock (bản sao lưu, máy khác) hoặc settings.json của VS Code / Kiro"
+          onClick={() => run(async () => afterImport(await api.configImportFile(), "cấu hình"))}
+        >
+          Nhập từ file…
+        </button>
+        <button class={`btn ${empty ? "" : "secondary"}`} disabled={busy} onClick={() => navigate("onboarding")}>
+          Mở hướng dẫn lần đầu
+        </button>
+      </div>
+    </section>
+  );
+}
+
 function ConnectTab({ view, d }: { view: SettingsView; d: Draft }) {
   const cloud = d["jira.deployment"] !== "server";
+  const empty = !view.config.jira.baseUrl || !view.config.gitlab.baseUrl || view.config.gitlab.baseUrl === "https://gitlab.com";
   return (
     <>
+      <QuickSetup empty={empty} />
       <section class="card card-pad stack-12" aria-labelledby="s-jira">
         <div class="row">
           <Icon name="jira" size={18} class="jira-fg" />

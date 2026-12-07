@@ -2544,3 +2544,15 @@ input.switch:focus-visible {
 .push-dialog textarea {
   font-size: 13px;
 }
+
+/* ---------- settings quick setup ---------- */
+.quick-setup {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.quick-setup.accent {
+  background: var(--tp-accent-soft);
+  border-color: var(--tp-accent-border);
+}
