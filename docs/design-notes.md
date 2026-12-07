@@ -61,17 +61,18 @@ khi cuộn, hiện tag mới sẽ tạo, Copy N tag và Tạo N tag. Bản thi�
 
 ## Logo và icon
 
-Icon app theo phương án bạn chọn: bốn ô kính nổi trên một bục ("dock"), nền xanh đen. Bốn ô là bốn việc
-tg-dock gom về: task (xanh dương), merge request (cam), nhánh git (tím), deploy (xanh lá). Ký hiệu trong ô
-do tg-dock tự vẽ, không dùng logo Jira hay GitLab: logo của hãng khác nằm trong logo app là vi phạm quy định
-thương hiệu của họ, và ở cỡ nhỏ cũng không đọc được.
+Icon app vẽ lại theo đúng mẫu đã chọn: nền xanh đen bo góc, bốn ô kính đứng nghiêng trên một bục có vạch sáng.
+Hai ô sau là logo Jira (xanh) và GitLab (cam), hai ô trước là nhánh git (xám xanh) và deploy (tên lửa, xanh lá).
+
+Lưu ý: logo Jira và GitLab là thương hiệu của Atlassian và GitLab. Dùng nội bộ thì không sao; nếu phát hành
+tg-dock công khai thì nên thay hai ô này bằng ký hiệu riêng (task, merge request).
 
 - `design/brand/tg-dock-icon.svg`: icon đầy đủ, từ 48 px trở lên (Dock, Start, hộp thoại).
 - `design/brand/tg-dock-icon-small.svg`: bản phẳng cho 16–32 px (thanh điều hướng, thông báo).
 - `design/brand/tg-dock-mark.svg`: bản một màu cho menu bar macOS / khay Windows.
 
-Màu bốn ô dùng lại cho icon thanh điều hướng. Icon cho bước pipeline, thành phần Deploy và logo nguồn
-nằm ở bảng "Logo & icon" (`design/canvas/Brand.dc.html`).
+Icon cho thanh điều hướng, bước pipeline, thành phần Deploy và logo nguồn nằm ở bảng "Logo & icon"
+(`design/canvas/Brand.dc.html`).
 
 ## Quyết định còn chờ xác nhận
 

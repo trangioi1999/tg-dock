@@ -46,4 +46,4 @@ Các file `.dc.html` cần trình xem của canvas để hiển thị (cú pháp
 | `System.dc.html` | Menu bar macOS, khay Windows, thông báo, hộp xác nhận |
 | `*Dark.dc.html` | Bản tối của Công việc, Merge Request, duyệt diff, Cài đặt |
 
-Logo: [`brand/tg-dock-icon.svg`](brand/tg-dock-icon.svg) (icon app), [`brand/tg-dock-icon-small.svg`](brand/tg-dock-icon-small.svg) (16–32 px) và [`brand/tg-dock-mark.svg`](brand/tg-dock-mark.svg) (một màu cho menu bar / khay).
+Logo: [`brand/tg-dock-icon.svg`](brand/tg-dock-icon.svg) (icon app), [`brand/tg-dock-icon-small.svg`](brand/tg-dock-icon-small.svg) (16–32 px), [`brand/tg-dock-icon-1024.png`](brand/tg-dock-icon-1024.png) (ảnh xem nhanh) và [`brand/tg-dock-mark.svg`](brand/tg-dock-mark.svg) (một màu cho menu bar / khay).
