@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tg-dock · mockup</title>
+<style>
+body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+body.is-gallery{background:#F6F7F9;color:#15171C}
+.gallery{max-width:1100px;margin:0 auto;padding:48px 32px 64px}
+.gallery h1{margin:0 0 8px;font-size:32px;letter-spacing:-.02em}
+.gallery header p{margin:0 0 32px;color:#4A5160;font-size:15px;max-width:720px}
+.gallery h2{font-size:15px;margin:28px 0 10px;color:#3A404C}
+.gallery ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.gallery li a{display:flex;flex-direction:column;gap:4px;padding:14px 16px;border-radius:10px;background:#fff;border:1px solid #E3E6EB;color:#15171C;text-decoration:none;transition:border-color .15s}
+.gallery li a:hover{border-color:#2F55D4}
+.gallery li span{font-size:12px;color:#646B78;font-family:"JetBrains Mono",ui-monospace,monospace}
+.viewer .bar{position:sticky;top:0;z-index:50;display:flex;gap:16px;align-items:center;padding:8px 16px;background:#15171C;color:#fff;font-size:13px}
+.viewer .bar a{color:#A9BCF5;text-decoration:none}.viewer .bar .grow{flex:1}
+.viewer .stage{margin:0 auto}
+</style>
+</head>
+<body>
+<div id="app">Đang tải…</div>
+<script src="vendor/preact.min.umd.js"></script>
+<script src="boards.js"></script>
+<script src="runtime.js"></script>
+</body>
+</html>

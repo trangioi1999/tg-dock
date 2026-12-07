@@ -1,7 +1,28 @@
 # Thiết kế UI/UX
 
-Bản thiết kế nằm trên canvas: <https://claude.ai/artifact/PU1XF7vUnadeEm6Drf3eRE>.
-Mở link rồi bấm **Play** trên một bảng để bấm thử; thanh điều hướng bên trái chuyển giữa các màn hình.
+Có ba cách xem, không cách nào cần tài khoản Claude:
+
+1. **Ảnh PNG** trong [`screens/`](screens/): xem ngay trên GitHub, mỗi màn hình một ảnh (độ phân giải gấp đôi).
+2. **Mockup bấm thử được** trong [`mockup/`](mockup/): clone repo (hoặc *Code → Download ZIP* rồi giải nén),
+   mở `design/mockup/index.html` bằng Chrome, Edge, Safari hay Firefox. Chạy thẳng từ ổ đĩa, không cần server.
+   Trang đầu liệt kê mọi màn hình; trong một màn hình, thanh điều hướng bên trái, các tab, nút approve,
+   deploy nhanh, hộp xác nhận… đều bấm được. Phông Inter / JetBrains Mono tải từ Google Fonts:
+   khi không có mạng, giao diện dùng phông hệ thống thay thế.
+3. Canvas gốc: <https://claude.ai/artifact/PU1XF7vUnadeEm6Drf3eRE> (chỉ tài khoản chủ canvas mở được).
+
+## Cập nhật mockup sau khi sửa thiết kế
+
+Sửa file trong [`canvas/`](canvas/) (hoặc chép bản mới từ canvas về), rồi chạy (cần Node 18+):
+
+```bash
+node design/tools/build-mockup.mjs
+```
+
+Lệnh này tạo lại `mockup/boards.js` từ `canvas/*.dc.html` và `canvas/canvas.json`.
+`mockup/runtime.js` là trình xem nhỏ dựng trên Preact (`mockup/vendor/`, giấy phép MIT),
+hiểu cú pháp của canvas. Ảnh trong `screens/` thì chụp lại bằng trình duyệt sau khi build.
+
+## File nguồn
 
 Thư mục [`canvas/`](canvas/) là bản sao file nguồn của canvas, để lưu cùng dự án và xem lịch sử thay đổi.
 Các file `.dc.html` cần trình xem của canvas để hiển thị (cú pháp `{{…}}`, `<sc-for>`, `<sc-if>`,

@@ -8,7 +8,10 @@ xem diff rồi mới push.
 
 ## Thiết kế
 
-- Canvas thiết kế (bấm thử được): <https://claude.ai/artifact/PU1XF7vUnadeEm6Drf3eRE>
+- **Mockup bấm thử được, mở thẳng bằng trình duyệt:** [`design/mockup/index.html`](design/mockup/index.html)
+  (clone hoặc tải ZIP repo, rồi mở file này; không cần server, không cần đăng nhập)
+- **Ảnh từng màn hình (xem ngay trên GitHub):** [`design/screens/`](design/screens/)
+- Canvas thiết kế gốc (chỉ chủ canvas mở được): <https://claude.ai/artifact/PU1XF7vUnadeEm6Drf3eRE>
 - File nguồn của canvas: [`design/canvas/`](design/canvas/) (xem [`design/README.md`](design/README.md))
 - Ghi chú thiết kế và các quyết định đã chốt: [`docs/design-notes.md`](docs/design-notes.md)
 
