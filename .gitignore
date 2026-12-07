@@ -1,3 +1,6 @@
 target/
 node_modules/
 ui/dist/
+
+# Tauri generated schemas
+src-tauri/gen/

@@ -1,0 +1,17 @@
+[package]
+name = "tg-dock-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "tg_dock_app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde.workspace = true
+tg-dock-core = { path = "../crates/core" }
