@@ -1,0 +1,17 @@
+// VS Code user settings (JSONC): comments and trailing commas are allowed.
+{
+  "editor.fontSize": 13,
+  /* TaskPilot
+     settings */
+  "taskpilot.jira.baseUrl": "https://acme.atlassian.net/", // trailing slash is trimmed
+  "taskpilot.jira.email": "dev@acme.test",
+  "taskpilot.jira.jql": "project = BB /* not a comment */ AND text ~ \"a//b\"",
+  "taskpilot.gitlab.projectIds": ["bb/payment-service", "bb/gateway",],
+  "taskpilot.gitlab.groupId": "bb/legacy",
+  "taskpilot.sprint.workDays": ["mon", "tue", "wed", "thu", "fri"],
+  "taskpilot.sessions.gridSize": 4,
+  "taskpilot.start.branchPattern": "feature/{key}-{slug}",
+  "taskpilot.agent.claude.args": ["-p", "{prompt}"],
+  "taskpilot.agent.maxParallel": 3,
+  "workbench.colorTheme": "Default Dark+",
+}
