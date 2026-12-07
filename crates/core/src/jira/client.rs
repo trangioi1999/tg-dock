@@ -1,0 +1,298 @@
+//! Jira REST client for Cloud (API v3, email + API token) and Server/Data Center (API v2, PAT).
+//! Translated from `task-pilot/src/sources/jira/jiraClient.ts` (transitions and issue detail
+//! for Start are dropped).
+
+use std::collections::HashSet;
+
+use base64::Engine;
+use serde_json::Value;
+use tokio_util::sync::CancellationToken;
+
+use crate::config::JiraDeployment;
+use crate::http::{build_url, encode_component, Http, RequestError};
+
+use super::mapper::ISSUE_FIELDS;
+
+/// Jira Cloud returns at most 100 issues per page when fields are requested.
+const SEARCH_PAGE_SIZE: usize = 100;
+const WORKLOG_PAGE_SIZE: usize = 1000;
+
+#[derive(Clone)]
+pub struct JiraClient {
+    http: Http,
+    deployment: JiraDeployment,
+    base_url: String,
+    email: String,
+    token: String,
+}
+
+fn items(v: &Value, key: &str) -> Vec<Value> {
+    v.get(key)
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default()
+}
+
+fn number(v: &Value, key: &str) -> Option<f64> {
+    v.get(key).and_then(Value::as_f64)
+}
+
+impl JiraClient {
+    pub fn new(
+        http: Http,
+        deployment: JiraDeployment,
+        base_url: &str,
+        email: &str,
+        token: &str,
+    ) -> Self {
+        JiraClient {
+            http,
+            deployment,
+            base_url: base_url.to_string(),
+            email: email.to_string(),
+            token: token.trim().to_string(),
+        }
+    }
+
+    pub fn deployment(&self) -> JiraDeployment {
+        self.deployment
+    }
+
+    pub fn base_url(&self) -> &str {
+        &self.base_url
+    }
+
+    pub fn http(&self) -> &Http {
+        &self.http
+    }
+
+    fn api_version(&self) -> &'static str {
+        match self.deployment {
+            JiraDeployment::Cloud => "3",
+            JiraDeployment::Server => "2",
+        }
+    }
+
+    fn auth_header(&self) -> String {
+        match self.deployment {
+            JiraDeployment::Cloud => {
+                let raw = format!("{}:{}", self.email, self.token);
+                format!(
+                    "Basic {}",
+                    base64::engine::general_purpose::STANDARD.encode(raw)
+                )
+            }
+            JiraDeployment::Server => format!("Bearer {}", self.token),
+        }
+    }
+
+    async fn get(
+        &self,
+        path: &str,
+        params: &[(&str, Option<String>)],
+        cancel: &CancellationToken,
+    ) -> Result<Value, RequestError> {
+        let url = build_url(&self.base_url, path, params)?;
+        let headers = [("Authorization".to_string(), self.auth_header())];
+        Ok(self.http.get_json(&url, &headers, cancel).await?.data)
+    }
+
+    /// Search issues with JQL, following pagination until `max` issues or the last page.
+    pub async fn search_issues(
+        &self,
+        jql: &str,
+        max: usize,
+        fields: &[&str],
+        cancel: &CancellationToken,
+    ) -> Result<Vec<Value>, RequestError> {
+        match self.deployment {
+            JiraDeployment::Cloud => self.search_cloud(jql, max, fields, cancel).await,
+            JiraDeployment::Server => self.search_server(jql, max, fields, cancel).await,
+        }
+    }
+
+    pub async fn search(
+        &self,
+        jql: &str,
+        max: usize,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<Value>, RequestError> {
+        self.search_issues(jql, max, ISSUE_FIELDS, cancel).await
+    }
+
+    // Cloud: GET /rest/api/3/search/jql with token pagination.
+    async fn search_cloud(
+        &self,
+        jql: &str,
+        max: usize,
+        fields: &[&str],
+        cancel: &CancellationToken,
+    ) -> Result<Vec<Value>, RequestError> {
+        let mut issues: Vec<Value> = Vec::new();
+        let mut seen: HashSet<String> = HashSet::new();
+        let mut token: Option<String> = None;
+        while issues.len() < max {
+            let page = self
+                .get(
+                    "/rest/api/3/search/jql",
+                    &[
+                        ("jql", Some(jql.to_string())),
+                        (
+                            "maxResults",
+                            Some(SEARCH_PAGE_SIZE.min(max - issues.len()).to_string()),
+                        ),
+                        ("fields", Some(fields.join(","))),
+                        ("nextPageToken", token.clone()),
+                    ],
+                    cancel,
+                )
+                .await?;
+            let batch = items(&page, "issues");
+            let empty = batch.is_empty();
+            issues.extend(batch);
+            token = page
+                .get("nextPageToken")
+                .and_then(Value::as_str)
+                .map(str::to_string);
+            let is_last = page.get("isLast").and_then(Value::as_bool).unwrap_or(false);
+            // Stop on isLast, a missing token, an empty page, or a repeated token.
+            match &token {
+                Some(t) if !is_last && !empty && !seen.contains(t) => {
+                    seen.insert(t.clone());
+                }
+                _ => break,
+            }
+        }
+        issues.truncate(max);
+        Ok(issues)
+    }
+
+    // Server/Data Center: GET /rest/api/2/search with startAt pagination.
+    async fn search_server(
+        &self,
+        jql: &str,
+        max: usize,
+        fields: &[&str],
+        cancel: &CancellationToken,
+    ) -> Result<Vec<Value>, RequestError> {
+        let mut issues: Vec<Value> = Vec::new();
+        while issues.len() < max {
+            let page = self
+                .get(
+                    "/rest/api/2/search",
+                    &[
+                        ("jql", Some(jql.to_string())),
+                        ("startAt", Some(issues.len().to_string())),
+                        (
+                            "maxResults",
+                            Some(SEARCH_PAGE_SIZE.min(max - issues.len()).to_string()),
+                        ),
+                        ("fields", Some(fields.join(","))),
+                    ],
+                    cancel,
+                )
+                .await?;
+            let batch = items(&page, "issues");
+            let empty = batch.is_empty();
+            issues.extend(batch);
+            let total = number(&page, "total").unwrap_or(0.0);
+            if empty || issues.len() as f64 >= total {
+                break;
+            }
+        }
+        issues.truncate(max);
+        Ok(issues)
+    }
+
+    pub async fn myself(&self, cancel: &CancellationToken) -> Result<Value, RequestError> {
+        self.get(
+            &format!("/rest/api/{}/myself", self.api_version()),
+            &[],
+            cancel,
+        )
+        .await
+    }
+
+    /// All worklogs of an issue (optionally only those started after `started_after_ms`).
+    pub async fn issue_worklogs(
+        &self,
+        key: &str,
+        started_after_ms: Option<i64>,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<Value>, RequestError> {
+        let mut worklogs: Vec<Value> = Vec::new();
+        for _ in 0..20 {
+            let page = self
+                .get(
+                    &format!(
+                        "/rest/api/{}/issue/{}/worklog",
+                        self.api_version(),
+                        encode_component(key)
+                    ),
+                    &[
+                        ("startAt", Some(worklogs.len().to_string())),
+                        ("maxResults", Some(WORKLOG_PAGE_SIZE.to_string())),
+                        ("startedAfter", started_after_ms.map(|m| m.to_string())),
+                    ],
+                    cancel,
+                )
+                .await?;
+            let batch = items(&page, "worklogs");
+            let empty = batch.is_empty();
+            worklogs.extend(batch);
+            if empty || worklogs.len() as f64 >= number(&page, "total").unwrap_or(0.0) {
+                break;
+            }
+        }
+        Ok(worklogs)
+    }
+
+    /// Active sprints of a board (Agile API, same on Cloud and Server).
+    pub async fn active_sprints(
+        &self,
+        board_id: u64,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<Value>, RequestError> {
+        let page = self
+            .get(
+                &format!("/rest/agile/1.0/board/{board_id}/sprint"),
+                &[("state", Some("active".into()))],
+                cancel,
+            )
+            .await?;
+        Ok(items(&page, "values"))
+    }
+
+    pub async fn board(
+        &self,
+        board_id: u64,
+        cancel: &CancellationToken,
+    ) -> Result<Value, RequestError> {
+        self.get(&format!("/rest/agile/1.0/board/{board_id}"), &[], cancel)
+            .await
+    }
+
+    /// Boards visible to the user (first 200).
+    pub async fn boards(&self, cancel: &CancellationToken) -> Result<Vec<Value>, RequestError> {
+        let mut boards: Vec<Value> = Vec::new();
+        while boards.len() < 200 {
+            let page = self
+                .get(
+                    "/rest/agile/1.0/board",
+                    &[
+                        ("startAt", Some(boards.len().to_string())),
+                        ("maxResults", Some("50".into())),
+                    ],
+                    cancel,
+                )
+                .await?;
+            let batch = items(&page, "values");
+            let empty = batch.is_empty();
+            boards.extend(batch);
+            if page.get("isLast").and_then(Value::as_bool) != Some(false) || empty {
+                break;
+            }
+        }
+        Ok(boards)
+    }
+}

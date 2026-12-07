@@ -1,3 +1,9 @@
-//! Jira: data mapping helpers (client, tasks and sprint arrive in M2).
+//! Jira: REST client, mapping, task loading and the sprint report.
 
 pub mod adf;
+pub mod client;
+pub mod mapper;
+pub mod sprint;
+pub mod tasks;
+
+pub use client::JiraClient;
