@@ -26,4 +26,4 @@ linearbOpen: number, headSha: string,
 /**
  * Present once the detail has been loaded.
  */
-changes?: DiffStat, };
+changes?: DiffStat, author?: UserRef, };

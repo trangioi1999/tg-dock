@@ -1,0 +1,39 @@
+//! Loaders run inside Tauri async commands, which need `Send` futures.
+
+use std::sync::Arc;
+
+use chrono::Local;
+use tg_dock_core::config::JiraDeployment;
+use tg_dock_core::gitlab::dashboard::{load_dashboard, LinkOptions};
+use tg_dock_core::gitlab::GitLabClient;
+use tg_dock_core::http::{FakeTransport, Http};
+use tg_dock_core::jira::sprint::{load_sprint_report, SprintLoadOptions};
+use tg_dock_core::jira::tasks::load_jira_data;
+use tg_dock_core::jira::JiraClient;
+use tokio_util::sync::CancellationToken;
+
+fn assert_send<T: Send>(_: T) {}
+
+#[test]
+fn loaders_are_send() {
+    let http = Http::new(Arc::new(FakeTransport::new()));
+    let jira = JiraClient::new(http.clone(), JiraDeployment::Cloud, "https://j", "e", "t");
+    let gitlab = GitLabClient::new(http, "https://g", "t");
+    let cancel = CancellationToken::new();
+    let options = LinkOptions::default();
+    assert_send(load_jira_data(&jira, "jql", 10, &cancel, None));
+    assert_send(load_dashboard(&gitlab, &options, &cancel, None));
+    let days = [];
+    assert_send(load_sprint_report(
+        &jira,
+        SprintLoadOptions {
+            board_id: 1,
+            hours_per_day: 8.0,
+            work_days: &days,
+            load_pushes: None,
+            now: Local::now(),
+            cancel: &cancel,
+            log: None,
+        },
+    ));
+}
