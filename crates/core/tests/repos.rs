@@ -190,10 +190,33 @@ fn measures_and_cleans_worktrees() {
     )
     .unwrap();
     fs::write(stale.join("big.txt"), vec![b'x'; 4096]).unwrap();
+    git(&["add", "."], &stale).unwrap();
+    git(
+        &[
+            "-c",
+            "user.email=a@b",
+            "-c",
+            "user.name=a",
+            "commit",
+            "-q",
+            "-m",
+            "big",
+        ],
+        &stale,
+    )
+    .unwrap();
+    // A worktree holding changes never pushed is kept by the clean-up.
+    let dirty = root.join("bb-app/mr-8");
+    git(
+        &["worktree", "add", "-q", "--detach", dirty.to_str().unwrap()],
+        &repo,
+    )
+    .unwrap();
+    fs::write(dirty.join("wip.txt"), "wip").unwrap();
 
     let root_s = root.display().to_string();
     let before = usage(&root_s);
-    assert_eq!(before.count, 2);
+    assert_eq!(before.count, 3);
     assert!(before.bytes >= 4096);
 
     let links = vec![RepoLink {
@@ -201,13 +224,13 @@ fn measures_and_cleans_worktrees() {
         project: "bb/app".into(),
     }];
     let result = clean(&root_s, std::slice::from_ref(&keep), &links);
-    assert_eq!((result.removed, result.kept), (1, 1));
+    assert_eq!((result.removed, result.kept), (1, 2));
     assert!(result.freed_bytes >= 4096, "{result:?}");
     assert!(result.errors.is_empty(), "{result:?}");
-    assert!(keep.exists() && !stale.exists());
+    assert!(keep.exists() && dirty.exists() && !stale.exists());
     let listed = git(&["worktree", "list"], &repo).unwrap();
     assert!(!listed.contains("mr-7"), "{listed}");
-    assert_eq!(usage(&root_s).count, 1);
+    assert_eq!(usage(&root_s).count, 2);
     assert_eq!(
         usage(&tmp.path().join("none").display().to_string()).count,
         0
