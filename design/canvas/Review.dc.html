@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Review LinearB</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F6F7F9}
+a{color:#2F55D4;text-decoration:none}a:hover{color:#1F3FA8}
+@keyframes tp-fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes tp-pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+@keyframes tp-dim{from{opacity:0}to{opacity:1}}
+@keyframes tp-slide{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+@keyframes tp-spin{to{transform:rotate(360deg)}}
+@keyframes tp-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes tp-grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes tp-indet{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #15171C; font-size: 13px; line-height: 1.45; display: flex; flex-wrap: wrap; min-height: 1000px; background: #F6F7F9">
+<dc-import name="Rail" active="review" height="{{ 1000 }}" hint-size="232px,1000px"></dc-import>
+<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+<div style="height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 24px; border-bottom: 1px solid #E3E6EB; background: #FFFFFF; flex-wrap: wrap">
+<h1 style="margin: 0; font-size: 18px; font-weight: 600">Review LinearB</h1>
+<span style="color: #4A5160">7 comment chưa resolve · 3 MR</span>
+<div style="flex: 1"></div>
+<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #4A5160; padding: 4px 10px; border-radius: 14px; background: #F1ECFB">Bot: <code style="font-family: 'JetBrains Mono', monospace; color: #5B3BA8">linearb-bot</code> · đổi trong Cài đặt</span>
+<button type="button" style="display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid #D5D9E0; background: #FFFFFF; font: 500 13px Inter, sans-serif; color: #15171C"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>Làm mới</button>
+</div>
+
+<div style="flex: 1; display: flex; flex-wrap: wrap; min-height: 0">
+<nav aria-label="Merge Request có comment LinearB" style="flex: 0 1 300px; min-width: 240px; background: #FFFFFF; border-right: 1px solid #E3E6EB; padding: 12px 8px; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 12px; color: #646B78; padding: 4px 8px">bb/payment-service</span>
+<a href="#" aria-current="true" style="display: flex; flex-direction: column; gap: 3px; padding: 10px; border-radius: 8px; background: #F7F4FD; border: 1px solid #E4DAF7; color: #15171C">
+<span style="display: flex; gap: 8px; align-items: center"><code style="font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 500">!482</code><span style="flex: 1; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">API hoàn tiền một phần</span><span style="font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 9px; background: #5B3BA8; color: #FFFFFF">3</span></span>
+<span style="font-size: 12px; color: #4A5160">PAY-415 · LinearB comment 25 phút trước</span></a>
+<a href="#" style="display: flex; flex-direction: column; gap: 3px; padding: 10px; border-radius: 8px; border: 1px solid transparent; color: #15171C">
+<span style="display: flex; gap: 8px; align-items: center"><code style="font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 500">!486</code><span style="flex: 1; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Hoàn tiền qua ví điện tử</span><span style="font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 9px; background: #F1ECFB; color: #5B3BA8">2</span></span>
+<span style="font-size: 12px; color: #4A5160">PAY-418 · hôm qua</span></a>
+<span style="font-size: 12px; color: #646B78; padding: 10px 8px 4px">bb/inventory-service</span>
+<a href="#" style="display: flex; flex-direction: column; gap: 3px; padding: 10px; border-radius: 8px; border: 1px solid transparent; color: #15171C">
+<span style="display: flex; gap: 8px; align-items: center"><code style="font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 500">!131</code><span style="flex: 1; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Khóa tồn kho khi đồng bộ</span><span style="font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 9px; background: #F1ECFB; color: #5B3BA8">2</span></span>
+<span style="font-size: 12px; color: #B76E00">BB-125 · chưa khai báo repo trên máy</span></a>
+<div style="margin-top: auto; padding: 12px 8px 4px; font-size: 12px; color: #646B78">Chỉ hiện MR của bạn (tác giả hoặc được giao) có comment chưa resolve của bot LinearB.</div>
+</nav>
+
+<section aria-labelledby="mr-h" style="flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column">
+<div style="padding: 18px 24px 14px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid #E3E6EB; background: #FFFFFF">
+<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap"><h2 id="mr-h" style="margin: 0; font-size: 18px; font-weight: 600">!482 · API hoàn tiền một phần</h2><a href="#" style="font-size: 12px">Mở trên GitLab</a></div>
+<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: #4A5160">
+<code style="font-family: 'JetBrains Mono', monospace">feature/PAY-415-partial-refund</code><span>→</span><code style="font-family: 'JetBrains Mono', monospace">cr/PAY-400</code>
+<span style="font-weight: 500; padding: 1px 7px; border-radius: 9px; background: #E5F4EC; color: #1F7A4D">Pipeline đạt</span>
+<span style="display: inline-flex; align-items: center; gap: 5px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#1F7A4D" stroke-width="2.5" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Repo trên máy: <code style="font-family: 'JetBrains Mono', monospace">~/code/payment-service</code></span>
+</div>
+</div>
+
+<div style="flex: 1; padding: 16px 24px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 10px">
+<label style="display: inline-flex; align-items: center; gap: 8px; font-weight: 500"><input type="checkbox" checked="{{allChecked}}" onChange="{{toggleAll}}" style="width: 16px; height: 16px; accent-color: #5B3BA8">Chọn tất cả</label>
+<span style="flex: 1"></span>
+<span style="font-size: 12px; color: #646B78">Sắp theo file</span>
+</div>
+<sc-for list="{{comments}}" as="c" hint-placeholder-count="3">
+<article style="{{c.cardStyle}}">
+<div style="display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px 10px">
+<input type="checkbox" aria-label="{{c.ariaLabel}}" checked="{{c.checked}}" onChange="{{c.toggle}}" style="width: 16px; height: 16px; margin-top: 3px; accent-color: #5B3BA8">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+<span style="width: 22px; height: 22px; border-radius: 6px; background: #5B3BA8; display: flex; align-items: center; justify-content: center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 14h.01M15 14h.01"/></svg></span>
+<b>LinearB</b>
+<span style="{{c.tagStyle}}">{{c.tag}}</span>
+<code style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #4A5160">{{c.file}}</code>
+<span style="font-size: 12px; color: #646B78">{{c.when}}</span>
+</div>
+<p style="margin: 0">{{c.body}}</p>
+<pre style="margin: 0; padding: 10px 12px; border-radius: 8px; background: #F6F7F9; border: 1px solid #EEF0F3; font: 12px/1.6 'JetBrains Mono', monospace; color: #15171C; white-space: pre-wrap; overflow-x: auto">{{c.code}}</pre>
+</div>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; padding: 8px 16px 12px 44px">
+<button type="button" style="height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid #D9CCF3; background: #FFFFFF; color: #5B3BA8; font: 600 12px Inter, sans-serif">AI sửa comment này</button>
+<button type="button" style="height: 28px; padding: 0 10px; border-radius: 7px; border: 0; background: transparent; color: #4A5160; font: 500 12px Inter, sans-serif">Trả lời…</button>
+<button type="button" style="height: 28px; padding: 0 10px; border-radius: 7px; border: 0; background: transparent; color: #4A5160; font: 500 12px Inter, sans-serif">Resolve, không sửa</button>
+</div>
+</article>
+</sc-for>
+</div>
+
+<div style="position: sticky; bottom: 0; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 24px; background: #FFFFFF; border-top: 1px solid #E3E6EB">
+<label style="display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: #4A5160">Agent
+<select style="height: 32px; padding: 0 8px; border-radius: 7px; border: 1px solid #D5D9E0; background: #FFFFFF; font: 500 13px Inter, sans-serif; color: #15171C"><option>Claude Code</option><option>kiro-cli</option></select></label>
+<label style="display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: #4A5160">Model
+<select style="height: 32px; padding: 0 8px; border-radius: 7px; border: 1px solid #D5D9E0; background: #FFFFFF; font: 500 13px Inter, sans-serif; color: #15171C"><option>sonnet</option><option>opus</option><option>haiku</option></select></label>
+<span style="flex: 1; font-size: 12px; color: #646B78">Sửa trong worktree riêng · cùng 1 commit · bạn duyệt diff trước khi push</span>
+<span style="font-weight: 500">{{selectedText}}</span>
+<a href="ReviewRun.dc.html" style="display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px; border-radius: 8px; background: #5B3BA8; color: #FFFFFF; font-weight: 600">
+<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>{{runLabel}}</a>
+</div>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { picked: { a: true, b: true, c: false } }; }
+  renderVals() {
+    const picked = this.state.picked;
+    const data = [
+      { id: 'a', tag: 'Lỗi tiềm ẩn', kind: 'bug', file: 'src/refund/partial.ts:48', when: '25 phút trước',
+        body: 'amount có thể lớn hơn số tiền còn lại của đơn khi có hai yêu cầu hoàn tiền chạy cùng lúc. Nên khóa đơn hàng (SELECT … FOR UPDATE) trước khi tính số còn lại.',
+        code: 'const remaining = order.paid - order.refunded;\nif (amount > remaining) throw new RefundTooLarge();' },
+      { id: 'b', tag: 'Lỗi tiềm ẩn', kind: 'bug', file: 'src/refund/partial.ts:73', when: '25 phút trước',
+        body: 'Lỗi từ cổng thanh toán bị nuốt mất: catch rỗng làm trạng thái hoàn tiền kẹt ở PENDING.',
+        code: '} catch (e) {\n  // ignore\n}' },
+      { id: 'c', tag: 'Đặt tên', kind: 'style', file: 'src/refund/types.ts:12', when: '25 phút trước',
+        body: 'Tên amt khó đọc, nên đổi thành refundAmount cho thống nhất với phần còn lại của module.',
+        code: 'export interface PartialRefund { amt: number; reason?: string }' },
+    ];
+    const comments = data.map((c) => ({
+      ...c,
+      checked: !!picked[c.id],
+      ariaLabel: 'Chọn comment ở ' + c.file,
+      toggle: () => this.setState({ picked: { ...picked, [c.id]: !picked[c.id] } }),
+      cardStyle: 'background:#FFFFFF;border-radius:12px;transition:border-color .15s,box-shadow .2s;border:1px solid ' + (picked[c.id] ? '#D9CCF3' : '#E3E6EB') + (picked[c.id] ? ';box-shadow:0 0 0 3px #F1ECFB' : ''),
+      tagStyle: 'font-size:11px;font-weight:600;padding:1px 7px;border-radius:9px;' + (c.kind === 'bug' ? 'background:#FDECEA;color:#B42318' : 'background:#EEF0F3;color:#3A404C'),
+    }));
+    const n = data.filter((c) => picked[c.id]).length;
+    const all = n === data.length;
+    return {
+      comments,
+      allChecked: all,
+      toggleAll: () => { const v = !all; this.setState({ picked: { a: v, b: v, c: v } }); },
+      selectedText: n === 0 ? 'Chưa chọn: sửa tất cả' : 'Đã chọn ' + n + ' / ' + data.length,
+      runLabel: n === 0 || all ? 'AI sửa tất cả' : 'AI sửa ' + n + ' comment',
+    };
+  }
+}
+</script>
+</body>
+</html>

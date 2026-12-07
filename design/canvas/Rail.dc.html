@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Thanh điều hướng</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<nav aria-label="Điều hướng chính" style="font-family: Inter, system-ui, sans-serif; color: {{t.ink}}; font-size: 13px; width: 232px; min-height: {{minH}}; height: 100%; box-sizing: border-box; background: {{t.bg}}; border-right: 1px solid {{t.line}}; display: flex; flex-direction: column; padding: 0 12px 14px">
+<div style="height: 44px; display: flex; align-items: center; gap: 8px; padding-left: 6px" aria-hidden="true">
+<span style="width: 12px; height: 12px; border-radius: 6px; background: #FF5F57"></span>
+<span style="width: 12px; height: 12px; border-radius: 6px; background: #FEBC2E"></span>
+<span style="width: 12px; height: 12px; border-radius: 6px; background: #28C840"></span>
+</div>
+<div style="display: flex; align-items: center; gap: 9px; padding: 6px 6px 14px">
+<div style="width: 26px; height: 26px; border-radius: 7px; background: {{t.logoBg}}; display: flex; align-items: center; justify-content: center">
+<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="{{t.logoFg}}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13l5-9 3 6 3-3 5 10"/><path d="M4 20h16"/></svg>
+</div>
+<span style="font-weight: 700; font-size: 14px">tg-dock</span>
+</div>
+<button type="button" style="display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border-radius: 7px; border: 1px solid {{t.field}}; background: {{t.surface}}; color: {{t.muted}}; font: 13px Inter, sans-serif; margin-bottom: 14px; cursor: pointer">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+<span style="flex: 1; text-align: left">Tìm task, MR, lệnh…</span>
+<kbd style="font: 11px 'JetBrains Mono', monospace; padding: 1px 5px; border-radius: 4px; background: {{t.bg}}; color: {{t.soft}}">⌘K</kbd>
+</button>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<sc-for list="{{items}}" as="item" hint-placeholder-count="6">
+<a href="{{item.href}}" aria-current="{{item.current}}" style="{{item.style}}">
+<span style="display: flex; width: 18px; justify-content: center" aria-hidden="true">
+<sc-if value="{{item.isTasks}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg></sc-if>
+<sc-if value="{{item.isMr}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M6 8.5v7M18 15.5V10a3 3 0 0 0-3-3h-4"/><path d="M13 5l-2 2 2 2"/></svg></sc-if>
+<sc-if value="{{item.isSprint}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></sc-if>
+<sc-if value="{{item.isDeploy}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></sc-if>
+<sc-if value="{{item.isReview}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 14h.01M15 14h.01"/></svg></sc-if>
+<sc-if value="{{item.isSettings}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></sc-if>
+</span>
+<span style="flex: 1">{{item.label}}</span>
+<sc-if value="{{item.hasCount}}" hint-placeholder-val="{{ false }}"><span style="{{item.countStyle}}">{{item.count}}</span></sc-if>
+</a>
+</sc-for>
+</div>
+<div style="flex: 1"></div>
+<div style="background: {{t.surface}}; border: 1px solid {{t.line}}; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; font-size: 12px"><span style="color: {{t.soft}}">Hôm nay</span><b>5,5h / 8h</b></div>
+<div style="height: 6px; border-radius: 3px; background: {{t.bg}}" role="img" aria-label="Đã log 5,5 trên 8 giờ"><div style="width: 69%; height: 6px; border-radius: 3px; background: {{t.accent}}"></div></div>
+<div style="display: flex; justify-content: space-between; font-size: 12px"><span style="color: {{t.soft}}">FTE sprint</span><b>0,78</b></div>
+</div>
+<div style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: {{t.muted}}; padding: 10px 4px 0">
+<span style="width: 7px; height: 7px; border-radius: 4px; background: {{t.ok}}"></span>Đồng bộ 2 phút trước
+</div>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["tasks","mr","sprint","deploy","review","settings"],"default":"tasks"},"height":{"editor":"int","default":960,"min":600,"max":2400},"dark":{"editor":"boolean","default":false},"$preview":{"width":232,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const active = this.props.active ?? 'tasks';
+    const dark = !!this.props.dark;
+    const t = dark
+      ? { bg: '#15171C', line: '#262A31', surface: '#1C1F25', field: '#343944', ink: '#E8EAEE', soft: '#B3B9C4', muted: '#8E95A2', accent: '#5B7FF0', ok: '#4CC38A', logoBg: '#E8EAEE', logoFg: '#111317', activeBg: '#262A32', inactive: '#C3C8D1', chip: '#2A2E36', chipFg: '#C3C8D1', botBg: '#2A2140', botFg: '#C9B6F5', mrBg: '#1E2A4A', mrFg: '#B7C6F7' }
+      : { bg: '#EEF0F3', line: '#E0E3E8', surface: '#FFFFFF', field: '#D5D9E0', ink: '#15171C', soft: '#4A5160', muted: '#646B78', accent: '#2F55D4', ok: '#1F7A4D', logoBg: '#15171C', logoFg: '#FFFFFF', activeBg: '#FFFFFF', inactive: '#3A404C', chip: '#E0E3E8', chipFg: '#3A404C', botBg: '#F1ECFB', botFg: '#5B3BA8', mrBg: '#E3E9FB', mrFg: '#2445B0' };
+    const defs = [
+      { id: 'tasks', label: 'Công việc', href: 'Tasks.dc.html', count: '12' },
+      { id: 'mr', label: 'Merge Request', href: 'MergeRequests.dc.html', count: '3', kind: 'mr' },
+      { id: 'sprint', label: 'Sprint', href: 'Sprint.dc.html' },
+      { id: 'deploy', label: 'Deploy', href: 'Deploy.dc.html' },
+      { id: 'review', label: 'Review LinearB', href: 'Review.dc.html', count: '7', kind: 'bot' },
+      { id: 'settings', label: 'Cài đặt', href: 'Settings.dc.html' },
+    ];
+    const darkFiles = { tasks: 'TasksDark.dc.html', mr: 'MergeRequestsDark.dc.html', settings: 'SettingsDark.dc.html' };
+    const items = defs.map((d) => {
+      const on = d.id === active;
+      const href = dark && darkFiles[d.id] ? darkFiles[d.id] : d.href;
+      const cBg = d.kind === 'bot' ? t.botBg : d.kind === 'mr' ? t.mrBg : t.chip;
+      const cFg = d.kind === 'bot' ? t.botFg : d.kind === 'mr' ? t.mrFg : t.chipFg;
+      return {
+        ...d,
+        href,
+        current: on ? 'page' : 'false',
+        hasCount: !!d.count,
+        isTasks: d.id === 'tasks', isMr: d.id === 'mr', isSprint: d.id === 'sprint', isDeploy: d.id === 'deploy', isReview: d.id === 'review', isSettings: d.id === 'settings',
+        style: 'display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:7px;text-decoration:none;transition:background-color .15s ease,color .15s ease;font-weight:' + (on ? '600' : '500') + ';color:' + (on ? t.ink : t.inactive) + ';background:' + (on ? t.activeBg : 'transparent') + ';box-shadow:' + (on && !dark ? '0 1px 2px rgba(21,23,28,.08)' : 'none') + (d.id === 'settings' ? ';margin-top:10px' : ''),
+        countStyle: 'font-size:11px;font-weight:600;padding:1px 7px;border-radius:9px;background:' + cBg + ';color:' + cFg,
+      };
+    });
+    return { items, t, minH: (this.props.height ?? 960) + 'px' };
+  }
+}
+</script>
+</body>
+</html>

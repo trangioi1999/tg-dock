@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Công việc · tối</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;color-scheme:dark;background:#111317}
+a{color:#8EA8F7;text-decoration:none}a:hover{color:#A9BCF5}
+@keyframes tp-fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes tp-pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+@keyframes tp-dim{from{opacity:0}to{opacity:1}}
+@keyframes tp-slide{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+@keyframes tp-spin{to{transform:rotate(360deg)}}
+@keyframes tp-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes tp-grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes tp-indet{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #E8EAEE; font-size: 13px; line-height: 1.45; display: flex; flex-wrap: wrap; min-height: 960px; background: #111317">
+<dc-import name="Rail" active="tasks" dark="{{ true }}" height="{{ 960 }}" hint-size="232px,960px"></dc-import>
+<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+
+<div style="height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 24px; border-bottom: 1px solid #2C3038; background: #1C1F25; flex-wrap: wrap">
+<h1 style="margin: 0; font-size: 18px; font-weight: 600">Công việc</h1>
+<div role="tablist" aria-label="Lọc" style="display: flex; gap: 2px; padding: 3px; background: #262A31; border-radius: 8px">
+<button type="button" role="tab" aria-selected="true" style="height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: #1C1F25; font: 600 12px Inter, sans-serif; color: #E8EAEE; box-shadow: 0 1px 2px rgba(21,23,28,.08)">Task của tôi · 12</button>
+<button type="button" role="tab" aria-selected="false" style="height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; font: 500 12px Inter, sans-serif; color: #A9AFBA">Đến hạn · 3</button>
+<button type="button" role="tab" aria-selected="false" style="height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; font: 500 12px Inter, sans-serif; color: #A9AFBA">Cả sprint</button>
+</div>
+<div style="display: flex; gap: 2px; padding: 3px; background: #262A31; border-radius: 8px" role="group" aria-label="Kiểu xem">
+<button type="button" aria-pressed="true" style="height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: #1C1F25; font: 600 12px Inter, sans-serif; color: #E8EAEE">Cây</button>
+<button type="button" aria-pressed="false" style="height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; font: 500 12px Inter, sans-serif; color: #A9AFBA">Danh sách</button>
+</div>
+<div style="flex: 1"></div>
+<span style="color: #8E95A2; font-size: 12px">Jira 2 phút trước · GitLab 2 phút trước</span>
+<button type="button" style="display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid #3A3F49; background: #1C1F25; font: 500 13px Inter, sans-serif; color: #E8EAEE">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>Làm mới <kbd style="font: 11px 'JetBrains Mono', monospace; color: #8E95A2">⌘R</kbd></button>
+</div>
+
+<div style="flex: 1; display: flex; flex-wrap: wrap; gap: 0; min-height: 0">
+
+<section aria-label="Danh sách task" style="flex: 1 1 460px; min-width: 0; border-right: 1px solid #2C3038; background: #1C1F25; display: flex; flex-direction: column">
+<div style="padding: 14px 16px 6px; font-size: 12px; color: #8E95A2; display: flex; justify-content: space-between"><span>Sprint 42 · 2 epic · 12 task</span><span>Đã log / ước tính</span></div>
+
+<div style="padding: 4px 8px; display: flex; flex-direction: column; gap: 1px">
+<div style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px; border-radius: 7px">
+<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#8E95A2" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+<span style="font-size: 11px; font-weight: 700; color: #C4B0F7; background: #2A2140; padding: 1px 6px; border-radius: 4px">EPIC</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #A9AFBA">PAY-400</span>
+<span style="flex: 1; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Hoàn tiền cho đơn hàng</span>
+<span style="font-size: 12px; color: #A9AFBA">18,5h / 40h</span>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px 0 28px; border-radius: 7px">
+<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#8E95A2" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+<span style="font-size: 11px; font-weight: 700; color: #5BCB95; background: #163223; padding: 1px 6px; border-radius: 4px">US</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #A9AFBA">PAY-410</span>
+<span style="flex: 1; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Khách hủy đơn sau khi đã giao</span>
+<span style="font-size: 12px; color: #A9AFBA">12h / 24h</span>
+</div>
+<button type="button" aria-pressed="true" style="display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 6px 8px 6px 50px; border-radius: 7px; border: 1px solid #34478A; background: #1E2A4A; text-align: left; font: inherit; color: inherit">
+<span style="width: 8px; height: 8px; border-radius: 4px; background: #3D63E0; flex: none" aria-hidden="true"></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+<span style="display: flex; gap: 8px; align-items: center"><span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 500">PAY-415</span><span style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">API hoàn tiền một phần</span></span>
+<span style="display: flex; gap: 6px; flex-wrap: wrap"><span style="font-size: 11px; font-weight: 500; padding: 1px 7px; border-radius: 9px; background: #263866; color: #A9BCF5">In Progress</span><span style="font-size: 11px; font-weight: 500; padding: 1px 7px; border-radius: 9px; background: #3A1C1A; color: #F0857A">Quá hạn 1 ngày</span><span style="font-size: 11px; font-weight: 500; padding: 1px 7px; border-radius: 9px; background: #2A2140; color: #C4B0F7">LinearB · 3</span></span>
+</span>
+<span style="font-size: 12px; color: #E8EAEE; font-weight: 500">6h / 8h</span>
+</button>
+<button type="button" aria-pressed="false" style="display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 6px 8px 6px 50px; border-radius: 7px; border: 1px solid transparent; background: transparent; text-align: left; font: inherit; color: inherit; transition: background-color .15s, border-color .15s">
+<span style="width: 8px; height: 8px; border-radius: 4px; border: 1.5px solid #7D8491; flex: none; box-sizing: border-box" aria-hidden="true"></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+<span style="display: flex; gap: 8px; align-items: center"><span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 500">PAY-416</span><span style="font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Ghi log giao dịch hoàn tiền</span></span>
+<span style="display: flex; gap: 6px"><span style="font-size: 11px; font-weight: 500; padding: 1px 7px; border-radius: 9px; background: #262A31; color: #C3C8D1">To Do</span><span style="font-size: 11px; font-weight: 500; padding: 1px 7px; border-radius: 9px; background: #33270F; color: #F2C46B">Hạn hôm nay</span></span>
+</span>
+<span style="font-size: 12px; color: #A9AFBA">0h / 4h</span>
+</button>
+<button type="button" aria-pressed="false" style="display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 6px 8px 6px 50px; border-radius: 7px; border: 1px solid transparent; background: transparent; text-align: left; font: inherit; color: inherit; transition: background-color .15s, border-color .15s">
+<span style="width: 8px; height: 8px; border-radius: 4px; background: #23865A; flex: none" aria-hidden="true"></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+<span style="display: flex; gap: 8px; align-items: center"><span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 500">PAY-414</span><span style="font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Kiểm tra số tiền hoàn tối đa</span></span>
+<span style="display: flex; gap: 6px"><span style="font-size: 11px; font-weight: 500; padding: 1px 7px; border-radius: 9px; background: #163223; color: #5BCB95">In Review</span><span style="font-size: 11px; font-weight: 500; padding: 1px 7px; border-radius: 9px; background: #262A31; color: #C3C8D1">MR !479 · pipeline đạt</span></span>
+</span>
+<span style="font-size: 12px; color: #A9AFBA">6h / 6h</span>
+</button>
+<div style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px 0 28px">
+<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#8E95A2" stroke-width="2.5" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+<span style="font-size: 11px; font-weight: 700; color: #5BCB95; background: #163223; padding: 1px 6px; border-radius: 4px">US</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #A9AFBA">PAY-411</span>
+<span style="flex: 1; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Hoàn tiền qua ví điện tử</span>
+<span style="font-size: 12px; color: #A9AFBA">6,5h / 16h</span>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px; margin-top: 6px">
+<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#8E95A2" stroke-width="2.5" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+<span style="font-size: 11px; font-weight: 700; color: #C4B0F7; background: #2A2140; padding: 1px 6px; border-radius: 4px">EPIC</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #A9AFBA">BB-120</span>
+<span style="flex: 1; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Đồng bộ tồn kho giữa các kho</span>
+<span style="font-size: 12px; color: #A9AFBA">9h / 32h</span>
+</div>
+</div>
+
+<div style="margin-top: auto; border-top: 1px solid #2C3038; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: center"><h2 style="margin: 0; font-size: 13px">MR đang mở · 4</h2><a href="MergeRequestsDark.dc.html" style="font-size: 12px">Xem tất cả</a></div>
+<div style="display: flex; align-items: center; gap: 8px; font-size: 12px"><span style="width: 16px; height: 16px; border-radius: 8px; background: #163223; display: flex; align-items: center; justify-content: center"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#5BCB95" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span><span style="font-family: 'JetBrains Mono', monospace">!482</span><span style="flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">PAY-415 API hoàn tiền một phần</span><span style="color: #C4B0F7; font-weight: 500">LinearB 3</span></div>
+<div style="display: flex; align-items: center; gap: 8px; font-size: 12px"><span style="width: 16px; height: 16px; border-radius: 8px; background: #1E2A4A; display: flex; align-items: center; justify-content: center"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#A9BCF5" stroke-width="3" aria-hidden="true" style="animation: tp-spin 1s linear infinite"><path d="M21 12a9 9 0 1 1-3-6.7"/></svg></span><span style="font-family: 'JetBrains Mono', monospace">!479</span><span style="flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">PAY-414 Kiểm tra số tiền hoàn tối đa</span><span style="color: #8E95A2">pipeline đang chạy</span></div>
+</div>
+</section>
+
+<section aria-labelledby="d-h" style="animation: tp-fade .22s ease-out; flex: 1.3 1 520px; min-width: 0; padding: 22px 26px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; gap: 8px; align-items: center; font-size: 12px; color: #8E95A2"><span>PAY-400</span><span>›</span><span>PAY-410</span><span>›</span><span style="font-family: 'JetBrains Mono', monospace; color: #E8EAEE; font-weight: 500">PAY-415</span></div>
+<h2 id="d-h" style="margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em">API hoàn tiền một phần</h2>
+<div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+<span style="font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 10px; background: #1E2A4A; color: #A9BCF5">In Progress</span>
+<span style="font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 10px; background: #3A1C1A; color: #F0857A">Hạn 04/12 · quá hạn</span>
+<span style="font-size: 12px; color: #A9AFBA">Subtask · giao cho bạn</span>
+<div style="flex: 1"></div>
+<a href="#" style="display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 7px; border: 1px solid #3A3F49; background: #1C1F25; color: #E8EAEE; font-weight: 500">Mở trên Jira
+<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg></a>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+<div style="background: #1C1F25; border: 1px solid #2C3038; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px"><span style="font-size: 12px; color: #8E95A2">Đã log / ước tính</span><b style="font-size: 18px">6h / 8h</b><div style="height: 5px; border-radius: 3px; background: #262A31"><div style="width: 75%; height: 5px; border-radius: 3px; background: #3D63E0"></div></div></div>
+<div style="background: #1C1F25; border: 1px solid #2C3038; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px"><span style="font-size: 12px; color: #8E95A2">Bạn log</span><span style="font-size: 12px; line-height: 1.6">Th 4 02/12 · 2h<br>Th 5 03/12 · 2,5h<br>Th 6 04/12 · 1,5h</span></div>
+<div style="background: #1C1F25; border: 1px solid #2C3038; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px"><span style="font-size: 12px; color: #8E95A2">FTE hôm nay</span><b style="font-size: 18px; color: #5BCB95">Đạt</b><span style="font-size: 12px; color: #A9AFBA">có push nhánh PAY-415 lúc 10:42</span></div>
+</div>
+
+<div style="background: #1C1F25; border: 1px solid #2C3038; border-radius: 12px; display: flex; flex-direction: column">
+<div style="padding: 12px 16px; border-bottom: 1px solid #262A31; display: flex; align-items: center; gap: 8px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#A9AFBA" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7M18 10.5c0 4-6 3-11 6"/></svg><h3 style="margin: 0; font-size: 14px">Git theo mã Jira</h3></div>
+<div style="padding: 12px 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; gap: 10px; align-items: flex-start"><span style="width: 92px; flex: none; font-size: 12px; color: #8E95A2; padding-top: 2px">Nhánh</span><div style="display: flex; flex-direction: column; gap: 2px"><code style="font-family: 'JetBrains Mono', monospace; font-size: 12px">feature/PAY-415-partial-refund</code><span style="font-size: 12px; color: #8E95A2">bạn push 10:42 · 4 commit · repo bb/payment-service</span></div></div>
+<div style="display: flex; gap: 10px; align-items: flex-start"><span style="width: 92px; flex: none; font-size: 12px; color: #8E95A2; padding-top: 2px">Merge Request</span>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap"><a href="#" style="font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 500">!482</a><span>→</span><code style="font-family: 'JetBrains Mono', monospace; font-size: 12px">cr/PAY-400</code><span style="font-size: 11px; font-weight: 500; padding: 1px 7px; border-radius: 9px; background: #163223; color: #5BCB95">Pipeline đạt</span><span style="font-size: 11px; font-weight: 500; padding: 1px 7px; border-radius: 9px; background: #262A31; color: #C3C8D1">Không conflict</span></div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 9px; background: #211B33; border: 1px solid #3B2F5C">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C4B0F7" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 14h.01M15 14h.01"/></svg>
+<span style="flex: 1"><b>3 comment LinearB chưa resolve</b><br><span style="font-size: 12px; color: #A9AFBA">2 lỗi tiềm ẩn · 1 gợi ý đặt tên</span></span>
+<a href="Review.dc.html" style="display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 7px; background: #6D4FD0; color: #FFFFFF; font-weight: 600">Xem &amp; AI sửa</a>
+</div>
+</div></div>
+<div style="display: flex; gap: 10px; align-items: flex-start"><span style="width: 92px; flex: none; font-size: 12px; color: #8E95A2; padding-top: 2px">Epic PAY-400</span>
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px">
+<span style="display: flex; gap: 8px; align-items: center"><code style="font-family: 'JetBrains Mono', monospace">cr/PAY-400</code>→<code style="font-family: 'JetBrains Mono', monospace">develop</code><span style="font-weight: 500; padding: 1px 7px; border-radius: 9px; background: #33270F; color: #F2C46B">MR !470 mở · có conflict</span></span>
+<span style="display: flex; gap: 8px; align-items: center"><code style="font-family: 'JetBrains Mono', monospace">resolve/PAY-400-conflict</code><span style="color: #A9AFBA">nhánh resolve conflict, push hôm qua</span></span>
+<span style="display: flex; gap: 8px; align-items: center"><code style="font-family: 'JetBrains Mono', monospace">release/2.4</code><span style="color: #8E95A2">chưa vào</span></span>
+</div></div>
+</div>
+</div>
+
+<div style="background: #1C1F25; border: 1px solid #2C3038; border-radius: 12px; padding: 12px 16px; display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; font-size: 14px">Pipeline gần nhất · bb/payment-service</h3>
+<div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 12px">
+<span style="display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: 6px; background: #163223; color: #5BCB95; font-weight: 500">✓ lint</span><span style="color: #6F7682">→</span>
+<span style="display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: 6px; background: #163223; color: #5BCB95; font-weight: 500">✓ test</span><span style="color: #6F7682">→</span>
+<span style="display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: 6px; background: #163223; color: #5BCB95; font-weight: 500">✓ build</span>
+<span style="color: #8E95A2; margin-left: 8px">#88213 · 6 phút 12 giây · 10:49</span>
+</div>
+</div>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

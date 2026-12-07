@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Xác nhận push</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F6F7F9}
+a{color:#2F55D4;text-decoration:none}a:hover{color:#1F3FA8}
+@keyframes tp-fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes tp-pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+@keyframes tp-dim{from{opacity:0}to{opacity:1}}
+@keyframes tp-slide{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+@keyframes tp-spin{to{transform:rotate(360deg)}}
+@keyframes tp-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes tp-grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes tp-indet{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #15171C; font-size: 13px; line-height: 1.45; position: relative; display: flex; flex-wrap: wrap; min-height: 1000px; background: #F6F7F9; overflow: hidden">
+<dc-import name="Rail" active="review" height="{{ 1000 }}" hint-size="232px,1000px"></dc-import>
+<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column" aria-hidden="{{backdropHidden}}">
+<div style="height: 56px; display: flex; align-items: center; gap: 14px; padding: 0 24px; border-bottom: 1px solid #E3E6EB; background: #FFFFFF"><h1 style="margin: 0; font-size: 18px; font-weight: 600">AI sửa 2 comment LinearB</h1></div>
+<div style="flex: 1; display: flex">
+<div style="width: 320px; background: #FFFFFF; border-right: 1px solid #E3E6EB"></div>
+<div style="flex: 1; padding: 24px; display: flex; flex-direction: column; gap: 8px">
+<div style="height: 30px; width: 260px; border-radius: 7px; background: #FFFFFF; border: 1px solid #E3E6EB"></div>
+<div style="flex: 1; border-radius: 10px; background: #FFFFFF; border: 1px solid #E3E6EB"></div>
+</div>
+</div>
+</main>
+
+<sc-if value="{{confirm}}" hint-placeholder-val="{{ true }}">
+<div style="position: absolute; inset: 0; background: rgba(21,23,28,.38); display: flex; align-items: center; justify-content: center; padding: 24px; animation: tp-dim .18s ease-out">
+<div role="dialog" aria-modal="true" aria-labelledby="pd-h" style="width: 100%; max-width: 560px; background: #FFFFFF; border-radius: 14px; box-shadow: 0 24px 60px rgba(21,23,28,.28); display: flex; flex-direction: column; animation: tp-pop .22s cubic-bezier(.2,.8,.2,1)">
+<div style="padding: 20px 22px 6px; display: flex; flex-direction: column; gap: 4px">
+<h2 id="pd-h" style="margin: 0; font-size: 17px; font-weight: 600">Commit &amp; push lên MR !482</h2>
+<p style="margin: 0; color: #4A5160">App đọc lại nhánh trên GitLab ngay trước khi push. Có ai push thêm trong lúc chờ duyệt thì dừng, không ghi đè.</p>
+</div>
+<div style="padding: 14px 22px; display: flex; flex-direction: column; gap: 14px">
+<dl style="margin: 0; display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; font-size: 12px">
+<dt style="color: #646B78">Repo</dt><dd style="margin: 0; font-family: 'JetBrains Mono', monospace">bb/payment-service</dd>
+<dt style="color: #646B78">Nhánh</dt><dd style="margin: 0; font-family: 'JetBrains Mono', monospace">feature/PAY-415-partial-refund</dd>
+<dt style="color: #646B78">Thay đổi</dt><dd style="margin: 0">2 file · <span style="color: #1F7A4D">+36</span> <span style="color: #B42318">−4</span></dd>
+</dl>
+<label style="display: flex; flex-direction: column; gap: 6px; font-weight: 500">Message commit
+<textarea rows="3" style="resize: vertical; padding: 8px 10px; border-radius: 8px; border: 1px solid #D5D9E0; font: 12px/1.5 'JetBrains Mono', monospace; color: #15171C">fix(PAY-415): khóa đơn khi hoàn tiền, không nuốt lỗi cổng thanh toán
+
+Sửa theo 2 comment LinearB trên !482.</textarea></label>
+<label style="display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 9px; border: 1px solid #E3E6EB">
+<input type="checkbox" checked style="width: 16px; height: 16px; margin-top: 2px; accent-color: #2F55D4">
+<span style="display: flex; flex-direction: column; gap: 2px"><b style="font-weight: 600">Trả lời và resolve 2 comment LinearB</b><span style="font-size: 12px; color: #4A5160">Trả lời “Đã sửa trong commit &lt;sha&gt;” rồi resolve từng thread. Cần token scope <code style="font-family: 'JetBrains Mono', monospace">api</code>.</span></span></label>
+<label style="display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 9px; border: 1px solid #E3E6EB">
+<input type="checkbox" style="width: 16px; height: 16px; margin-top: 2px; accent-color: #2F55D4">
+<span style="display: flex; flex-direction: column; gap: 2px"><b style="font-weight: 600">Gộp nhánh thành 1 commit · force push</b><span style="font-size: 12px; color: #4A5160">Gộp các commit từ lúc tách khỏi <code style="font-family: 'JetBrains Mono', monospace">cr/PAY-400</code>, giữ message commit đầu, rồi <code style="font-family: 'JetBrains Mono', monospace">--force-with-lease</code>. Nhớ cho lần sau.</span></span></label>
+</div>
+<div style="padding: 14px 22px 18px; display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid #EEF0F3">
+<a href="ReviewRun.dc.html" style="display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #D5D9E0; background: #FFFFFF; color: #15171C; font-weight: 600">Quay lại diff</a>
+<button type="button" onClick="{{push}}" style="height: 36px; padding: 0 16px; border-radius: 8px; border: 0; background: #2F55D4; color: #FFFFFF; font: 600 13px Inter, sans-serif">Commit &amp; push</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{done}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: absolute; right: 24px; bottom: 24px; width: 380px; background: #15171C; color: #FFFFFF; border-radius: 12px; padding: 14px 16px; display: flex; gap: 12px; box-shadow: 0 16px 40px rgba(21,23,28,.3); animation: tp-slide .26s cubic-bezier(.2,.8,.2,1)">
+<span style="width: 26px; height: 26px; flex: none; border-radius: 13px; background: #1F7A4D; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 4px">
+<b>Đã push <code style="font-family: 'JetBrains Mono', monospace; font-weight: 500">a41c9e2</code> lên !482</b>
+<span style="font-size: 12px; color: #C9CED6">Đã resolve 2 comment LinearB · worktree đã xóa · pipeline mới đang chạy</span>
+<span style="display: flex; gap: 14px; margin-top: 4px"><a href="#" style="color: #A9BCF5; font-weight: 600; font-size: 12px">Mở MR</a><a href="Review.dc.html" style="color: #A9BCF5; font-weight: 600; font-size: 12px">Comment còn lại (1)</a></span>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"phase":{"editor":"enum","options":["confirm","done"],"default":"confirm"},"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { pushed: false }; }
+  renderVals() {
+    const done = this.state.pushed || (this.props.phase ?? 'confirm') === 'done';
+    return { confirm: !done, done, backdropHidden: done ? 'false' : 'true', push: () => this.setState({ pushed: true }) };
+  }
+}
+</script>
+</body>
+</html>

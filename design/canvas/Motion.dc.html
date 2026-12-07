@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Chuyển động</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F6F7F9}
+@keyframes tp-fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes tp-pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+@keyframes tp-dim{from{opacity:0}to{opacity:1}}
+@keyframes tp-slide{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+@keyframes tp-spin{to{transform:rotate(360deg)}}
+@keyframes tp-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes tp-grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes tp-indet{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+@keyframes tp-shimmer{from{background-position:-240px 0}to{background-position:240px 0}}
+.tp-btn{transition:background-color .12s ease,transform .12s ease}.tp-btn:hover{background:#2446B8!important}.tp-btn:active{transform:scale(.97)}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="width: 1440px; min-height: 1320px; box-sizing: border-box; padding: 48px 56px; font-family: Inter, system-ui, sans-serif; color: #15171C; font-size: 13px; line-height: 1.5; display: flex; flex-direction: column; gap: 28px">
+<header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap">
+<div style="display: flex; flex-direction: column; gap: 6px; max-width: 760px">
+<h1 style="margin: 0; font-size: 32px; letter-spacing: -0.02em">Chuyển động</h1>
+<p style="margin: 0; font-size: 15px; color: #4A5160">Nhanh và có mục đích: cho biết cái gì vừa đổi, cái gì đang chạy. Không có chuyển động trang trí. Khi hệ điều hành bật <b>Giảm chuyển động</b>, mọi animation tắt, chỉ còn đổi trạng thái tức thì.</p>
+</div>
+<button type="button" class="tp-btn" onClick="{{replay}}" style="height: 38px; padding: 0 16px; border-radius: 8px; border: 0; background: #2F55D4; color: #FFFFFF; font: 600 13px Inter, sans-serif">Phát lại các hiệu ứng</button>
+</header>
+
+<section aria-labelledby="tk-h" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px">
+<h2 id="tk-h" style="margin: 0; font-size: 15px">Thời lượng và đường cong</h2>
+<div style="overflow-x: auto">
+<table style="width: 100%; border-collapse: collapse; font-size: 13px">
+<thead><tr style="text-align: left; color: #646B78; font-size: 12px"><th style="padding: 6px 10px; font-weight: 500">Token</th><th style="padding: 6px 10px; font-weight: 500">Giá trị</th><th style="padding: 6px 10px; font-weight: 500">Dùng cho</th></tr></thead>
+<tbody>
+<tr style="border-top: 1px solid #EEF0F3"><td style="padding: 8px 10px"><code style="font-family: 'JetBrains Mono', monospace">--tp-dur-fast</code></td><td style="padding: 8px 10px">120 ms · ease</td><td style="padding: 8px 10px; color: #4A5160">Hover, focus, nhấn nút, đổi màu hàng</td></tr>
+<tr style="border-top: 1px solid #EEF0F3"><td style="padding: 8px 10px"><code style="font-family: 'JetBrains Mono', monospace">--tp-dur-base</code></td><td style="padding: 8px 10px">200 ms · ease-out</td><td style="padding: 8px 10px; color: #4A5160">Đổi tab, mở chi tiết task / MR, chọn comment, gạch chân tab</td></tr>
+<tr style="border-top: 1px solid #EEF0F3"><td style="padding: 8px 10px"><code style="font-family: 'JetBrains Mono', monospace">--tp-dur-slow</code></td><td style="padding: 8px 10px">260 ms · <code style="font-family: 'JetBrains Mono', monospace">cubic-bezier(.2,.8,.2,1)</code></td><td style="padding: 8px 10px; color: #4A5160">Hộp thoại, toast, cột biểu đồ Sprint lúc tải</td></tr>
+<tr style="border-top: 1px solid #EEF0F3"><td style="padding: 8px 10px"><code style="font-family: 'JetBrains Mono', monospace">--tp-loop</code></td><td style="padding: 8px 10px">1 s linear · 1,4 s ease-in-out</td><td style="padding: 8px 10px; color: #4A5160">Vòng xoay pipeline / agent; chấm "đang chạy", thanh tiến độ không xác định</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px">
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<h3 style="margin: 0; font-size: 14px">Đang chạy</h3>
+<div style="height: 90px; display: flex; align-items: center; justify-content: center; gap: 14px">
+<span style="display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 6px; background: #EEF2FD; color: #2445B0; font-size: 12px; font-weight: 500"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true" style="animation: tp-spin 1s linear infinite"><path d="M21 12a9 9 0 1 1-3-6.7"/></svg>dev</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #4A5160"><span style="width: 8px; height: 8px; border-radius: 4px; background: #2F55D4; animation: tp-pulse 1.4s ease-in-out infinite"></span>đang chạy</span>
+</div>
+<p style="margin: 0; font-size: 12px; color: #4A5160">Stage pipeline đang chạy, job agent. Lặp vô hạn, dừng ngay khi xong.</p>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<h3 style="margin: 0; font-size: 14px">Agent đang sửa</h3>
+<div style="height: 90px; display: flex; flex-direction: column; justify-content: center; gap: 10px">
+<div style="height: 3px; background: #EEF0F3; overflow: hidden; border-radius: 2px"><div style="width: 40%; height: 3px; background: #5B3BA8; animation: tp-indet 1.4s ease-in-out infinite"></div></div>
+<span style="font-size: 12px; color: #4A5160">Đang làm: <code style="font-family: 'JetBrains Mono', monospace">Edit src/refund/partial.ts</code></span>
+</div>
+<p style="margin: 0; font-size: 12px; color: #4A5160">Thanh không xác định vì không biết agent còn bao lâu; dòng chữ đổi theo việc agent đang làm.</p>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<h3 style="margin: 0; font-size: 14px">Đang tải dữ liệu</h3>
+<div style="height: 90px; display: flex; flex-direction: column; justify-content: center; gap: 8px" aria-label="Đang tải" role="img">
+<div style="height: 12px; width: 80%; border-radius: 6px; background: linear-gradient(90deg,#EEF0F3 0,#F7F8FA 50%,#EEF0F3 100%); background-size: 240px 100%; animation: tp-shimmer 1.2s linear infinite"></div>
+<div style="height: 12px; width: 60%; border-radius: 6px; background: linear-gradient(90deg,#EEF0F3 0,#F7F8FA 50%,#EEF0F3 100%); background-size: 240px 100%; animation: tp-shimmer 1.2s linear infinite"></div>
+<div style="height: 12px; width: 70%; border-radius: 6px; background: linear-gradient(90deg,#EEF0F3 0,#F7F8FA 50%,#EEF0F3 100%); background-size: 240px 100%; animation: tp-shimmer 1.2s linear infinite"></div>
+</div>
+<p style="margin: 0; font-size: 12px; color: #4A5160">Chỉ lần tải đầu. Làm mới khi đã có dữ liệu thì giữ nội dung cũ, mờ đi 40%.</p>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<h3 style="margin: 0; font-size: 14px">Nhấn nút</h3>
+<div style="height: 90px; display: flex; align-items: center; justify-content: center">
+<button type="button" class="tp-btn" style="height: 34px; padding: 0 16px; border-radius: 8px; border: 0; background: #2F55D4; color: #FFFFFF; font: 600 13px Inter, sans-serif">Rê chuột, nhấn thử</button>
+</div>
+<p style="margin: 0; font-size: 12px; color: #4A5160">Đổi màu 120 ms khi rê chuột, thu 3% khi nhấn. Không đổi kích thước bố cục.</p>
+</div>
+</div>
+
+<sc-if value="{{show}}" hint-placeholder-val="{{ true }}">
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px">
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<h3 style="margin: 0; font-size: 14px">Đổi tab / mở chi tiết</h3>
+<div style="height: 150px; display: flex; flex-direction: column; gap: 8px; justify-content: center">
+<div style="padding: 10px 12px; border-radius: 9px; border: 1px solid #E3E6EB; animation: tp-fade .2s ease-out both"><b>PAY-415</b> API hoàn tiền một phần</div>
+<div style="padding: 10px 12px; border-radius: 9px; border: 1px solid #E3E6EB; animation: tp-fade .2s ease-out 40ms both"><b>Git theo mã Jira</b></div>
+<div style="padding: 10px 12px; border-radius: 9px; border: 1px solid #E3E6EB; animation: tp-fade .2s ease-out 80ms both"><b>Pipeline gần nhất</b></div>
+</div>
+<p style="margin: 0; font-size: 12px; color: #4A5160">Hiện dần + trượt 6 px, khối sau trễ 40 ms. Danh sách không trễ quá 3 khối.</p>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<h3 style="margin: 0; font-size: 14px">Hộp thoại</h3>
+<div style="height: 150px; border-radius: 9px; background: rgba(21,23,28,.38); display: flex; align-items: center; justify-content: center; animation: tp-dim .18s ease-out both">
+<div style="width: 70%; padding: 12px; border-radius: 10px; background: #FFFFFF; box-shadow: 0 12px 30px rgba(21,23,28,.25); animation: tp-pop .26s cubic-bezier(.2,.8,.2,1) both"><b>Approve !491?</b><div style="height: 8px"></div><div style="display: flex; justify-content: flex-end; gap: 6px"><span style="padding: 3px 8px; border-radius: 6px; border: 1px solid #D5D9E0; font-size: 12px">Hủy</span><span style="padding: 3px 8px; border-radius: 6px; background: #1F7A4D; color: #FFFFFF; font-size: 12px">Approve</span></div></div>
+</div>
+<p style="margin: 0; font-size: 12px; color: #4A5160">Nền tối dần 180 ms, hộp phóng từ 96% lên 100%. Đóng: ngược lại, nhanh hơn (150 ms).</p>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<h3 style="margin: 0; font-size: 14px">Toast</h3>
+<div style="height: 150px; border-radius: 9px; background: #F6F7F9; position: relative; overflow: hidden">
+<div style="position: absolute; right: 10px; bottom: 10px; left: 30px; padding: 10px 12px; border-radius: 10px; background: #15171C; color: #FFFFFF; font-size: 12px; animation: tp-slide .26s cubic-bezier(.2,.8,.2,1) both">Đã push a41c9e2 lên !482</div>
+</div>
+<p style="margin: 0; font-size: 12px; color: #4A5160">Trượt vào từ phải, tự ẩn sau 6 giây; rê chuột vào thì giữ lại.</p>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<h3 style="margin: 0; font-size: 14px">Biểu đồ Sprint</h3>
+<div style="height: 150px; display: flex; align-items: flex-end; gap: 8px; padding: 0 6px; border-bottom: 1px solid #E3E6EB">
+<div style="flex: 1; height: 120px; border-radius: 4px 4px 0 0; background: #2F55D4; transform-origin: bottom; animation: tp-grow .5s cubic-bezier(.2,.8,.2,1) 0ms both"></div>
+<div style="flex: 1; height: 112px; border-radius: 4px 4px 0 0; background: #2F55D4; transform-origin: bottom; animation: tp-grow .5s cubic-bezier(.2,.8,.2,1) 40ms both"></div>
+<div style="flex: 1; height: 120px; border-radius: 4px 4px 0 0; background: #2F55D4; transform-origin: bottom; animation: tp-grow .5s cubic-bezier(.2,.8,.2,1) 80ms both"></div>
+<div style="flex: 1; height: 90px; border-radius: 4px 4px 0 0; background: #B76E00; transform-origin: bottom; animation: tp-grow .5s cubic-bezier(.2,.8,.2,1) 120ms both"></div>
+<div style="flex: 1; height: 105px; border-radius: 4px 4px 0 0; background: #2F55D4; transform-origin: bottom; animation: tp-grow .5s cubic-bezier(.2,.8,.2,1) 160ms both"></div>
+<div style="flex: 1; height: 82px; border-radius: 4px 4px 0 0; background: #9DB1EE; transform-origin: bottom; animation: tp-grow .5s cubic-bezier(.2,.8,.2,1) 200ms both"></div>
+</div>
+<p style="margin: 0; font-size: 12px; color: #4A5160">Cột mọc từ đáy, lệch nhau 40 ms. Chỉ chạy lần đầu mở tab, không chạy khi làm mới.</p>
+</div>
+</div>
+</sc-if>
+
+<section style="display: flex; gap: 16px; flex-wrap: wrap">
+<div style="flex: 1 1 400px; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px">
+<h2 style="margin: 0; font-size: 15px">Không làm</h2>
+<ul style="margin: 0; padding-left: 18px; color: #4A5160; display: flex; flex-direction: column; gap: 3px">
+<li>Không animation khi chuyển giữa các mục trên thanh bên: nội dung đổi ngay, chỉ phần chi tiết hiện dần.</li>
+<li>Không nảy, không lắc, không hiệu ứng trên số liệu (FTE, giờ log) để tránh đọc nhầm.</li>
+<li>Không chặn thao tác chờ animation xong.</li>
+</ul>
+</div>
+<div style="flex: 1 1 400px; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px">
+<h2 style="margin: 0; font-size: 15px">Cài đặt trong code</h2>
+<p style="margin: 0; color: #4A5160">Chỉ dùng CSS (<code style="font-family: 'JetBrains Mono', monospace">transition</code>, <code style="font-family: 'JetBrains Mono', monospace">@keyframes</code>) trên <code style="font-family: 'JetBrains Mono', monospace">transform</code> và <code style="font-family: 'JetBrains Mono', monospace">opacity</code>, không thêm thư viện. Một khối <code style="font-family: 'JetBrains Mono', monospace">@media (prefers-reduced-motion: reduce)</code> tắt tất cả.</p>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1320}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { show: true }; }
+  renderVals() {
+    return { show: this.state.show, replay: () => { this.setState({ show: false }); setTimeout(() => this.setState({ show: true }), 40); } };
+  }
+}
+</script>
+</body>
+</html>

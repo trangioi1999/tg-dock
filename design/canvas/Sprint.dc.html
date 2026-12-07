@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Sprint</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F6F7F9}
+a{color:#2F55D4;text-decoration:none}a:hover{color:#1F3FA8}
+@keyframes tp-fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes tp-pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+@keyframes tp-dim{from{opacity:0}to{opacity:1}}
+@keyframes tp-slide{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+@keyframes tp-spin{to{transform:rotate(360deg)}}
+@keyframes tp-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes tp-grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes tp-indet{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #15171C; font-size: 13px; line-height: 1.45; display: flex; flex-wrap: wrap; min-height: 1120px; background: #F6F7F9">
+<dc-import name="Rail" active="sprint" height="{{ 1120 }}" hint-size="232px,1120px"></dc-import>
+<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+<div style="height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 24px; border-bottom: 1px solid #E3E6EB; background: #FFFFFF; flex-wrap: wrap">
+<h1 style="margin: 0; font-size: 18px; font-weight: 600">Sprint 42</h1>
+<span style="color: #4A5160">30/11 – 11/12 · board Payment (34)</span>
+<div style="flex: 1"></div>
+<span style="color: #646B78; font-size: 12px">Jira worklog + GitLab push · 2 phút trước</span>
+<button type="button" style="display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid #D5D9E0; background: #FFFFFF; font: 500 13px Inter, sans-serif; color: #15171C"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>Làm mới</button>
+</div>
+
+<div style="padding: 22px 24px 28px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; font-size: 12px; color: #4A5160"><span>Ngày làm việc thứ 6 / 10</span><span>còn 4 ngày làm việc</span></div>
+<div style="height: 6px; border-radius: 3px; background: #E3E6EB" role="img" aria-label="Đã qua 6 trên 10 ngày làm việc"><div style="width: 60%; height: 6px; border-radius: 3px; background: #15171C"></div></div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: #646B78">FTE sprint (tới hôm qua)</span><b style="font-size: 26px; letter-spacing: -0.02em">0,78</b><span style="font-size: 12px; color: #4A5160">trung bình 5 ngày</span></div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: #646B78">FTE hôm nay (tạm tính)</span><b style="font-size: 26px; letter-spacing: -0.02em">1,00</b><span style="font-size: 12px; color: #4A5160">2 / 2 task đạt</span></div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: #646B78">Giờ đã log</span><b style="font-size: 26px; letter-spacing: -0.02em">42h <span style="font-size: 15px; color: #646B78; font-weight: 500">/ 48h</span></b><span style="font-size: 12px; color: #4A5160">thiếu 6h so với chuẩn 8h/ngày</span></div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: #646B78">Ngày FTE thấp nhất</span><b style="font-size: 26px; letter-spacing: -0.02em; color: #B76E00">0,50</b><span style="font-size: 12px; color: #4A5160">Th 5 03/12 · 1 task chưa push</span></div>
+</div>
+
+<section aria-labelledby="ch-h" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap"><h2 id="ch-h" style="margin: 0; font-size: 14px">Giờ log theo ngày</h2>
+<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #4A5160"><span style="width: 10px; height: 10px; border-radius: 2px; background: #2F55D4"></span>đủ / gần đủ</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #4A5160"><span style="width: 10px; height: 10px; border-radius: 2px; background: #B76E00"></span>FTE dưới 0,6</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #4A5160"><span style="width: 10px; height: 10px; border-radius: 2px; background: #9DB1EE"></span>hôm nay</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #4A5160"><span style="width: 14px; border-top: 1.5px dashed #8A919E"></span>8h chuẩn</span>
+<span style="flex: 1"></span><span style="font-size: 12px; color: #646B78">Bấm một cột để xem chi tiết ngày</span></div>
+<div style="position: relative; display: flex; gap: 6px; align-items: flex-end; padding-top: 6px">
+<div style="position: absolute; left: 0; right: 0; bottom: 160px; border-top: 1.5px dashed #B9C0CC" aria-hidden="true"></div>
+<button type="button" aria-label="Th 2 30/11: 8h log, FTE 1,00" style="flex: 1; height: 222px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; border: 0; padding: 0 6px; font: 500 11px Inter, sans-serif; color: #4A5160; "><span>8h</span><div style="width: 100%; max-width: 44px; height: 160px; border-radius: 5px 5px 0 0; transform-origin: bottom; animation: tp-grow .5s cubic-bezier(.2,.8,.2,1) 40ms both; background: #2F55D4"></div></button>
+<button type="button" aria-label="Th 3 01/12: 7,5h log, FTE 0,67" style="flex: 1; height: 222px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; border: 0; padding: 0 6px; font: 500 11px Inter, sans-serif; color: #4A5160; "><span>7,5h</span><div style="width: 100%; max-width: 44px; height: 150px; border-radius: 5px 5px 0 0; transform-origin: bottom; animation: tp-grow .5s cubic-bezier(.2,.8,.2,1) 80ms both; background: #2F55D4"></div></button>
+<button type="button" aria-label="Th 4 02/12: 8h log, FTE 1,00" style="flex: 1; height: 222px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; border: 0; padding: 0 6px; font: 500 11px Inter, sans-serif; color: #4A5160; "><span>8h</span><div style="width: 100%; max-width: 44px; height: 160px; border-radius: 5px 5px 0 0; transform-origin: bottom; animation: tp-grow .5s cubic-bezier(.2,.8,.2,1) 120ms both; background: #2F55D4"></div></button>
+<button type="button" aria-label="Th 5 03/12: 6h log, FTE 0,50" style="flex: 1; height: 222px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; border: 0; padding: 0 6px; font: 500 11px Inter, sans-serif; color: #4A5160; background: #EEF2FD; border-radius: 6px;"><span>6h</span><div style="width: 100%; max-width: 44px; height: 120px; border-radius: 5px 5px 0 0; transform-origin: bottom; animation: tp-grow .5s cubic-bezier(.2,.8,.2,1) 160ms both; background: #B76E00"></div></button>
+<button type="button" aria-label="Th 6 04/12: 7h log, FTE 0,75" style="flex: 1; height: 222px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; border: 0; padding: 0 6px; font: 500 11px Inter, sans-serif; color: #4A5160; "><span>7h</span><div style="width: 100%; max-width: 44px; height: 140px; border-radius: 5px 5px 0 0; transform-origin: bottom; animation: tp-grow .5s cubic-bezier(.2,.8,.2,1) 200ms both; background: #2F55D4"></div></button>
+<button type="button" aria-label="Th 2 07/12: 5,5h log, FTE 1,00" style="flex: 1; height: 222px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; border: 0; padding: 0 6px; font: 500 11px Inter, sans-serif; color: #4A5160; "><span>5,5h</span><div style="width: 100%; max-width: 44px; height: 110px; border-radius: 5px 5px 0 0; transform-origin: bottom; animation: tp-grow .5s cubic-bezier(.2,.8,.2,1) 240ms both; background: #9DB1EE"></div></button>
+<button type="button" aria-label="Th 3 08/12: chưa tới" style="flex: 1; height: 222px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; border: 0; padding: 0 6px; font: 500 11px Inter, sans-serif; color: #4A5160; "><span></span><div style="width: 100%; max-width: 44px; height: 4px; border-radius: 2px; background: #E3E6EB"></div></button>
+<button type="button" aria-label="Th 4 09/12: chưa tới" style="flex: 1; height: 222px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; border: 0; padding: 0 6px; font: 500 11px Inter, sans-serif; color: #4A5160; "><span></span><div style="width: 100%; max-width: 44px; height: 4px; border-radius: 2px; background: #E3E6EB"></div></button>
+<button type="button" aria-label="Th 5 10/12: chưa tới" style="flex: 1; height: 222px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; border: 0; padding: 0 6px; font: 500 11px Inter, sans-serif; color: #4A5160; "><span></span><div style="width: 100%; max-width: 44px; height: 4px; border-radius: 2px; background: #E3E6EB"></div></button>
+<button type="button" aria-label="Th 6 11/12: chưa tới" style="flex: 1; height: 222px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; border: 0; padding: 0 6px; font: 500 11px Inter, sans-serif; color: #4A5160; "><span></span><div style="width: 100%; max-width: 44px; height: 4px; border-radius: 2px; background: #E3E6EB"></div></button>
+</div>
+<div style="display: flex; gap: 6px; border-top: 1px solid #EEF0F3; padding-top: 8px">
+<div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: #646B78"><span style="">Th 2 30/11</span><b style="font-size: 12px; color: #15171C">1,00</b></div>
+<div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: #646B78"><span style="">Th 3 01/12</span><b style="font-size: 12px; color: #15171C">0,67</b></div>
+<div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: #646B78"><span style="">Th 4 02/12</span><b style="font-size: 12px; color: #15171C">1,00</b></div>
+<div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: #646B78"><span style="font-weight: 600; color: #15171C">Th 5 03/12</span><b style="font-size: 12px; color: #B76E00">0,50</b></div>
+<div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: #646B78"><span style="">Th 6 04/12</span><b style="font-size: 12px; color: #15171C">0,75</b></div>
+<div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: #646B78"><span style="">Th 2 07/12</span><b style="font-size: 12px; color: #15171C">1,00</b></div>
+<div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: #646B78"><span style="">Th 3 08/12</span><b style="font-size: 12px; color: #8A919E">·</b></div>
+<div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: #646B78"><span style="">Th 4 09/12</span><b style="font-size: 12px; color: #8A919E">·</b></div>
+<div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: #646B78"><span style="">Th 5 10/12</span><b style="font-size: 12px; color: #8A919E">·</b></div>
+<div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: #646B78"><span style="">Th 6 11/12</span><b style="font-size: 12px; color: #8A919E">·</b></div>
+</div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<section aria-labelledby="tb-h" style="flex: 1 1 420px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 14px 6px 6px">
+<h2 id="tb-h" style="margin: 0 12px 8px; font-size: 14px">Theo ngày</h2>
+<div style="overflow-x: auto">
+<table style="width: 100%; border-collapse: collapse; font-size: 13px">
+<thead><tr style="color: #646B78; font-size: 12px; text-align: left"><th style="padding: 6px 12px; font-weight: 500">Ngày</th><th style="padding: 6px 12px; font-weight: 500; text-align: right">Giờ log</th><th style="padding: 6px 12px; font-weight: 500; text-align: right">Task có log</th><th style="padding: 6px 12px; font-weight: 500; text-align: right">Đạt</th><th style="padding: 6px 12px; font-weight: 500; text-align: right">FTE</th></tr></thead>
+<tbody>
+<tr style=""><td style="padding: 8px 12px">Th 2 30/11 </td><td style="padding: 8px 12px; text-align: right">8h</td><td style="padding: 8px 12px; text-align: right">3</td><td style="padding: 8px 12px; text-align: right">3</td><td style="padding: 8px 12px; text-align: right; font-weight: 600; color: #15171C">1,00</td></tr>
+<tr style=""><td style="padding: 8px 12px">Th 3 01/12 </td><td style="padding: 8px 12px; text-align: right">7,5h</td><td style="padding: 8px 12px; text-align: right">3</td><td style="padding: 8px 12px; text-align: right">2</td><td style="padding: 8px 12px; text-align: right; font-weight: 600; color: #15171C">0,67</td></tr>
+<tr style=""><td style="padding: 8px 12px">Th 4 02/12 </td><td style="padding: 8px 12px; text-align: right">8h</td><td style="padding: 8px 12px; text-align: right">2</td><td style="padding: 8px 12px; text-align: right">2</td><td style="padding: 8px 12px; text-align: right; font-weight: 600; color: #15171C">1,00</td></tr>
+<tr style="background: #EEF2FD;"><td style="padding: 8px 12px">Th 5 03/12 </td><td style="padding: 8px 12px; text-align: right">6h</td><td style="padding: 8px 12px; text-align: right">2</td><td style="padding: 8px 12px; text-align: right">1</td><td style="padding: 8px 12px; text-align: right; font-weight: 600; color: #B76E00">0,50</td></tr>
+<tr style=""><td style="padding: 8px 12px">Th 6 04/12 </td><td style="padding: 8px 12px; text-align: right">7h</td><td style="padding: 8px 12px; text-align: right">4</td><td style="padding: 8px 12px; text-align: right">3</td><td style="padding: 8px 12px; text-align: right; font-weight: 600; color: #15171C">0,75</td></tr>
+<tr style=""><td style="padding: 8px 12px">Th 2 07/12 <span style="font-size: 11px; font-weight: 500; padding: 1px 7px; border-radius: 9px; background: #EEF2FD; color: #2445B0">tạm tính</span></td><td style="padding: 8px 12px; text-align: right">5,5h</td><td style="padding: 8px 12px; text-align: right">2</td><td style="padding: 8px 12px; text-align: right">2</td><td style="padding: 8px 12px; text-align: right; font-weight: 600; color: #15171C">1,00</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section aria-labelledby="dd-h" style="flex: 1 1 420px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><h2 id="dd-h" style="margin: 0; font-size: 14px">Th 5 03/12 · FTE 0,50</h2><span style="font-size: 12px; color: #646B78">1 / 2 task đạt</span></div>
+<div style="display: flex; gap: 10px; padding: 10px 12px; border-radius: 9px; background: #F3FAF6; border: 1px solid #CFE9DB">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1F7A4D" stroke-width="2.5" aria-hidden="true" style="flex: none; margin-top: 2px"><path d="M5 12l5 5 9-10"/></svg>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span><b style="font-family: 'JetBrains Mono', monospace; font-size: 12px">PAY-414</b> Kiểm tra số tiền hoàn tối đa · 3,5h</span><span style="font-size: 12px; color: #4A5160">Đạt: thuộc sprint, có push <code style="font-family: 'JetBrains Mono', monospace">feature/PAY-414-max-refund</code> lúc 16:20</span></div>
+</div>
+<div style="display: flex; gap: 10px; padding: 10px 12px; border-radius: 9px; background: #FFF8EC; border: 1px solid #F3DDB3">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B76E00" stroke-width="2.5" aria-hidden="true" style="flex: none; margin-top: 2px"><path d="M12 7v6M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span><b style="font-family: 'JetBrains Mono', monospace; font-size: 12px">PAY-415</b> API hoàn tiền một phần · 2,5h</span><span style="font-size: 12px; color: #4A5160">Không đạt: trong ngày không có push nào mà tên nhánh hoặc message commit chứa PAY-415</span></div>
+</div>
+<p style="margin: 0; font-size: 12px; color: #646B78">FTE của ngày = task đạt ÷ task có log giờ. Task đạt khi thuộc sprint đang chạy (subtask tính theo task cha) và trong cùng ngày có push chứa mã Jira.</p>
+</section>
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1120}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>tg-dock · Tổng quan</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F6F7F9}
+a{color:#2F55D4;text-decoration:none}a:hover{color:#1F3FA8}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #15171C; font-size: 14px; line-height: 1.5; max-width: 1440px; margin: 0 auto; padding: 56px 64px 72px; box-sizing: border-box; display: flex; flex-direction: column; gap: 40px">
+
+<header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 10px; max-width: 760px">
+<div style="display: flex; align-items: center; gap: 10px">
+<div style="width: 36px; height: 36px; border-radius: 9px; background: #15171C; display: flex; align-items: center; justify-content: center">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13l5-9 3 6 3-3 5 10"/><path d="M4 20h16"/></svg>
+</div>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #4A5160; letter-spacing: .04em">TAURI v2 · macOS · WINDOWS · BẢN THIẾT KẾ 1.0</span>
+</div>
+<h1 style="margin: 0; font-size: 44px; line-height: 1.1; letter-spacing: -0.02em; font-weight: 700">tg-dock</h1>
+<p style="margin: 0; font-size: 17px; color: #4A5160">Ứng dụng desktop riêng thay cho extension VS Code/Kiro: task Jira, giờ log sprint, deploy GitLab, và một chỗ để AI sửa comment review của LinearB, xem diff rồi mới push.</p>
+</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<a href="Tasks.dc.html" style="display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 8px; background: #2F55D4; color: #FFFFFF; font-weight: 600">Xem màn hình chính
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+<a href="Onboarding.dc.html" style="display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border-radius: 8px; background: #FFFFFF; border: 1px solid #D5D9E0; color: #15171C; font-weight: 600">Lần mở đầu tiên</a>
+</div>
+</header>
+
+<section style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px" aria-label="Phạm vi">
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px 22px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 8px"><span style="width: 8px; height: 8px; border-radius: 4px; background: #1F7A4D"></span><h2 style="margin: 0; font-size: 15px">Giữ từ extension</h2></div>
+<ul style="margin: 0; padding-left: 18px; color: #4A5160; display: flex; flex-direction: column; gap: 4px">
+<li>Công việc: cây Epic → US → Subtask, Git theo mã Jira, MR, pipeline</li>
+<li>Sprint: FTE theo ngày, giờ log, lý do đạt / không đạt</li>
+<li>Deploy: tạo tag kế tiếp, pipeline theo stage, chạy / chạy lại job</li>
+<li>Cài đặt, kiểm tra kết nối, cache theo nguồn</li>
+</ul>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px 22px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 8px"><span style="width: 8px; height: 8px; border-radius: 4px; background: #2F55D4"></span><h2 style="margin: 0; font-size: 15px">Mới trên desktop</h2></div>
+<ul style="margin: 0; padding-left: 18px; color: #4A5160; display: flex; flex-direction: column; gap: 4px">
+<li><b style="color: #15171C">Review LinearB</b>: mọi MR có comment LinearB chưa resolve, AI sửa, xem diff, push</li>
+<li><b style="color: #15171C">Merge Request</b>: MR cần bạn review, MR được giao cho bạn, MR bạn tạo; approve ngay trong app</li>
+<li>Menu bar (macOS) / khay hệ thống (Windows), thông báo hệ thống</li>
+<li>⌘K / Ctrl K: tìm task, MR, lệnh</li>
+<li>Token trong Keychain / Credential Manager; khai báo repo trên máy</li>
+<li>Giao diện sáng / tối theo hệ điều hành; chuyển động nhẹ, tắt khi bật Giảm chuyển động</li>
+</ul>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px 22px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 8px"><span style="width: 8px; height: 8px; border-radius: 4px; background: #8A919E"></span><h2 style="margin: 0; font-size: 15px">Bỏ</h2></div>
+<ul style="margin: 0; padding-left: 18px; color: #4A5160; display: flex; flex-direction: column; gap: 4px">
+<li>Chat với agent, ô Giao việc, lưới terminal</li>
+<li>Sidebar Phiên AI, usage Claude, hook server</li>
+<li>Start subtask (agent code cả subtask)</li>
+<li>AI sửa comment của người review (chỉ còn LinearB)</li>
+</ul>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 14px" aria-labelledby="ia-h">
+<div style="display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap"><h2 id="ia-h" style="margin: 0; font-size: 20px">Cấu trúc ứng dụng</h2><span style="color: #646B78">Bấm vào ô để mở màn hình (chế độ Play)</span></div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<div style="padding: 10px 14px; border-radius: 8px; background: #15171C; color: #FFFFFF; font-weight: 600">Cửa sổ chính</div>
+<svg width="28" height="12" viewBox="0 0 28 12" fill="none" stroke="#8A919E" stroke-width="1.5" aria-hidden="true"><path d="M0 6h26M21 1l5 5-5 5"/></svg>
+<a href="Tasks.dc.html" style="padding: 10px 14px; border-radius: 8px; border: 1px solid #C7D3F7; background: #EEF2FD; color: #15171C; font-weight: 500">Công việc <span style="color: #646B78">· mặc định</span></a>
+<a href="MergeRequests.dc.html" style="padding: 10px 14px; border-radius: 8px; border: 1px solid #E3E6EB; background: #F6F7F9; color: #15171C; font-weight: 500">Merge Request</a>
+<a href="Sprint.dc.html" style="padding: 10px 14px; border-radius: 8px; border: 1px solid #E3E6EB; background: #F6F7F9; color: #15171C; font-weight: 500">Sprint</a>
+<a href="Deploy.dc.html" style="padding: 10px 14px; border-radius: 8px; border: 1px solid #E3E6EB; background: #F6F7F9; color: #15171C; font-weight: 500">Deploy</a>
+<a href="Review.dc.html" style="padding: 10px 14px; border-radius: 8px; border: 1px solid #E3E6EB; background: #F6F7F9; color: #15171C; font-weight: 500">Review LinearB</a>
+<a href="Settings.dc.html" style="padding: 10px 14px; border-radius: 8px; border: 1px solid #E3E6EB; background: #F6F7F9; color: #15171C; font-weight: 500">Cài đặt</a>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-left: 4px">
+<span style="color: #646B78; width: 120px">Review LinearB</span>
+<svg width="28" height="12" viewBox="0 0 28 12" fill="none" stroke="#8A919E" stroke-width="1.5" aria-hidden="true"><path d="M0 6h26M21 1l5 5-5 5"/></svg>
+<a href="Review.dc.html" style="padding: 8px 12px; border-radius: 8px; border: 1px dashed #B9C0CC; color: #15171C">1 · Chọn comment</a>
+<svg width="28" height="12" viewBox="0 0 28 12" fill="none" stroke="#8A919E" stroke-width="1.5" aria-hidden="true"><path d="M0 6h26M21 1l5 5-5 5"/></svg>
+<a href="ReviewRun.dc.html" style="padding: 8px 12px; border-radius: 8px; border: 1px dashed #B9C0CC; color: #15171C">2 · Agent sửa &amp; xem diff</a>
+<svg width="28" height="12" viewBox="0 0 28 12" fill="none" stroke="#8A919E" stroke-width="1.5" aria-hidden="true"><path d="M0 6h26M21 1l5 5-5 5"/></svg>
+<a href="ReviewPush.dc.html" style="padding: 8px 12px; border-radius: 8px; border: 1px dashed #B9C0CC; color: #15171C">3 · Xác nhận push &amp; resolve</a>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-left: 4px">
+<span style="color: #646B78; width: 120px">Merge Request</span>
+<svg width="28" height="12" viewBox="0 0 28 12" fill="none" stroke="#8A919E" stroke-width="1.5" aria-hidden="true"><path d="M0 6h26M21 1l5 5-5 5"/></svg>
+<a href="MergeRequests.dc.html" style="padding: 8px 12px; border-radius: 8px; border: 1px dashed #B9C0CC; color: #15171C">Cần tôi review → xem file, thảo luận → Approve</a>
+<a href="MergeRequests.dc.html" style="padding: 8px 12px; border-radius: 8px; border: 1px dashed #B9C0CC; color: #15171C">Giao cho tôi → AI sửa LinearB</a>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-left: 4px">
+<span style="color: #646B78; width: 120px">Ngoài cửa sổ</span>
+<svg width="28" height="12" viewBox="0 0 28 12" fill="none" stroke="#8A919E" stroke-width="1.5" aria-hidden="true"><path d="M0 6h26M21 1l5 5-5 5"/></svg>
+<a href="System.dc.html" style="padding: 8px 12px; border-radius: 8px; border: 1px dashed #B9C0CC; color: #15171C">Menu bar · khay hệ thống</a>
+<a href="System.dc.html" style="padding: 8px 12px; border-radius: 8px; border: 1px dashed #B9C0CC; color: #15171C">Thông báo hệ thống</a>
+<a href="System.dc.html" style="padding: 8px 12px; border-radius: 8px; border: 1px dashed #B9C0CC; color: #15171C">Hộp xác nhận (tag, job)</a>
+<a href="Onboarding.dc.html" style="padding: 8px 12px; border-radius: 8px; border: 1px dashed #B9C0CC; color: #15171C">Lần mở đầu tiên</a>
+<a href="Motion.dc.html" style="padding: 8px 12px; border-radius: 8px; border: 1px dashed #B9C0CC; color: #15171C">Chuyển động</a>
+<a href="TasksDark.dc.html" style="padding: 8px 12px; border-radius: 8px; border: 1px dashed #B9C0CC; color: #15171C">Giao diện tối</a>
+</div>
+</div>
+</section>
+
+<section style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px" aria-labelledby="arch-h">
+<h2 id="arch-h" style="grid-column: 1 / -1; margin: 0; font-size: 20px">Kiến trúc: lõi dùng lại được cho bot</h2>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 18px 20px; display: flex; flex-direction: column; gap: 6px">
+<code style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 500">crates/tg-dock-core</code>
+<p style="margin: 0; color: #4A5160">Client Jira / GitLab, FTE, semver tag, lọc comment LinearB, chạy agent trong worktree, commit · push · resolve. Không phụ thuộc Tauri; cấu hình và token truyền vào.</p>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 18px 20px; display: flex; flex-direction: column; gap: 6px">
+<code style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 500">crates/tg-dock-app</code>
+<p style="margin: 0; color: #4A5160">Vỏ Tauri: lệnh cho UI, Keychain / Credential Manager, khay hệ thống, thông báo, hộp xác nhận. UI Preact làm mới trong <code style="font-family: 'JetBrains Mono', monospace">ui/</code>.</p>
+</div>
+<div style="background: #F6F7F9; border: 1px dashed #B9C0CC; border-radius: 12px; padding: 18px 20px; display: flex; flex-direction: column; gap: 6px">
+<code style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 500; color: #4A5160">crates/tg-dock-bot · sau</code>
+<p style="margin: 0; color: #4A5160">Chạy nền hoặc trong GitLab CI, tự sửa khi LinearB comment. Dùng lại nguyên lõi. Không thuộc bản này.</p>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 14px" aria-labelledby="ds-h">
+<h2 id="ds-h" style="margin: 0; font-size: 20px">Hệ thống thiết kế</h2>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<h3 style="margin: 0; font-size: 14px">Màu</h3>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; font-size: 12px">
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="height: 44px; border-radius: 8px; background: #F6F7F9; border: 1px solid #E3E6EB"></div><b>Nền app</b><code style="font-family: 'JetBrains Mono', monospace; color: #646B78">#F6F7F9</code></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="height: 44px; border-radius: 8px; background: #FFFFFF; border: 1px solid #E3E6EB"></div><b>Bề mặt</b><code style="font-family: 'JetBrains Mono', monospace; color: #646B78">#FFFFFF</code></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="height: 44px; border-radius: 8px; background: #EEF0F3"></div><b>Thanh bên</b><code style="font-family: 'JetBrains Mono', monospace; color: #646B78">#EEF0F3</code></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="height: 44px; border-radius: 8px; background: #15171C"></div><b>Chữ chính</b><code style="font-family: 'JetBrains Mono', monospace; color: #646B78">#15171C</code></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="height: 44px; border-radius: 8px; background: #2F55D4"></div><b>Nhấn · thao tác</b><code style="font-family: 'JetBrains Mono', monospace; color: #646B78">#2F55D4</code></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="height: 44px; border-radius: 8px; background: #1F7A4D"></div><b>Thành công</b><code style="font-family: 'JetBrains Mono', monospace; color: #646B78">#1F7A4D</code></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="height: 44px; border-radius: 8px; background: #B76E00"></div><b>Cảnh báo</b><code style="font-family: 'JetBrains Mono', monospace; color: #646B78">#B76E00</code></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="height: 44px; border-radius: 8px; background: #B42318"></div><b>Lỗi · quá hạn</b><code style="font-family: 'JetBrains Mono', monospace; color: #646B78">#B42318</code></div>
+</div>
+<h3 style="margin: 6px 0 0; font-size: 14px">Màu · tối</h3>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; font-size: 12px; padding: 12px; border-radius: 10px; background: #F6F7F9"><div style="display: flex; flex-direction: column; gap: 4px"><div style="height: 44px; border-radius: 8px; background: #111317;"></div><b>Nền app</b><code style="font-family: 'JetBrains Mono', monospace; color: #646B78">#111317</code></div><div style="display: flex; flex-direction: column; gap: 4px"><div style="height: 44px; border-radius: 8px; background: #1C1F25;"></div><b>Bề mặt</b><code style="font-family: 'JetBrains Mono', monospace; color: #646B78">#1C1F25</code></div><div style="display: flex; flex-direction: column; gap: 4px"><div style="height: 44px; border-radius: 8px; background: #15171C;"></div><b>Thanh bên</b><code style="font-family: 'JetBrains Mono', monospace; color: #646B78">#15171C</code></div><div style="display: flex; flex-direction: column; gap: 4px"><div style="height: 44px; border-radius: 8px; background: #E8EAEE;"></div><b>Chữ chính</b><code style="font-family: 'JetBrains Mono', monospace; color: #646B78">#E8EAEE</code></div><div style="display: flex; flex-direction: column; gap: 4px"><div style="height: 44px; border-radius: 8px; background: #3D63E0;"></div><b>Nhấn · nút</b><code style="font-family: 'JetBrains Mono', monospace; color: #646B78">#3D63E0 / chữ #8EA8F7</code></div><div style="display: flex; flex-direction: column; gap: 4px"><div style="height: 44px; border-radius: 8px; background: #5BCB95;"></div><b>Thành công</b><code style="font-family: 'JetBrains Mono', monospace; color: #646B78">#5BCB95</code></div><div style="display: flex; flex-direction: column; gap: 4px"><div style="height: 44px; border-radius: 8px; background: #E8AE4C;"></div><b>Cảnh báo</b><code style="font-family: 'JetBrains Mono', monospace; color: #646B78">#E8AE4C</code></div><div style="display: flex; flex-direction: column; gap: 4px"><div style="height: 44px; border-radius: 8px; background: #F0857A;"></div><b>Lỗi · quá hạn</b><code style="font-family: 'JetBrains Mono', monospace; color: #646B78">#F0857A</code></div></div>
+<p style="margin: 0; color: #646B78; font-size: 12px">Mặc định theo hệ điều hành, đổi được trong Cài đặt › Hệ thống. Mọi màu đi qua biến CSS <code style="font-family: 'JetBrains Mono', monospace">--tp-*</code> (thay cho <code style="font-family: 'JetBrains Mono', monospace">--vscode-*</code>), nên hai bộ màu dùng chung một bộ component. Nút đặc ở chế độ tối dùng sắc đậm hơn để chữ trắng vẫn đủ tương phản.</p>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+<h3 style="margin: 0; font-size: 14px">Chữ</h3>
+<div style="display: flex; align-items: baseline; gap: 16px"><span style="width: 92px; color: #646B78; font-size: 12px">Tiêu đề 22/600</span><span style="font-size: 22px; font-weight: 600; letter-spacing: -0.01em">Sprint 42 · còn 4 ngày</span></div>
+<div style="display: flex; align-items: baseline; gap: 16px"><span style="width: 92px; color: #646B78; font-size: 12px">Mục 15/600</span><span style="font-size: 15px; font-weight: 600">Git theo mã Jira</span></div>
+<div style="display: flex; align-items: baseline; gap: 16px"><span style="width: 92px; color: #646B78; font-size: 12px">Nội dung 13/400</span><span style="font-size: 13px">Hoàn tiền một phần cho đơn đã giao</span></div>
+<div style="display: flex; align-items: baseline; gap: 16px"><span style="width: 92px; color: #646B78; font-size: 12px">Phụ 12/400</span><span style="font-size: 12px; color: #646B78">cập nhật 2 phút trước</span></div>
+<div style="display: flex; align-items: baseline; gap: 16px"><span style="width: 92px; color: #646B78; font-size: 12px">Mã 12 mono</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 12px">PAY-415 · feature/PAY-415-partial-refund</span></div>
+<p style="margin: 0; color: #646B78; font-size: 12px">Inter cho giao diện, JetBrains Mono cho mã Jira, nhánh, commit, diff. Cỡ gốc 13 px như app desktop.</p>
+</div>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+<h3 style="margin: 0; font-size: 14px">Thành phần</h3>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+<button type="button" style="height: 32px; padding: 0 14px; border-radius: 7px; border: 0; background: #2F55D4; color: #FFFFFF; font: 600 13px Inter, sans-serif">Nút chính</button>
+<button type="button" style="height: 32px; padding: 0 14px; border-radius: 7px; border: 1px solid #D5D9E0; background: #FFFFFF; color: #15171C; font: 500 13px Inter, sans-serif">Nút phụ</button>
+<button type="button" style="height: 32px; padding: 0 12px; border-radius: 7px; border: 0; background: transparent; color: #2F55D4; font: 500 13px Inter, sans-serif">Nút chữ</button>
+<button type="button" style="height: 32px; padding: 0 14px; border-radius: 7px; border: 1px solid #F1C4BF; background: #FDECEA; color: #B42318; font: 600 13px Inter, sans-serif">Thao tác ghi nguy hiểm</button>
+<span style="width: 12px"></span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; padding: 2px 7px; border-radius: 5px; background: #EEF0F3; color: #15171C">PAY-415</span>
+<span style="font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 10px; background: #FDECEA; color: #B42318">Quá hạn 2 ngày</span>
+<span style="font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 10px; background: #FFF3DC; color: #8A5200">Hạn hôm nay</span>
+<span style="font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 10px; background: #EEF2FD; color: #2445B0">In Progress</span>
+<span style="font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 10px; background: #E5F4EC; color: #1F7A4D">Đã vào develop</span>
+<span style="display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 10px; background: #F1ECFB; color: #5B3BA8"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01"/></svg>LinearB · 3</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px">
+<span style="color: #646B78; font-size: 12px; margin-right: 6px">Stage pipeline</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 6px; background: #E5F4EC; color: #1F7A4D; font-size: 12px; font-weight: 500"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>build</span>
+<span style="color: #B9C0CC">→</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 6px; background: #EEF2FD; color: #2445B0; font-size: 12px; font-weight: 500"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/></svg>dev · đang chạy</span>
+<span style="color: #B9C0CC">→</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 6px; background: #FFFFFF; border: 1px solid #D5D9E0; color: #4A5160; font-size: 12px; font-weight: 500"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>uat · chạy tay</span>
+<span style="color: #B9C0CC">→</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 6px; background: #FDECEA; color: #B42318; font-size: 12px; font-weight: 500"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>prod · lỗi</span>
+<span style="width: 18px"></span>
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #4A5160">Ô nhập
+<input type="text" value="https://your-company.atlassian.net" style="width: 280px; height: 32px; padding: 0 10px; border-radius: 7px; border: 1px solid #D5D9E0; font: 13px Inter, sans-serif; color: #15171C"></label>
+</div>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1800}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

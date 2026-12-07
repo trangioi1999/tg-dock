@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Deploy</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F6F7F9}
+a{color:#2F55D4;text-decoration:none}a:hover{color:#1F3FA8}
+@keyframes tp-fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes tp-pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+@keyframes tp-dim{from{opacity:0}to{opacity:1}}
+@keyframes tp-spin{to{transform:rotate(360deg)}}
+@keyframes tp-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.tp-copy{transition:background-color .12s,color .12s}.tp-copy:hover{background:#E3E6EB!important;color:#15171C!important}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #15171C; font-size: 13px; line-height: 1.45; position: relative; display: flex; flex-wrap: wrap; min-height: 1080px; background: #F6F7F9">
+<dc-import name="Rail" active="deploy" height="{{ 1080 }}" hint-size="232px,1080px"></dc-import>
+<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+<div style="height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 24px; border-bottom: 1px solid #E3E6EB; background: #FFFFFF; flex-wrap: wrap">
+<h1 style="margin: 0; font-size: 18px; font-weight: 600">Deploy</h1>
+<span style="color: #4A5160">4 thành phần</span>
+<div style="flex: 1"></div>
+<button type="button" class="tp-copy" onClick="{{copyLatest}}" style="display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid #D5D9E0; background: #FFFFFF; font: 500 13px Inter, sans-serif; color: #15171C">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/></svg>{{copyLatestLabel}}</button>
+<span style="color: #646B78; font-size: 12px">GitLab tags · 1 phút trước</span>
+<button type="button" style="display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid #D5D9E0; background: #FFFFFF; font: 500 13px Inter, sans-serif; color: #15171C"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>Làm mới</button>
+</div>
+
+<div style="padding: 20px 24px 28px; display: flex; flex-direction: column; gap: 16px">
+
+<section aria-labelledby="bt-h" style="background: #FFFFFF; border: 1px solid #C7D3F7; border-radius: 12px; box-shadow: 0 0 0 3px #EEF2FD">
+<div style="padding: 14px 18px 10px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+<h2 id="bt-h" style="margin: 0; font-size: 15px">Deploy nhanh nhiều thành phần</h2>
+<span style="font-size: 12px; color: #646B78">Chọn thành phần, nhánh, mức tăng version rồi xác nhận một lần</span>
+<span style="flex: 1"></span>
+<label style="display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: #4A5160">Từ nhánh
+<span role="group" aria-label="Nhánh" style="display: inline-flex; gap: 2px; padding: 3px; background: #EEF0F3; border-radius: 8px">
+<sc-for list="{{branches}}" as="b" hint-placeholder-count="2"><button type="button" aria-pressed="{{b.on}}" onClick="{{b.pick}}" style="{{b.style}}">{{b.name}}</button></sc-for>
+</span></label>
+<label style="display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: #4A5160">Mức
+<span role="group" aria-label="Mức tăng version" style="display: inline-flex; gap: 2px; padding: 3px; background: #EEF0F3; border-radius: 8px">
+<sc-for list="{{bumps}}" as="b" hint-placeholder-count="3"><button type="button" aria-pressed="{{b.on}}" onClick="{{b.pick}}" style="{{b.style}}">{{b.name}}</button></sc-for>
+</span></label>
+</div>
+<div style="padding: 0 18px 10px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px">
+<span style="color: #646B78; margin-right: 2px">Bộ đã lưu</span>
+<sc-for list="{{presets}}" as="p" hint-placeholder-count="3"><button type="button" onClick="{{p.pick}}" style="{{p.style}}">{{p.name}} <span style="color: #646B78">· {{p.n}}</span></button></sc-for>
+<button type="button" style="height: 26px; padding: 0 10px; border-radius: 13px; border: 1px dashed #B9C0CC; background: transparent; font: 500 12px Inter, sans-serif; color: #2F55D4">+ Lưu bộ đang chọn</button>
+</div>
+<div style="padding: 4px 18px 14px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">
+<sc-for list="{{picks}}" as="c" hint-placeholder-count="4">
+<label style="{{c.cardStyle}}">
+<span style="display: flex; align-items: center; gap: 8px"><input type="checkbox" checked="{{c.on}}" onChange="{{c.toggle}}" style="width: 16px; height: 16px; accent-color: #2F55D4"><b style="font-size: 14px">{{c.name}}</b>
+<span style="flex: 1"></span>
+<sc-if value="{{c.running}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2F55D4" stroke-width="2.5" aria-label="Đang tạo" style="animation: tp-spin 1s linear infinite"><path d="M21 12a9 9 0 1 1-3-6.7"/></svg></sc-if>
+<sc-if value="{{c.done}}" hint-placeholder-val="{{ false }}"><span style="display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; color: #1F7A4D; animation: tp-pop .2s ease-out"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Đã tạo</span></sc-if>
+</span>
+<span style="display: flex; align-items: center; gap: 6px; font: 12px 'JetBrains Mono', monospace"><span style="color: #646B78">{{c.tag}}</span><span style="color: #8A919E">→</span><b style="color: #2445B0; font-weight: 500">{{c.next}}</b></span>
+<span style="font-size: 12px; color: #646B78">{{c.headLine}}</span>
+</label>
+</sc-for>
+</div>
+<div style="padding: 12px 18px; border-top: 1px solid #EEF0F3; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: #FAFBFC; border-radius: 0 0 12px 12px">
+<span style="font-weight: 500">{{summary}}</span>
+<span style="flex: 1; font-size: 12px; color: #646B78">{{summarySub}}</span>
+<button type="button" class="tp-copy" onClick="{{copyNext}}" style="display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid #D5D9E0; background: #FFFFFF; font: 600 13px Inter, sans-serif; color: #15171C">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/></svg>{{copyNextLabel}}</button>
+<button type="button" onClick="{{ask}}" disabled="{{cannotAsk}}" style="{{askStyle}}">{{askLabel}}</button>
+</div>
+</section>
+
+<div role="note" style="display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 9px; background: #EEF2FD; border: 1px solid #C7D3F7; color: #1F3270; font-size: 12px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg>
+<span style="flex: 1">Tag mới = tag lớn nhất theo số version + 1. Trước khi tạo tag hoặc chạy job, app đọc lại GitLab: nếu ai vừa tạo tag mới hơn hoặc nhánh đã đổi commit thì dừng thành phần đó và báo lại. Cần token scope <code style="font-family: 'JetBrains Mono', monospace">api</code>.</span>
+</div>
+
+<section aria-label="Thành phần" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; overflow: hidden">
+<div style="display: flex; flex-wrap: wrap; font-size: 12px; color: #646B78; background: #FAFBFC">
+<span style="flex: 1 1 400px; padding: 8px 18px">Thành phần · tag</span><span style="flex: 1.3 1 480px; padding: 8px 18px">Pipeline của tag mới nhất</span>
+</div>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="4">
+<div style="display: flex; flex-wrap: wrap; border-top: 1px solid #EEF0F3">
+<div style="flex: 1 1 400px; min-width: 0; padding: 14px 18px; display: flex; flex-direction: column; gap: 8px; border-right: 1px solid #EEF0F3">
+<div style="display: flex; align-items: baseline; gap: 10px"><h3 style="margin: 0; font-size: 15px">{{r.name}}</h3><code style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #646B78">{{r.repo}}</code></div>
+<div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
+<span style="display: inline-flex; align-items: center; border-radius: 6px; background: #EEF0F3; overflow: hidden">
+<code style="font-family: 'JetBrains Mono', monospace; font-size: 12px; padding: 3px 4px 3px 8px">{{r.tag}}</code>
+<button type="button" class="tp-copy" onClick="{{r.copyTag}}" aria-label="{{r.copyTagAria}}" title="Copy tag" style="{{r.copyTagStyle}}">{{r.copyTagText}}</button>
+</span>
+<span style="font-size: 12px; color: #646B78">{{r.at}}</span>
+<svg width="22" height="10" viewBox="0 0 22 10" fill="none" stroke="#8A919E" stroke-width="1.5" aria-hidden="true"><path d="M0 5h20M16 1l4 4-4 4"/></svg>
+<span style="display: inline-flex; align-items: center; border-radius: 6px; background: #EEF2FD; overflow: hidden">
+<code style="font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 500; color: #2445B0; padding: 3px 4px 3px 8px">{{r.next}}</code>
+<button type="button" class="tp-copy" onClick="{{r.copyNext}}" aria-label="{{r.copyNextAria}}" title="Copy tag mới" style="{{r.copyNextStyle}}">{{r.copyNextText}}</button>
+</span>
+<span style="flex: 1"></span>
+<button type="button" style="height: 30px; padding: 0 12px; border-radius: 7px; border: 1px solid #D5D9E0; background: #FFFFFF; color: #15171C; font: 600 12px Inter, sans-serif">Tạo tag…</button>
+</div>
+</div>
+<div style="flex: 1.3 1 480px; min-width: 0; padding: 14px 18px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
+<sc-for list="{{r.stages}}" as="st" hint-placeholder-count="4">
+<span style="{{st.style}}"><sc-if value="{{st.run}}" hint-placeholder-val="{{ false }}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true" style="animation: tp-spin 1s linear infinite"><path d="M21 12a9 9 0 1 1-3-6.7"/></svg></sc-if>{{st.label}}</span>
+</sc-for>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; min-height: 30px"><span style="flex: 1; font-size: 12px; color: #4A5160">{{r.line}}</span>
+<sc-if value="{{r.hasAct}}" hint-placeholder-val="{{ false }}"><button type="button" style="{{r.actStyle}}">{{r.act}}</button></sc-if>
+</div>
+</div>
+</div>
+</sc-for>
+</section>
+</div>
+</main>
+
+<sc-if value="{{confirming}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; background: rgba(21,23,28,.38); display: flex; align-items: center; justify-content: center; padding: 24px; animation: tp-dim .18s ease-out">
+<div role="dialog" aria-modal="true" aria-labelledby="cf-h" style="width: 100%; max-width: 600px; background: #FFFFFF; border-radius: 14px; box-shadow: 0 24px 60px rgba(21,23,28,.28); display: flex; flex-direction: column; animation: tp-pop .22s cubic-bezier(.2,.8,.2,1)">
+<div style="padding: 20px 22px 8px; display: flex; flex-direction: column; gap: 4px">
+<h2 id="cf-h" style="margin: 0; font-size: 17px">{{confirmTitle}}</h2>
+<p style="margin: 0; color: #4A5160">Mỗi tag đặt trên commit đầu nhánh <b>{{branch}}</b> lúc app đọc lại GitLab. Pipeline của từng tag chạy ngay sau khi tạo.</p>
+</div>
+<div style="margin: 8px 22px; border: 1px solid #E3E6EB; border-radius: 10px; overflow: hidden">
+<table style="width: 100%; border-collapse: collapse; font-size: 12px">
+<thead><tr style="text-align: left; color: #646B78; background: #FAFBFC"><th style="padding: 7px 10px; font-weight: 500">Thành phần</th><th style="padding: 7px 10px; font-weight: 500">Commit</th><th style="padding: 7px 10px; font-weight: 500">Tag cũ</th><th style="padding: 7px 10px; font-weight: 500">Tag mới</th></tr></thead>
+<tbody>
+<sc-for list="{{chosen}}" as="c" hint-placeholder-count="3">
+<tr style="border-top: 1px solid #EEF0F3"><td style="padding: 8px 10px"><b>{{c.name}}</b><br><span style="color: #646B78; font-family: 'JetBrains Mono', monospace">{{c.repo}}</span></td><td style="padding: 8px 10px; font-family: 'JetBrains Mono', monospace">{{c.head}}</td><td style="padding: 8px 10px; font-family: 'JetBrains Mono', monospace; color: #646B78">{{c.tag}}</td><td style="padding: 8px 10px; font-family: 'JetBrains Mono', monospace; color: #2445B0; font-weight: 500">{{c.next}}</td></tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+<label style="margin: 6px 22px 0; display: flex; gap: 10px; align-items: center; font-size: 12px; color: #4A5160"><input type="checkbox" checked style="width: 15px; height: 15px; accent-color: #2F55D4">Một thành phần lỗi thì vẫn tạo tiếp các thành phần còn lại</label>
+<div style="padding: 16px 22px 18px; display: flex; justify-content: flex-end; gap: 10px">
+<button type="button" onClick="{{cancel}}" style="height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #D5D9E0; background: #FFFFFF; font: 600 13px Inter, sans-serif; color: #15171C">Hủy</button>
+<button type="button" onClick="{{go}}" style="height: 36px; padding: 0 16px; border-radius: 8px; border: 0; background: #2F55D4; font: 600 13px Inter, sans-serif; color: #FFFFFF">{{goLabel}}</button>
+</div>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{toast}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: absolute; right: 24px; bottom: 24px; background: #15171C; color: #FFFFFF; border-radius: 10px; padding: 10px 14px; display: flex; gap: 8px; align-items: center; box-shadow: 0 16px 40px rgba(21,23,28,.3); animation: tp-fade .2s ease-out">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5BCB95" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg><span>{{toast}}</span></div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { sel: { host: true, payment: true, gateway: true }, branch: 'develop', bump: 'patch', phase: 'pick', status: {}, copied: '', toast: '' }; }
+  copy(text, key, label) {
+    try { navigator.clipboard && navigator.clipboard.writeText(text); } catch (e) {}
+    this.setState({ copied: key, toast: label });
+    clearTimeout(this.t); this.t = setTimeout(() => this.setState({ copied: '', toast: '' }), 1800);
+  }
+  renderVals() {
+    const s = this.state;
+    const comps = [
+      { id: 'host', name: 'host', repo: 'bb/host-service', tag: 'host-v0.2.2', at: '03/12 15:10', heads: { develop: '9f3a1c2', master: '51be0d7' },
+        stages: [['build', 'ok'], ['dev', 'ok'], ['uat', 'manual'], ['prod', 'wait']], line: 'Chờ bạn chạy tay uat · dev xong 14 phút trước', act: 'Chạy uat', actKind: 'primary' },
+      { id: 'payment', name: 'payment', repo: 'bb/payment-service', tag: 'payment-v1.8.0', at: '05/12 09:32', heads: { develop: 'a8c41e0', master: '77f02aa' },
+        stages: [['build', 'ok'], ['dev', 'run'], ['uat', 'wait'], ['prod', 'wait']], line: 'dev đang chạy · 3 phút' },
+      { id: 'gateway', name: 'gateway', repo: 'bb/api-gateway', tag: 'gw-v3.1.4', at: '04/12 17:55', heads: { develop: '3e9d2b1', master: 'c01a9f4' },
+        stages: [['build', 'ok'], ['dev', 'fail'], ['uat', 'wait'], ['prod', 'wait']], line: 'Job deploy-dev lỗi sau 2 phút 40 giây', act: 'Chạy lại dev', actKind: 'danger' },
+      { id: 'admin', name: 'admin-web', repo: 'bb/admin-web', tag: 'admin-v2.0.9', at: '28/11 11:02', heads: { develop: '6b7e115', master: '0d4c3a2' },
+        stages: [['build', 'ok'], ['dev', 'ok'], ['uat', 'ok'], ['prod', 'ok']], line: 'Đã lên prod 01/12 10:15' },
+    ];
+    const bumpTag = (tag, bump) => {
+      const m = tag.match(/^(.*?)(\d+)\.(\d+)\.(\d+)$/); if (!m) return tag;
+      let [a, b, c] = [+m[2], +m[3], +m[4]];
+      if (bump === 'major') { a++; b = 0; c = 0; } else if (bump === 'minor') { b++; c = 0; } else c++;
+      return m[1] + a + '.' + b + '.' + c;
+    };
+    const busy = s.phase === 'running';
+    const seg = (on) => 'height:26px;padding:0 10px;border:0;border-radius:6px;transition:background-color .15s;background:' + (on ? '#FFFFFF' : 'transparent') + ';font:' + (on ? '600' : '500') + ' 12px ' + "'JetBrains Mono',monospace;color:" + (on ? '#15171C' : '#4A5160') + (on ? ';box-shadow:0 1px 2px rgba(21,23,28,.08)' : '');
+    const branches = ['develop', 'master'].map((name) => ({ name, on: name === s.branch ? 'true' : 'false', style: seg(name === s.branch), pick: () => !busy && this.setState({ branch: name, phase: 'pick', status: {} }) }));
+    const bumps = ['patch', 'minor', 'major'].map((name) => ({ name, on: name === s.bump ? 'true' : 'false', style: seg(name === s.bump), pick: () => !busy && this.setState({ bump: name, phase: 'pick', status: {} }) }));
+    const presetDefs = [['Backend', ['host', 'payment', 'gateway']], ['Tất cả', ['host', 'payment', 'gateway', 'admin']], ['Thanh toán', ['payment', 'gateway']]];
+    const selIds = comps.filter((c) => s.sel[c.id]).map((c) => c.id).join(',');
+    const presets = presetDefs.map(([name, ids]) => {
+      const on = ids.join(',') === selIds;
+      return { name, n: String(ids.length), pick: () => !busy && this.setState({ sel: Object.fromEntries(ids.map((i) => [i, true])), phase: 'pick', status: {} }),
+        style: 'height:26px;padding:0 10px;border-radius:13px;font:500 12px Inter,sans-serif;transition:background-color .15s,border-color .15s;border:1px solid ' + (on ? '#2F55D4' : '#D5D9E0') + ';background:' + (on ? '#EEF2FD' : '#FFFFFF') + ';color:' + (on ? '#2445B0' : '#15171C') };
+    });
+    const picks = comps.map((c) => {
+      const on = !!s.sel[c.id];
+      const st = s.status[c.id];
+      return { ...c, on, next: bumpTag(c.tag, s.bump), headLine: s.branch + ' @ ' + c.heads[s.branch], running: st === 'running', done: st === 'done',
+        toggle: () => !busy && this.setState({ sel: { ...s.sel, [c.id]: !on }, phase: 'pick', status: {} }),
+        cardStyle: 'display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:10px;cursor:pointer;transition:border-color .15s,background-color .15s;border:1px solid ' + (on ? '#2F55D4' : '#E3E6EB') + ';background:' + (on ? '#F5F8FF' : '#FFFFFF') };
+    });
+    const chosen = picks.filter((c) => c.on).map((c) => ({ ...c, head: c.heads[s.branch] }));
+    const n = chosen.length;
+    const copyIcon = (key) => s.copied === key ? '✓' : '⧉';
+    const cStyle = (key) => 'width:26px;height:24px;border:0;background:transparent;cursor:pointer;font:600 13px Inter,sans-serif;color:' + (s.copied === key ? '#1F7A4D' : '#646B78');
+    const rows = comps.map((c) => {
+      const next = bumpTag(c.tag, s.bump);
+      const stages = c.stages.map(([label, kind], i) => ({ label: (i ? '' : '') + label, run: kind === 'run',
+        style: 'display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px;border-radius:6px;font-size:12px;font-weight:500;' + ({ ok: 'background:#E5F4EC;color:#1F7A4D', run: 'background:#EEF2FD;color:#2445B0', manual: 'background:#FFFFFF;color:#3A404C;border:1px solid #D5D9E0', fail: 'background:#FDECEA;color:#B42318', wait: 'background:#F6F7F9;color:#646B78;border:1px dashed #C9CED6' })[kind] }));
+      return { ...c, next, stages, hasAct: !!c.act,
+        actStyle: c.actKind === 'primary' ? 'height:30px;padding:0 12px;border-radius:7px;border:0;background:#2F55D4;color:#FFFFFF;font:600 12px Inter,sans-serif' : 'height:30px;padding:0 12px;border-radius:7px;border:1px solid #F1C4BF;background:#FDECEA;color:#B42318;font:600 12px Inter,sans-serif',
+        copyTag: () => this.copy(c.tag, c.id + ':cur', 'Đã copy ' + c.tag), copyTagAria: 'Copy ' + c.tag, copyTagText: copyIcon(c.id + ':cur'), copyTagStyle: cStyle(c.id + ':cur'),
+        copyNext: () => this.copy(next, c.id + ':next', 'Đã copy ' + next), copyNextAria: 'Copy ' + next, copyNextText: copyIcon(c.id + ':next'), copyNextStyle: cStyle(c.id + ':next') };
+    });
+    const nextList = chosen.map((c) => c.next).join('\n');
+    const latest = comps.map((c) => c.tag).join('\n');
+    const run = () => {
+      this.setState({ phase: 'running', status: {} });
+      chosen.forEach((c, i) => {
+        setTimeout(() => this.setState({ status: { ...this.state.status, [c.id]: 'running' } }), 150 + i * 600);
+        setTimeout(() => this.setState({ status: { ...this.state.status, [c.id]: 'done' } }), 650 + i * 600);
+      });
+      setTimeout(() => this.setState({ phase: 'done' }), 700 + n * 600);
+    };
+    const doneCount = Object.values(s.status).filter((v) => v === 'done').length;
+    return {
+      branches, bumps, presets, picks, rows, chosen, branch: s.branch,
+      summary: s.phase === 'done' ? 'Đã tạo ' + n + ' tag' : s.phase === 'running' ? 'Đang tạo ' + doneCount + ' / ' + n : 'Đã chọn ' + n + ' / ' + comps.length,
+      summarySub: s.phase === 'done' ? 'Pipeline của các tag mới đang chạy, xem ở danh sách bên dưới' : 'Tag mới: ' + (chosen.map((c) => c.next).join(', ') || 'chưa chọn'),
+      copyNextLabel: s.copied === 'batch' ? 'Đã copy' : 'Copy ' + n + ' tag mới',
+      copyNext: () => n && this.copy(nextList, 'batch', 'Đã copy ' + n + ' tag: ' + chosen.map((c) => c.next).join(', ')),
+      copyLatestLabel: s.copied === 'latest' ? 'Đã copy' : 'Copy tag mới nhất',
+      copyLatest: () => this.copy(latest, 'latest', 'Đã copy 4 tag mới nhất'),
+      cannotAsk: n === 0 || busy,
+      askLabel: s.phase === 'done' ? 'Deploy lô khác' : busy ? 'Đang tạo…' : 'Xác nhận tạo ' + n + ' tag…',
+      askStyle: 'height:34px;padding:0 16px;border-radius:8px;border:0;font:600 13px Inter,sans-serif;color:#FFFFFF;transition:background-color .15s;background:' + (n === 0 || busy ? '#9DB1EE' : '#2F55D4'),
+      ask: () => s.phase === 'done' ? this.setState({ phase: 'pick', status: {} }) : this.setState({ phase: 'confirm' }),
+      confirming: s.phase === 'confirm',
+      confirmTitle: 'Tạo ' + n + ' tag từ ' + s.branch + '?',
+      goLabel: 'Tạo ' + n + ' tag',
+      cancel: () => this.setState({ phase: 'pick' }),
+      go: run,
+      toast: s.toast,
+    };
+  }
+}
+</script>
+</body>
+</html>

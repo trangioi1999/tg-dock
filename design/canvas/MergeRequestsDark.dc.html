@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Merge Request · tối</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;color-scheme:dark;background:#111317}
+a{color:#8EA8F7;text-decoration:none}a:hover{color:#A9BCF5}
+@keyframes tp-fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes tp-pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+@keyframes tp-dim{from{opacity:0}to{opacity:1}}
+@keyframes tp-slide{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #E8EAEE; font-size: 13px; line-height: 1.45; position: relative; display: flex; flex-wrap: wrap; min-height: 1000px; background: #111317">
+<dc-import name="Rail" active="mr" dark="{{ true }}" height="{{ 1000 }}" hint-size="232px,1000px"></dc-import>
+<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+<div style="height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 24px; border-bottom: 1px solid #2C3038; background: #1C1F25; flex-wrap: wrap">
+<h1 style="margin: 0; font-size: 18px; font-weight: 600">Merge Request</h1>
+<div role="tablist" aria-label="Nhóm MR" style="display: flex; gap: 2px; padding: 3px; background: #262A31; border-radius: 8px">
+<sc-for list="{{tabs}}" as="tb" hint-placeholder-count="3">
+<button type="button" role="tab" aria-selected="{{tb.selected}}" onClick="{{tb.pick}}" style="{{tb.style}}">{{tb.label}} <span style="{{tb.countStyle}}">{{tb.count}}</span></button>
+</sc-for>
+</div>
+<div style="flex: 1"></div>
+<span style="color: #8E95A2; font-size: 12px">GitLab · 1 phút trước</span>
+<button type="button" style="display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid #3A3F49; background: #1C1F25; font: 500 13px Inter, sans-serif; color: #E8EAEE"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"></path></svg>Làm mới</button>
+</div>
+
+<div style="flex: 1; display: flex; flex-wrap: wrap; min-height: 0">
+<section aria-label="Danh sách MR" style="flex: 0 1 380px; min-width: 300px; background: #1C1F25; border-right: 1px solid #2C3038; padding: 10px 8px; display: flex; flex-direction: column; gap: 4px">
+<p style="margin: 2px 8px 6px; font-size: 12px; color: #8E95A2">{{tabHint}}</p>
+<sc-for list="{{list}}" as="m" hint-placeholder-count="3">
+<button type="button" aria-pressed="{{m.on}}" onClick="{{m.pick}}" style="{{m.style}}">
+<span style="{{m.avatarStyle}}" aria-hidden="true">{{m.initials}}</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+<span style="display: flex; gap: 8px; align-items: center"><code style="font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 500">{{m.iid}}</code><span style="flex: 1; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{m.title}}</span></span>
+<span style="font-size: 12px; color: #A9AFBA">{{m.sub}}</span>
+<span style="display: flex; gap: 6px; flex-wrap: wrap">
+<sc-for list="{{m.badges}}" as="b" hint-placeholder-count="2"><span style="{{b.style}}">{{b.text}}</span></sc-for>
+</span>
+</span>
+</button>
+</sc-for>
+</section>
+
+<section aria-labelledby="mrd-h" style="flex: 999 1 520px; min-width: 0; padding: 20px 26px 28px; display: flex; flex-direction: column; gap: 16px; animation: tp-fade .22s ease-out">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #8E95A2"><code style="font-family: 'JetBrains Mono', monospace">{{d.repo}}</code><span>·</span><a href="TasksDark.dc.html" style="font-family: 'JetBrains Mono', monospace">{{d.jira}}</a></div>
+<h2 id="mrd-h" style="margin: 0; font-size: 21px; font-weight: 600; letter-spacing: -0.01em">{{d.iid}} · {{d.title}}</h2>
+<div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; color: #A9AFBA">
+<span style="{{d.avatarSmall}}" aria-hidden="true">{{d.initials}}</span><span><b style="color: #E8EAEE">{{d.author}}</b> {{d.verb}}</span>
+<code style="font-family: 'JetBrains Mono', monospace">{{d.source}}</code><span>→</span><code style="font-family: 'JetBrains Mono', monospace">{{d.target}}</code>
+</div>
+</div>
+
+<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border-radius: 10px; background: #1C1F25; border: 1px solid #2C3038">
+<span style="{{d.roleStyle}}">{{d.role}}</span>
+<span style="font-size: 12px; color: #A9AFBA">{{d.state}}</span>
+<span style="flex: 1"></span>
+<sc-if value="{{d.isReview}}" hint-placeholder-val="{{ true }}">
+<sc-if value="{{approved}}" hint-placeholder-val="{{ false }}"><span style="display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 7px; background: #163223; color: #5BCB95; font-weight: 600; animation: tp-pop .2s ease-out"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Bạn đã approve</span></sc-if>
+<sc-if value="{{notApproved}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{askApprove}}" style="height: 32px; padding: 0 14px; border-radius: 7px; border: 0; background: #23865A; color: #FFFFFF; font: 600 13px Inter, sans-serif; transition: filter .15s">Approve…</button></sc-if>
+<button type="button" style="height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid #3A3F49; background: #1C1F25; color: #E8EAEE; font: 600 13px Inter, sans-serif">Mở trong IDE</button>
+</sc-if>
+<sc-if value="{{d.hasBot}}" hint-placeholder-val="{{ false }}"><a href="Review.dc.html" style="display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 7px; background: #6D4FD0; color: #FFFFFF; font-weight: 600">AI sửa {{d.botCount}} comment LinearB</a></sc-if>
+<a href="#" style="display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid #3A3F49; background: #1C1F25; color: #E8EAEE; font-weight: 600">GitLab <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"></path></svg></a>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">
+<div style="background: #1C1F25; border: 1px solid #2C3038; border-radius: 10px; padding: 10px 12px"><span style="font-size: 12px; color: #8E95A2">Approve</span><br><b style="font-size: 16px">{{approvalsText}}</b><br><span style="font-size: 12px; color: #A9AFBA">{{d.approvers}}</span></div>
+<div style="background: #1C1F25; border: 1px solid #2C3038; border-radius: 10px; padding: 10px 12px"><span style="font-size: 12px; color: #8E95A2">Pipeline</span><br><b style="{{d.pipeStyle}}">{{d.pipe}}</b><br><span style="font-size: 12px; color: #A9AFBA">{{d.pipeSub}}</span></div>
+<div style="background: #1C1F25; border: 1px solid #2C3038; border-radius: 10px; padding: 10px 12px"><span style="font-size: 12px; color: #8E95A2">Thay đổi</span><br><b style="font-size: 16px">{{d.files}} file</b><br><span style="font-size: 12px"><span style="color: #5BCB95">+{{d.add}}</span> <span style="color: #F0857A">−{{d.del}}</span></span></div>
+<div style="background: #1C1F25; border: 1px solid #2C3038; border-radius: 10px; padding: 10px 12px"><span style="font-size: 12px; color: #8E95A2">Thread chưa resolve</span><br><b style="font-size: 16px">{{d.open}}</b><br><span style="font-size: 12px; color: #A9AFBA">{{d.openSub}}</span></div>
+</div>
+
+<div style="background: #1C1F25; border: 1px solid #2C3038; border-radius: 12px">
+<div style="padding: 11px 16px; border-bottom: 1px solid #262A31; display: flex; justify-content: space-between; align-items: center"><h3 style="margin: 0; font-size: 14px">File thay đổi</h3><span style="font-size: 12px; color: #8E95A2">{{d.viewed}}</span></div>
+<sc-for list="{{d.fileList}}" as="f" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-top: 1px solid #23262D; font-size: 12px">
+<input type="checkbox" checked="{{f.seen}}" aria-label="{{f.aria}}" style="width: 15px; height: 15px; accent-color: #3D63E0">
+<code style="flex: 1; font-family: 'JetBrains Mono', monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{f.path}}</code>
+<span style="color: #5BCB95; width: 40px; text-align: right">+{{f.add}}</span><span style="color: #F0857A; width: 36px; text-align: right">−{{f.del}}</span>
+<span style="display: flex; width: 50px; height: 6px; border-radius: 3px; overflow: hidden; background: #262A31" aria-hidden="true"><span style="{{f.addBar}}"></span><span style="{{f.delBar}}"></span></span>
+</div>
+</sc-for>
+</div>
+
+<div style="background: #1C1F25; border: 1px solid #2C3038; border-radius: 12px; padding: 4px 0 8px">
+<h3 style="margin: 0; padding: 10px 16px 6px; font-size: 14px">Thảo luận</h3>
+<sc-for list="{{d.threads}}" as="th" hint-placeholder-count="2">
+<div style="display: flex; gap: 10px; padding: 10px 16px; border-top: 1px solid #23262D">
+<span style="{{th.avatarStyle}}" aria-hidden="true">{{th.initials}}</span>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 3px">
+<div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px"><b style="font-size: 13px">{{th.who}}</b><code style="font-family: 'JetBrains Mono', monospace; color: #A9AFBA">{{th.where}}</code><span style="color: #8E95A2">{{th.when}}</span><span style="{{th.stateStyle}}">{{th.state}}</span></div>
+<span>{{th.body}}</span>
+</div>
+</div>
+</sc-for>
+</div>
+</section>
+</div>
+</main>
+
+<sc-if value="{{confirming}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; background: rgba(21,23,28,.38); display: flex; align-items: center; justify-content: center; animation: tp-dim .18s ease-out">
+<div role="dialog" aria-modal="true" aria-labelledby="ap-h" style="width: 440px; background: #1C1F25; border-radius: 14px; box-shadow: 0 24px 60px rgba(21,23,28,.28); padding: 20px 22px 18px; display: flex; flex-direction: column; gap: 12px; animation: tp-pop .2s cubic-bezier(.2,.8,.2,1)">
+<h2 id="ap-h" style="margin: 0; font-size: 17px">Approve {{d.iid}}?</h2>
+<p style="margin: 0; color: #A9AFBA">Ghi nhận approve của bạn trên GitLab cho “{{d.title}}”. Pipeline đạt; vẫn còn {{d.open}} thread chưa resolve, approve không resolve chúng.</p>
+<label style="display: flex; flex-direction: column; gap: 5px; font-weight: 500; font-size: 12px">Kèm comment (không bắt buộc)<textarea rows="2" style="resize: vertical; padding: 8px 10px; border-radius: 8px; border: 1px solid #3A3F49; font: 13px Inter, sans-serif">LGTM, chỉ còn phần đặt tên nhỏ.</textarea></label>
+<div style="display: flex; justify-content: flex-end; gap: 8px">
+<button type="button" onClick="{{cancel}}" style="height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid #3A3F49; background: #1C1F25; font: 600 13px Inter, sans-serif; color: #E8EAEE">Hủy</button>
+<button type="button" onClick="{{approve}}" style="height: 34px; padding: 0 14px; border-radius: 8px; border: 0; background: #23865A; font: 600 13px Inter, sans-serif; color: #FFFFFF">Approve</button>
+</div>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{toast}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: absolute; right: 24px; bottom: 24px; width: 340px; background: #2A2E36; color: #FFFFFF; border-radius: 12px; padding: 12px 14px; display: flex; gap: 10px; align-items: center; box-shadow: 0 16px 40px rgba(21,23,28,.3); animation: tp-slide .26s cubic-bezier(.2,.8,.2,1)">
+<span style="width: 24px; height: 24px; border-radius: 12px; background: #23865A; display: flex; align-items: center; justify-content: center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span>
+<span style="flex: 1">Đã approve {{d.iid}} · 2/2, có thể merge</span>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { tab: 'review', sel: '491', approved: {}, confirming: false, toast: false }; }
+  renderVals() {
+    const s = this.state;
+    const av = (bg, fg, size) => 'flex:none;width:' + size + 'px;height:' + size + 'px;border-radius:' + (size / 2) + 'px;background:' + bg + ';color:' + fg + ';display:inline-flex;align-items:center;justify-content:center;font-size:' + (size > 24 ? 12 : 10) + 'px;font-weight:700';
+    const badge = (text, kind) => ({ text, style: 'font-size:11px;font-weight:500;padding:1px 7px;border-radius:9px;' + ({ need: 'background:#33270F;color:#F2C46B', ok: 'background:#163223;color:#5BCB95', info: 'background:#1E2A4A;color:#A9BCF5', bot: 'background:#2A2140;color:#C4B0F7', bad: 'background:#3A1C1A;color:#F0857A', plain: 'background:#262A31;color:#C3C8D1' })[kind] });
+    const people = { MA: ['#263866', '#C4D1F8'], QH: ['#163223', '#9BE0BC'], LT: ['#33270F', '#F2C46B'], LB: ['#6D4FD0', '#FFFFFF'], B: ['#3A3F49', '#FFFFFF'] };
+    const file = (path, add, del, seen) => ({ path, add, del, seen, aria: 'Đã xem ' + path, addBar: 'width:' + Math.round(50 * add / (add + del || 1)) + 'px;background:#23865A', delBar: 'width:' + Math.round(50 * del / (add + del || 1)) + 'px;background:#D9473D' });
+    const thread = (ini, who, where, when, body, state) => ({ initials: ini, who, where, when, body, state, avatarStyle: av(people[ini][0], people[ini][1], 26), stateStyle: 'font-size:11px;font-weight:500;padding:1px 7px;border-radius:9px;' + (state === 'Đã resolve' ? 'background:#163223;color:#5BCB95' : 'background:#33270F;color:#F2C46B') });
+    const mrs = [
+      { id: '491', tab: 'review', iid: '!491', title: 'Tách module tính phí ship', ini: 'MA', author: 'Minh Anh', verb: 'nhờ bạn review · muốn merge', repo: 'bb/shipping-service', jira: 'PAY-430', source: 'feature/PAY-430-shipping-fee', target: 'cr/PAY-400',
+        sub: 'Minh Anh · nhờ bạn 2 giờ trước', badges: [badge('Chờ bạn', 'need'), badge('1/2 approve', 'plain')], role: 'Bạn là reviewer', roleKind: 'need', state: 'Bạn chưa xem MR này', isReview: true, base: 1, need: 2, approvers: 'Quang Huy ✓ · bạn', pipe: 'Đạt', pipeKind: 'ok', pipeSub: '#88302 · 7 phút', files: 9, add: 312, del: 88, open: 2, openSub: '1 của Quang Huy · 1 LinearB', viewed: 'Đã xem 2 / 9',
+        fileList: [file('src/fee/calculator.ts', 148, 12, true), file('src/fee/rules.ts', 64, 0, true), file('src/order/checkout.ts', 18, 54, false), file('test/fee/calculator.test.ts', 82, 22, false)],
+        threads: [thread('QH', 'Quang Huy', 'calculator.ts:88', '1 giờ trước', 'Phí ship nội thành đang làm tròn trước khi cộng phụ phí, nên làm tròn sau cùng.', 'Chưa resolve'), thread('LB', 'LinearB', 'checkout.ts:40', '2 giờ trước', 'Hàm calculateFee được gọi hai lần trong cùng request; có thể lưu kết quả lần đầu.', 'Chưa resolve')] },
+      { id: '488', tab: 'review', iid: '!488', title: 'Sửa timeout gọi cổng thanh toán', ini: 'QH', author: 'Quang Huy', verb: 'nhờ bạn review · muốn merge', repo: 'bb/payment-service', jira: 'PAY-421', source: 'fix/PAY-421-gateway-timeout', target: 'develop',
+        sub: 'Quang Huy · có 2 commit mới sau lần bạn xem', badges: [badge('Có commit mới', 'info'), badge('0/2 approve', 'plain')], role: 'Bạn là reviewer', roleKind: 'need', state: 'Có 2 commit mới từ lần bạn xem hôm qua', isReview: true, base: 0, need: 2, approvers: 'chưa ai', pipe: 'Đang chạy', pipeKind: 'run', pipeSub: '#88311 · test', files: 3, add: 41, del: 9, open: 1, openSub: '1 của bạn', viewed: 'Đã xem 1 / 3',
+        fileList: [file('src/gateway/client.ts', 28, 6, true), file('src/gateway/retry.ts', 9, 3, false), file('test/gateway/client.test.ts', 4, 0, false)],
+        threads: [thread('B', 'Bạn', 'client.ts:22', 'hôm qua', 'Timeout 30 giây hơi dài cho luồng thanh toán, thử 10 giây kèm retry?', 'Chưa resolve')] },
+      { id: '131', tab: 'review', iid: '!131', title: 'Khóa tồn kho khi đồng bộ', ini: 'LT', author: 'Lan Trần', verb: 'nhờ bạn review · muốn merge', repo: 'bb/inventory-service', jira: 'BB-125', source: 'feature/BB-125-lock-stock', target: 'cr/BB-120',
+        sub: 'Lan Trần · bạn đã comment 3 · còn 1 mở', badges: [badge('Chờ tác giả', 'plain'), badge('LinearB 2', 'bot')], role: 'Bạn là reviewer', roleKind: 'plain', state: 'Đang chờ tác giả sửa theo comment của bạn', isReview: true, base: 1, need: 2, approvers: 'Minh Anh ✓ · bạn', pipe: 'Đạt', pipeKind: 'ok', pipeSub: '#40122', files: 5, add: 96, del: 30, open: 3, openSub: '1 của bạn · 2 LinearB', viewed: 'Đã xem 5 / 5',
+        fileList: [file('src/sync/lock.ts', 60, 4, true), file('src/sync/job.ts', 22, 20, true), file('test/sync/lock.test.ts', 14, 6, true)],
+        threads: [thread('B', 'Bạn', 'lock.ts:31', '3 giờ trước', 'Khóa nên có thời hạn để job chết giữa chừng không giữ khóa mãi.', 'Chưa resolve'), thread('B', 'Bạn', 'job.ts:12', 'hôm qua', 'Đổi tên biến cho rõ.', 'Đã resolve')] },
+      { id: '486', tab: 'assigned', iid: '!486', title: 'Hoàn tiền qua ví điện tử', ini: 'QH', author: 'Quang Huy', verb: 'tạo và giao cho bạn ·', repo: 'bb/payment-service', jira: 'PAY-418', source: 'feature/PAY-418-wallet-refund', target: 'cr/PAY-400',
+        sub: 'Quang Huy tạo · giao cho bạn hôm qua', badges: [badge('LinearB 2', 'bot'), badge('Pipeline lỗi', 'bad')], role: 'Giao cho bạn', roleKind: 'info', state: 'Bạn chịu trách nhiệm đưa MR này tới merge', isReview: false, hasBot: true, botCount: 2, base: 0, need: 2, approvers: 'chưa ai', pipe: 'Lỗi', pipeKind: 'bad', pipeSub: '#88290 · test', files: 6, add: 204, del: 17, open: 2, openSub: '2 LinearB', viewed: 'Đã xem 0 / 6',
+        fileList: [file('src/refund/wallet.ts', 150, 0, false), file('src/refund/index.ts', 12, 9, false), file('test/refund/wallet.test.ts', 42, 8, false)],
+        threads: [thread('LB', 'LinearB', 'wallet.ts:57', 'hôm qua', 'Số tiền hoàn đang dùng số thực; nên dùng đơn vị nhỏ nhất (đồng) dạng số nguyên.', 'Chưa resolve')] },
+      { id: '480', tab: 'assigned', iid: '!480', title: 'Nâng thư viện HTTP lên 5.2', ini: 'MA', author: 'Minh Anh', verb: 'tạo và giao cho bạn ·', repo: 'bb/api-gateway', jira: 'BB-131', source: 'chore/BB-131-http-5', target: 'develop',
+        sub: 'Minh Anh tạo · giao cho bạn 3 ngày trước', badges: [badge('Có conflict', 'need')], role: 'Giao cho bạn', roleKind: 'info', state: 'Có conflict với develop', isReview: false, base: 1, need: 1, approvers: 'Lan Trần ✓', pipe: 'Đạt', pipeKind: 'ok', pipeSub: '#40101', files: 2, add: 6, del: 6, open: 0, openSub: 'không có', viewed: 'Đã xem 2 / 2',
+        fileList: [file('package.json', 2, 2, true), file('package-lock.json', 4, 4, true)], threads: [] },
+      { id: '482', tab: 'mine', iid: '!482', title: 'API hoàn tiền một phần', ini: 'B', author: 'Bạn', verb: 'muốn merge', repo: 'bb/payment-service', jira: 'PAY-415', source: 'feature/PAY-415-partial-refund', target: 'cr/PAY-400',
+        sub: 'Bạn tạo · reviewer: Minh Anh, Quang Huy', badges: [badge('LinearB 3', 'bot'), badge('1/2 approve', 'plain')], role: 'Bạn tạo', roleKind: 'plain', state: 'Chờ Quang Huy review', isReview: false, hasBot: true, botCount: 3, base: 1, need: 2, approvers: 'Minh Anh ✓ · Quang Huy', pipe: 'Đạt', pipeKind: 'ok', pipeSub: '#88213', files: 2, add: 36, del: 4, open: 3, openSub: '3 LinearB', viewed: '',
+        fileList: [file('src/refund/partial.ts', 14, 4, true), file('test/refund/partial.test.ts', 22, 0, true)], threads: [thread('LB', 'LinearB', 'partial.ts:48', '25 phút trước', 'amount có thể lớn hơn số tiền còn lại khi có hai yêu cầu chạy cùng lúc.', 'Chưa resolve')] },
+    ];
+    const tabsDef = [['review', 'Cần tôi review'], ['assigned', 'Giao cho tôi'], ['mine', 'Tôi tạo']];
+    const tabs = tabsDef.map(([id, label]) => {
+      const on = s.tab === id;
+      return { label, selected: on ? 'true' : 'false', count: String(mrs.filter((m) => m.tab === id).length),
+        pick: () => this.setState({ tab: id, sel: mrs.find((m) => m.tab === id).id }),
+        style: 'height:28px;padding:0 10px;border:0;border-radius:6px;transition:background-color .15s;background:' + (on ? '#1C1F25' : 'transparent') + ';font:' + (on ? '600' : '500') + ' 12px Inter,sans-serif;color:' + (on ? '#E8EAEE' : '#A9AFBA') + (on ? ';box-shadow:0 1px 2px rgba(21,23,28,.08)' : ''),
+        countStyle: 'margin-left:4px;font-size:11px;font-weight:600;padding:0 6px;border-radius:8px;' + (id === 'review' ? 'background:#33270F;color:#F2C46B' : 'background:#2C3038;color:#C3C8D1') };
+    });
+    const list = mrs.filter((m) => m.tab === s.tab).map((m) => {
+      const on = m.id === s.sel;
+      return { ...m, on: on ? 'true' : 'false', pick: () => this.setState({ sel: m.id }), initials: m.ini, avatarStyle: av(people[m.ini][0], people[m.ini][1], 30),
+        badges: s.approved[m.id] ? [badge('Bạn đã approve', 'ok')] : m.badges,
+        style: 'display:flex;gap:10px;align-items:flex-start;padding:10px;border-radius:9px;text-align:left;font:inherit;color:inherit;transition:background-color .15s,border-color .15s;animation:tp-fade .2s ease-out;border:1px solid ' + (on ? '#34478A' : 'transparent') + ';background:' + (on ? '#1E2A4A' : 'transparent') };
+    });
+    const m = mrs.find((x) => x.id === s.sel) || mrs[0];
+    const approved = !!s.approved[m.id];
+    const roleStyles = { need: 'background:#33270F;color:#F2C46B', info: 'background:#1E2A4A;color:#A9BCF5', plain: 'background:#262A31;color:#C3C8D1' };
+    const pipeColors = { ok: '#5BCB95', run: '#A9BCF5', bad: '#F0857A' };
+    const d = { ...m, initials: m.ini, avatarSmall: av(people[m.ini][0], people[m.ini][1], 22), roleStyle: 'font-size:12px;font-weight:600;padding:3px 9px;border-radius:10px;' + roleStyles[m.roleKind], pipeStyle: 'font-size:16px;color:' + pipeColors[m.pipeKind], hasBot: !!m.hasBot,
+      threads: m.threads };
+    const hints = { review: 'MR mà người khác thêm bạn làm reviewer, chưa merge. Sắp theo: chờ bạn trước.', assigned: 'MR người khác tạo rồi giao (assign) cho bạn.', mine: 'MR bạn là tác giả.' };
+    return {
+      tabs, list, d, tabHint: hints[s.tab],
+      approved, notApproved: !approved,
+      approvalsText: (m.base + (approved ? 1 : 0)) + ' / ' + m.need,
+      confirming: s.confirming, toast: s.toast,
+      askApprove: () => this.setState({ confirming: true, toast: false }),
+      cancel: () => this.setState({ confirming: false }),
+      approve: () => this.setState({ confirming: false, toast: true, approved: { ...s.approved, [m.id]: true } }),
+    };
+  }
+}
+</script>
+</body>
+</html>

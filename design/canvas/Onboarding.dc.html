@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Lần mở đầu tiên</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#EEF0F3}
+a{color:#2F55D4;text-decoration:none}a:hover{color:#1F3FA8}
+@keyframes tp-fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes tp-pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+@keyframes tp-dim{from{opacity:0}to{opacity:1}}
+@keyframes tp-slide{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+@keyframes tp-spin{to{transform:rotate(360deg)}}
+@keyframes tp-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes tp-grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes tp-indet{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #15171C; font-size: 13px; line-height: 1.5; min-height: 900px; background: #EEF0F3; display: flex; flex-direction: column">
+<div style="height: 44px; display: flex; align-items: center; gap: 8px; padding-left: 18px" aria-hidden="true"><span style="width: 12px; height: 12px; border-radius: 6px; background: #FF5F57"></span><span style="width: 12px; height: 12px; border-radius: 6px; background: #FEBC2E"></span><span style="width: 12px; height: 12px; border-radius: 6px; background: #28C840"></span></div>
+<div style="flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px">
+<div style="width: 100%; max-width: 880px; background: #FFFFFF; border-radius: 16px; box-shadow: 0 12px 40px rgba(21,23,28,.12); display: flex; flex-wrap: wrap; overflow: hidden">
+<aside style="flex: 1 1 240px; background: #15171C; color: #FFFFFF; padding: 28px 24px; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; align-items: center; gap: 10px"><div style="width: 30px; height: 30px; border-radius: 8px; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#15171C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13l5-9 3 6 3-3 5 10"/><path d="M4 20h16"/></svg></div><b style="font-size: 16px">tg-dock</b></div>
+<ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px">
+<sc-for list="{{steps}}" as="s" hint-placeholder-count="4">
+<li><button type="button" onClick="{{s.go}}" aria-current="{{s.current}}" style="{{s.style}}"><span style="{{s.dotStyle}}">{{s.mark}}</span>{{s.label}}</button></li>
+</sc-for>
+</ol>
+<p style="margin: 0; margin-top: auto; font-size: 12px; color: #B9C0CC">Token lưu trong Keychain (macOS) hoặc Credential Manager (Windows), không nằm trong file cấu hình.</p>
+</aside>
+<section style="flex: 2 1 460px; padding: 32px 36px; display: flex; flex-direction: column; gap: 18px; min-height: 520px">
+<sc-if value="{{s0}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 16px; animation: tp-fade .22s ease-out">
+<h1 style="margin: 0; font-size: 24px; letter-spacing: -0.01em">Kết nối Jira</h1>
+<p style="margin: 0; color: #4A5160">Để lấy task của bạn, giờ đã log và sprint đang chạy.</p>
+<div role="group" style="display: inline-flex; gap: 2px; padding: 3px; background: #EEF0F3; border-radius: 8px; width: fit-content"><button type="button" aria-pressed="true" style="height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: #FFFFFF; font: 600 12px Inter, sans-serif; color: #15171C">Cloud</button><button type="button" aria-pressed="false" style="height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; font: 500 12px Inter, sans-serif; color: #4A5160">Server / Data Center</button></div>
+<label style="display: flex; flex-direction: column; gap: 5px; font-weight: 500; font-size: 12px">Base URL<input type="text" value="https://your-company.atlassian.net" style="height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid #D5D9E0; font: 13px Inter, sans-serif"></label>
+<label style="display: flex; flex-direction: column; gap: 5px; font-weight: 500; font-size: 12px">Email đăng nhập Atlassian<input type="email" placeholder="ban@cong-ty.com" style="height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid #D5D9E0; font: 13px Inter, sans-serif"></label>
+<label style="display: flex; flex-direction: column; gap: 5px; font-weight: 500; font-size: 12px">API token<input type="password" value="••••••••••••••••" style="height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid #D5D9E0; font: 13px Inter, sans-serif"><a href="#" style="font-weight: 400">Tạo token tại id.atlassian.com</a></label>
+</div>
+</sc-if>
+<sc-if value="{{s1}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 16px; animation: tp-fade .22s ease-out">
+<h1 style="margin: 0; font-size: 24px; letter-spacing: -0.01em">Kết nối GitLab</h1>
+<p style="margin: 0; color: #4A5160">Để xem MR, pipeline, push của bạn và tạo tag deploy.</p>
+<label style="display: flex; flex-direction: column; gap: 5px; font-weight: 500; font-size: 12px">Base URL<input type="text" value="https://gitlab.com" style="height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid #D5D9E0; font: 13px Inter, sans-serif"></label>
+<label style="display: flex; flex-direction: column; gap: 5px; font-weight: 500; font-size: 12px">Token cá nhân<input type="password" value="••••••••••••••••" style="height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid #D5D9E0; font: 13px Inter, sans-serif"><span style="font-weight: 400; color: #646B78">Scope <code style="font-family: 'JetBrains Mono', monospace">read_api</code> để xem; <code style="font-family: 'JetBrains Mono', monospace">api</code> để tạo tag, chạy job, resolve comment.</span></label>
+<div style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 9px; background: #E5F4EC; color: #1F5C3B"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Kết nối được · scope api · tìm thấy 2 group: bb, bb/platform</div>
+</div>
+</sc-if>
+<sc-if value="{{s2}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 16px; animation: tp-fade .22s ease-out">
+<h1 style="margin: 0; font-size: 24px; letter-spacing: -0.01em">Repo trên máy</h1>
+<p style="margin: 0; color: #4A5160">AI sửa comment LinearB cần bản clone của repo để tạo worktree. Chọn thư mục chứa code, app tự tìm các repo khớp GitLab.</p>
+<button type="button" style="height: 40px; border-radius: 9px; border: 1px dashed #B9C0CC; background: #F6F7F9; font: 600 13px Inter, sans-serif; color: #15171C">Chọn thư mục để quét…</button>
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px">
+<span style="display: flex; gap: 8px; align-items: center"><input type="checkbox" checked aria-label="bb/payment-service" style="accent-color: #2F55D4"><code style="font-family: 'JetBrains Mono', monospace; width: 190px">bb/payment-service</code><code style="font-family: 'JetBrains Mono', monospace; color: #646B78">~/code/payment-service</code></span>
+<span style="display: flex; gap: 8px; align-items: center"><input type="checkbox" checked aria-label="bb/api-gateway" style="accent-color: #2F55D4"><code style="font-family: 'JetBrains Mono', monospace; width: 190px">bb/api-gateway</code><code style="font-family: 'JetBrains Mono', monospace; color: #646B78">~/code/api-gateway</code></span>
+<span style="display: flex; gap: 8px; align-items: center"><input type="checkbox" checked aria-label="bb/admin-web" style="accent-color: #2F55D4"><code style="font-family: 'JetBrains Mono', monospace; width: 190px">bb/admin-web</code><code style="font-family: 'JetBrains Mono', monospace; color: #646B78">~/code/admin-web</code></span>
+</div>
+<span style="font-size: 12px; color: #646B78">Có thể bỏ qua: các màn khác vẫn chạy, chỉ AI sửa cần repo.</span>
+</div>
+</sc-if>
+<sc-if value="{{s3}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 16px; animation: tp-fade .22s ease-out">
+<h1 style="margin: 0; font-size: 24px; letter-spacing: -0.01em">LinearB và agent</h1>
+<p style="margin: 0; color: #4A5160">Tài khoản bot LinearB comment trên MR, và agent dùng để sửa.</p>
+<label style="display: flex; flex-direction: column; gap: 5px; font-weight: 500; font-size: 12px">Username bot LinearB<input type="text" value="linearb-bot" style="height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid #D5D9E0; font: 13px 'JetBrains Mono', monospace"><span style="font-weight: 400; color: #646B78">Gợi ý từ MR gần đây của bạn: linearb-bot (14 comment)</span></label>
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px">
+<span style="display: flex; gap: 8px; align-items: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1F7A4D" stroke-width="2.5" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Claude Code: <code style="font-family: 'JetBrains Mono', monospace">/opt/homebrew/bin/claude</code> · đã đăng nhập</span>
+<span style="display: flex; gap: 8px; align-items: center; color: #646B78"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8A919E" stroke-width="2.5" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg>kiro-cli: không tìm thấy (không bắt buộc)</span>
+</div>
+</div>
+</sc-if>
+<div style="flex: 1"></div>
+<div style="display: flex; align-items: center; gap: 10px">
+<button type="button" onClick="{{back}}" style="height: 38px; padding: 0 14px; border-radius: 8px; border: 0; background: transparent; font: 600 13px Inter, sans-serif; color: #4A5160">Quay lại</button>
+<span style="flex: 1; font-size: 12px; color: #646B78">{{stepText}}</span>
+<sc-if value="{{notLast}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{next}}" style="height: 38px; padding: 0 18px; border-radius: 8px; border: 0; background: #2F55D4; font: 600 13px Inter, sans-serif; color: #FFFFFF">Kiểm tra &amp; tiếp tục</button></sc-if>
+<sc-if value="{{s3}}" hint-placeholder-val="{{ false }}"><a href="Tasks.dc.html" style="display: inline-flex; align-items: center; height: 38px; padding: 0 18px; border-radius: 8px; background: #2F55D4; color: #FFFFFF; font-weight: 600">Mở tg-dock</a></sc-if>
+</div>
+</section>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { step: 0 }; }
+  renderVals() {
+    const step = this.state.step;
+    const labels = ['Jira', 'GitLab', 'Repo trên máy', 'LinearB & agent'];
+    const steps = labels.map((label, i) => ({
+      label, current: i === step ? 'step' : 'false', mark: i < step ? '✓' : String(i + 1),
+      go: () => this.setState({ step: i }),
+      style: 'display:flex;align-items:center;gap:10px;width:100%;height:38px;transition:background-color .2s,color .2s;padding:0 10px;border:0;border-radius:8px;text-align:left;font:' + (i === step ? '600' : '500') + ' 13px Inter,sans-serif;color:' + (i <= step ? '#FFFFFF' : '#B9C0CC') + ';background:' + (i === step ? 'rgba(255,255,255,.1)' : 'transparent'),
+      dotStyle: 'width:22px;height:22px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;' + (i < step ? 'background:#1F7A4D;color:#FFFFFF' : i === step ? 'background:#FFFFFF;color:#15171C' : 'border:1.5px solid #646B78;color:#B9C0CC'),
+    }));
+    return {
+      steps, s0: step === 0, s1: step === 1, s2: step === 2, s3: step === 3, notLast: step < 3,
+      stepText: 'Bước ' + (step + 1) + ' / 4',
+      next: () => this.setState({ step: Math.min(3, step + 1) }),
+      back: () => this.setState({ step: Math.max(0, step - 1) }),
+    };
+  }
+}
+</script>
+</body>
+</html>

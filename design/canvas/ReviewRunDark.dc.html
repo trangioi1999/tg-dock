@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>AI sửa và duyệt diff · tối</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;color-scheme:dark;background:#111317}
+a{color:#8EA8F7;text-decoration:none}a:hover{color:#A9BCF5}
+@keyframes tp-fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes tp-pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+@keyframes tp-dim{from{opacity:0}to{opacity:1}}
+@keyframes tp-slide{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+@keyframes tp-spin{to{transform:rotate(360deg)}}
+@keyframes tp-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes tp-grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes tp-indet{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #E8EAEE; font-size: 13px; line-height: 1.45; display: flex; flex-wrap: wrap; min-height: 1000px; background: #111317">
+<dc-import name="Rail" active="review" dark="{{ true }}" height="{{ 1000 }}" hint-size="232px,1000px"></dc-import>
+<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+<div style="min-height: 56px; display: flex; align-items: center; gap: 14px; padding: 0 24px; border-bottom: 1px solid #2C3038; background: #1C1F25; flex-wrap: wrap">
+<a href="Review.dc.html" style="display: inline-flex; align-items: center; gap: 4px; color: #A9AFBA; font-weight: 500"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>!482</a>
+<h1 style="margin: 0; font-size: 18px; font-weight: 600">AI sửa 2 comment LinearB</h1>
+<ol aria-label="Các bước" style="display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; font-size: 12px; align-items: center">
+<li style="display: inline-flex; align-items: center; gap: 5px; color: #5BCB95; font-weight: 500"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Chọn comment</li>
+<li style="color: #6F7682" aria-hidden="true">—</li>
+<li style="{{step2Style}}">{{step2Label}}</li>
+<li style="color: #6F7682" aria-hidden="true">—</li>
+<li style="{{step3Style}}">Duyệt &amp; push</li>
+</ol>
+</div>
+
+<div style="flex: 1; display: flex; flex-wrap: wrap; min-height: 0">
+<aside aria-labelledby="log-h" style="flex: 0 1 320px; min-width: 260px; background: #1C1F25; border-right: 1px solid #2C3038; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+<h2 id="log-h" style="margin: 0; font-size: 13px">Lần chạy</h2>
+<div style="display: flex; flex-direction: column; gap: 10px; font-size: 12px">
+<div style="display: flex; gap: 8px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5BCB95" stroke-width="2.5" aria-hidden="true" style="flex: none; margin-top: 2px"><path d="M5 12l5 5 9-10"/></svg><span>Tạo worktree từ <code style="font-family: 'JetBrains Mono', monospace">feature/PAY-415-partial-refund</code><br><code style="font-family: 'JetBrains Mono', monospace; color: #8E95A2">~/.tg-dock/worktrees/pay-482-7c1e</code></span></div>
+<div style="display: flex; gap: 8px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5BCB95" stroke-width="2.5" aria-hidden="true" style="flex: none; margin-top: 2px"><path d="M5 12l5 5 9-10"/></svg><span>Ghi đề bài: 2 comment, đánh dấu là dữ liệu không đáng tin</span></div>
+<sc-if value="{{running}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; gap: 8px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8EA8F7" stroke-width="2.5" aria-hidden="true" style="animation: tp-spin 1s linear infinite; flex: none; margin-top: 2px"><path d="M21 12a9 9 0 1 1-3-6.7"/></svg><span><b>Claude Code · sonnet</b> đang chạy · 1 phút 08 giây<br><span style="color: #A9AFBA">Đang làm: <code style="font-family: 'JetBrains Mono', monospace">Edit src/refund/partial.ts</code></span></span></div>
+</sc-if>
+<sc-if value="{{done}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; gap: 8px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5BCB95" stroke-width="2.5" aria-hidden="true" style="flex: none; margin-top: 2px"><path d="M5 12l5 5 9-10"/></svg><span><b>Claude Code · sonnet</b> xong sau 2 phút 14 giây · 2 file đổi</span></div>
+</sc-if>
+</div>
+<sc-if value="{{done}}" hint-placeholder-val="{{ true }}">
+<div style="padding: 12px; border-radius: 9px; background: #111317; display: flex; flex-direction: column; gap: 6px; font-size: 12px">
+<b style="font-size: 12px">Agent tóm tắt</b>
+<span style="color: #C3C8D1">Bọc phần hoàn tiền trong transaction và khóa đơn bằng getForUpdate. Khi cổng thanh toán lỗi: ghi log, đánh dấu FAILED và ném RefundGatewayError. Thêm 3 test cho hai trường hợp.</span>
+</div>
+</sc-if>
+<div style="padding: 10px 12px; border-radius: 9px; border: 1px solid #2C3038; font-size: 12px; color: #A9AFBA; display: flex; flex-direction: column; gap: 4px">
+<span>Agent không được commit, push hay đọc <code style="font-family: 'JetBrains Mono', monospace">.env</code>.</span>
+<span>Thời gian tối đa 20 phút.</span>
+</div>
+<div style="flex: 1"></div>
+<sc-if value="{{running}}" hint-placeholder-val="{{ false }}">
+<button type="button" style="height: 34px; border-radius: 7px; border: 1px solid #5A2723; background: #3A1C1A; color: #F0857A; font: 600 13px Inter, sans-serif">Dừng agent</button>
+</sc-if>
+</aside>
+
+<section aria-labelledby="diff-h" style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+<sc-if value="{{running}}" hint-placeholder-val="{{ false }}">
+<div style="height: 3px; background: #262A31; overflow: hidden" role="progressbar" aria-label="Agent đang chạy"><div style="width: 40%; height: 3px; background: #6D4FD0; animation: tp-indet 1.4s ease-in-out infinite"></div></div>
+<div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 40px; color: #A9AFBA">
+<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#C4B0F7" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" style="animation: tp-pulse 1.6s ease-in-out infinite"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/></svg>
+<h2 id="diff-h" style="margin: 0; font-size: 16px; color: #E8EAEE">Agent đang sửa</h2>
+<p style="margin: 0; max-width: 420px; text-align: center">Diff theo từng file hiện ở đây khi agent xong. Bạn có thể đóng cửa sổ: app báo bằng thông báo hệ thống khi có diff để duyệt.</p>
+</div>
+</sc-if>
+<sc-if value="{{done}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; align-items: center; gap: 6px; padding: 12px 24px 0; flex-wrap: wrap" role="tablist" aria-label="File đã đổi">
+<h2 id="diff-h" style="margin: 0 8px 0 0; font-size: 13px">2 file</h2>
+<button type="button" role="tab" aria-selected="true" style="height: 30px; padding: 0 10px; border-radius: 7px 7px 0 0; border: 1px solid #2C3038; border-bottom-color: #1C1F25; background: #1C1F25; font: 500 12px 'JetBrains Mono', monospace; color: #E8EAEE; margin-bottom: -1px">src/refund/partial.ts <span style="color: #5BCB95">+14</span> <span style="color: #F0857A">−4</span></button>
+<button type="button" role="tab" aria-selected="false" style="height: 30px; padding: 0 10px; border-radius: 7px 7px 0 0; border: 1px solid transparent; background: transparent; font: 500 12px 'JetBrains Mono', monospace; color: #A9AFBA">test/refund/partial.test.ts <span style="color: #5BCB95">+22</span></button>
+</div>
+<div style="animation: tp-fade .25s ease-out; margin: 0 24px; border: 1px solid #2C3038; border-radius: 0 10px 10px 10px; background: #1C1F25; overflow: auto; font: 12px/1.75 'JetBrains Mono', monospace; color: #E8EAEE; padding: 6px 0">
+<div style="display: flex; background: #1C1F25"><span style="width: 40px; flex: none; text-align: right; padding-right: 8px; color: #7D8491">44</span><span style="width: 40px; flex: none; text-align: right; padding-right: 8px; color: #7D8491">44</span><span style="width: 16px; flex: none; color: #7D8491"> </span><span style="white-space: pre">export async function partialRefund(orderId: string, amount: number) {</span></div>
+<div style="display: flex; background: #2C1816"><span style="width: 40px; flex: none; text-align: right; padding-right: 8px; color: #7D8491">45</span><span style="width: 40px; flex: none; text-align: right; padding-right: 8px; color: #7D8491"></span><span style="width: 16px; flex: none; color: #F0857A">−</span><span style="white-space: pre">  const order = await orders.get(orderId);</span></div>
+<div style="display: flex; background: #11281B"><span style="width: 40px; flex: none; text-align: right; padding-right: 8px; color: #7D8491"></span><span style="width: 40px; flex: none; text-align: right; padding-right: 8px; color: #7D8491">45</span><span style="width: 16px; flex: none; color: #5BCB95">+</span><span style="white-space: pre">  return db.transaction(async (tx) =&gt; {</span></div>
+<div style="display: flex; background: #11281B"><span style="width: 40px; flex: none; text-align: right; padding-right: 8px; color: #7D8491"></span><span style="width: 40px; flex: none; text-align: right; padding-right: 8px; color: #7D8491">46</span><span style="width: 16px; flex: none; color: #5BCB95">+</span><span style="white-space: pre">    const order = await tx.orders.getForUpdate(orderId);</span></div>
+<div style="display: flex; background: #1C1F25"><span style="width: 40px; flex: none; text-align: right; padding-right: 8px; color: #7D8491">46</span><span style="width: 40px; flex: none; text-align: right; padding-right: 8px; color: #7D8491">47</span><span style="width: 16px; flex: none; color: #7D8491"> </span><span style="white-space: pre">    const remaining = order.paid - order.refunded;</span></div>
+<div style="display: flex; background: #1C1F25"><span style="width: 40px; flex: none; text-align: right; padding-right: 8px; color: #7D8491">47</span><span style="width: 40px; flex: none; text-align: right; padding-right: 8px; color: #7D8491">48</span><span style="width: 16px; flex: none; color: #7D8491"> </span><span style="white-space: pre">    if (amount &gt; remaining) throw new RefundTooLarge(remaining);</span></div>
+<div style="margin: 6px 12px 6px 96px; padding: 8px 10px; border-radius: 8px; background: #211B33; border: 1px solid #3B2F5C; font: 12px/1.5 Inter, sans-serif; color: #D3C4F7; white-space: normal">LinearB · amount có thể lớn hơn số tiền còn lại khi có hai yêu cầu chạy cùng lúc. Nên khóa đơn hàng trước khi tính.</div>
+<div style="display: flex; background: #1C1F25"><span style="width: 40px; flex: none; text-align: right; padding-right: 8px; color: #7D8491">48</span><span style="width: 40px; flex: none; text-align: right; padding-right: 8px; color: #7D8491">49</span><span style="width: 16px; flex: none; color: #7D8491"> </span><span style="white-space: pre">    const refund = await gateway.refund(order.paymentId, amount);</span></div>
+<div style="padding: 4px 12px; background: #111317; color: #8E95A2">@@ -70,6 +71,12 @@</div>
+<div style="display: flex; background: #1C1F25"><span style="width: 40px; flex: none; text-align: right; padding-right: 8px; color: #7D8491">70</span><span style="width: 40px; flex: none; text-align: right; padding-right: 8px; color: #7D8491">71</span><span style="width: 16px; flex: none; color: #7D8491"> </span><span style="white-space: pre">  try {</span></div>
+<div style="display: flex; background: #1C1F25"><span style="width: 40px; flex: none; text-align: right; padding-right: 8px; color: #7D8491">71</span><span style="width: 40px; flex: none; text-align: right; padding-right: 8px; color: #7D8491">72</span><span style="width: 16px; flex: none; color: #7D8491"> </span><span style="white-space: pre">    await gateway.confirm(refund.id);</span></div>
+<div style="display: flex; background: #2C1816"><span style="width: 40px; flex: none; text-align: right; padding-right: 8px; color: #7D8491">72</span><span style="width: 40px; flex: none; text-align: right; padding-right: 8px; color: #7D8491"></span><span style="width: 16px; flex: none; color: #F0857A">−</span><span style="white-space: pre">  } catch (e) {</span></div>
+<div style="display: flex; background: #2C1816"><span style="width: 40px; flex: none; text-align: right; padding-right: 8px; color: #7D8491">73</span><span style="width: 40px; flex: none; text-align: right; padding-right: 8px; color: #7D8491"></span><span style="width: 16px; flex: none; color: #F0857A">−</span><span style="white-space: pre">    // ignore</span></div>
+<div style="display: flex; background: #11281B"><span style="width: 40px; flex: none; text-align: right; padding-right: 8px; color: #7D8491"></span><span style="width: 40px; flex: none; text-align: right; padding-right: 8px; color: #7D8491">73</span><span style="width: 16px; flex: none; color: #5BCB95">+</span><span style="white-space: pre">  } catch (err) {</span></div>
+<div style="display: flex; background: #11281B"><span style="width: 40px; flex: none; text-align: right; padding-right: 8px; color: #7D8491"></span><span style="width: 40px; flex: none; text-align: right; padding-right: 8px; color: #7D8491">74</span><span style="width: 16px; flex: none; color: #5BCB95">+</span><span style="white-space: pre">    log.error({ orderId, refundId: refund.id, err }, &quot;refund confirm failed&quot;);</span></div>
+<div style="display: flex; background: #11281B"><span style="width: 40px; flex: none; text-align: right; padding-right: 8px; color: #7D8491"></span><span style="width: 40px; flex: none; text-align: right; padding-right: 8px; color: #7D8491">75</span><span style="width: 16px; flex: none; color: #5BCB95">+</span><span style="white-space: pre">    await tx.refunds.markFailed(refund.id, String(err));</span></div>
+<div style="display: flex; background: #11281B"><span style="width: 40px; flex: none; text-align: right; padding-right: 8px; color: #7D8491"></span><span style="width: 40px; flex: none; text-align: right; padding-right: 8px; color: #7D8491">76</span><span style="width: 16px; flex: none; color: #5BCB95">+</span><span style="white-space: pre">    throw new RefundGatewayError(err);</span></div>
+<div style="margin: 6px 12px 6px 96px; padding: 8px 10px; border-radius: 8px; background: #211B33; border: 1px solid #3B2F5C; font: 12px/1.5 Inter, sans-serif; color: #D3C4F7; white-space: normal">LinearB · Lỗi từ cổng thanh toán bị nuốt mất: catch rỗng làm trạng thái hoàn tiền kẹt ở PENDING.</div>
+<div style="display: flex; background: #1C1F25"><span style="width: 40px; flex: none; text-align: right; padding-right: 8px; color: #7D8491">74</span><span style="width: 40px; flex: none; text-align: right; padding-right: 8px; color: #7D8491">77</span><span style="width: 16px; flex: none; color: #7D8491"> </span><span style="white-space: pre">  }</span></div>
+</div>
+<div style="flex: 1"></div>
+<div style="position: sticky; bottom: 0; margin-top: 16px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 24px; background: #1C1F25; border-top: 1px solid #2C3038">
+<button type="button" style="height: 36px; padding: 0 14px; border-radius: 8px; border: 0; background: transparent; color: #F0857A; font: 600 13px Inter, sans-serif">Hủy &amp; xóa worktree</button>
+<span style="flex: 1"></span>
+<button type="button" style="height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #3A3F49; background: #1C1F25; color: #E8EAEE; font: 600 13px Inter, sans-serif">Yêu cầu sửa lại…</button>
+<a href="ReviewPush.dc.html" style="display: inline-flex; align-items: center; height: 36px; padding: 0 16px; border-radius: 8px; background: #3D63E0; color: #FFFFFF; font-weight: 600">Duyệt &amp; push…</a>
+</div>
+</sc-if>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"phase":{"editor":"enum","options":["done","running"],"default":"done"},"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const running = (this.props.phase ?? 'done') === 'running';
+    return {
+      running, done: !running,
+      step2Label: running ? 'AI đang sửa' : 'AI đã sửa',
+      step2Style: 'font-weight:600;color:' + (running ? '#A9BCF5' : '#5BCB95'),
+      step3Style: 'font-weight:' + (running ? '500' : '600') + ';color:' + (running ? '#8E95A2' : '#E8EAEE'),
+    };
+  }
+}
+</script>
+</body>
+</html>
