@@ -10,11 +10,11 @@ Chưa có bản phát hành chính thức. Bản cài được tạo khi push ta
 ## Cài đặt
 
 1. Tải bản cài mới nhất ở trang **Releases** của repo:
-   - **macOS:** `tg-dock_<version>_universal.dmg` (chạy trên cả Apple Silicon và Intel). Mở file dmg, kéo tg-dock vào Applications.
+   - **macOS:** `TG Dock_<version>_universal.dmg` (chạy trên cả Apple Silicon và Intel). Mở file dmg, kéo TG Dock vào Applications.
      Nếu bản cài chưa ký, lần đầu mở bấm chuột phải vào app → Open.
-   - **Windows:** `tg-dock_<version>_x64_en-US.msi` hoặc `tg-dock_<version>_x64-setup.exe`.
+   - **Windows:** `TG Dock_<version>_x64_en-US.msi` hoặc `TG Dock_<version>_x64-setup.exe`.
      Nếu SmartScreen cảnh báo, bấm "More info" → "Run anyway".
-2. Mở tg-dock. Lần đầu mở, app đưa bạn qua 4 bước:
+2. Mở TG Dock. Lần đầu mở, app đưa bạn qua 4 bước:
    - Jira: URL, email, token.
    - GitLab: URL, token scope `api`.
    - Repo trên máy.

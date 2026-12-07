@@ -211,7 +211,7 @@ fn tray_summary_and_entries() {
     );
     assert_eq!(
         tray_tooltip(&s),
-        "tg-dock · 1 diff chờ duyệt · 1 MR cần review · 2 comment LinearB"
+        "TG Dock · 1 diff chờ duyệt · 1 MR cần review · 2 comment LinearB"
     );
     assert_eq!(
         synced_label(s.synced_at.as_deref(), t("2026-12-07T10:00:30Z")),

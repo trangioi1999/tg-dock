@@ -12,7 +12,7 @@ beforeEach(() => {
 
 it("shows the rail and loads the board", async () => {
   render(<App />);
-  expect(screen.getByText("tg-dock")).toBeTruthy();
+  expect(screen.getByText("TG Dock")).toBeTruthy();
   expect(screen.getByRole("button", { name: /Merge Request/ })).toBeTruthy();
   await waitFor(() => expect(screen.getByText(/Đồng bộ/)).toBeTruthy());
 });

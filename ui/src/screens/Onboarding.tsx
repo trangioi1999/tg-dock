@@ -128,7 +128,7 @@ export function Onboarding() {
         <aside class="ob-side">
           <div class="row ob-brand">
             <Logo size={30} />
-            <span class="strong">tg-dock</span>
+            <span class="strong">TG Dock</span>
           </div>
           <ol class="ob-steps">
             {STEPS.map((label, i) => (
@@ -226,7 +226,7 @@ export function Onboarding() {
                 <h1 class="ob-title">
                   <Icon name="folder" size={26} class="accent-fg" /> Repo trên máy
                 </h1>
-                <p class="muted">Chọn thư mục chứa code để tg-dock mở MR trong IDE và để agent sửa comment LinearB (trong worktree riêng).</p>
+                <p class="muted">Chọn thư mục chứa code để TG Dock mở MR trong IDE và để agent sửa comment LinearB (trong worktree riêng).</p>
                 <button class="btn secondary fit" onClick={scan} disabled={busy}>
                   <Icon name="search" size={14} /> {busy ? "Đang quét…" : "Chọn thư mục để quét…"}
                 </button>
@@ -340,7 +340,7 @@ export function Onboarding() {
             )}
             {step === 3 && (
               <button class="btn lg" disabled={busy} onClick={finish}>
-                Mở tg-dock
+                Mở TG Dock
               </button>
             )}
           </div>

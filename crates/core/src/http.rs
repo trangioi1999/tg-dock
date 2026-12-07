@@ -458,6 +458,21 @@ pub fn decode<T: DeserializeOwned>(value: Value) -> Result<T, RequestError> {
 }
 
 /// Turn any failure into a short Vietnamese message for the UI.
+/// What to check after a connection error, from the low-level message.
+pub fn network_hint(message: &str) -> &'static str {
+    let m = message.to_lowercase();
+    if m.contains("certificate")
+        || m.contains("unknownissuer")
+        || m.contains("cert") && m.contains("verify")
+    {
+        "Chứng chỉ HTTPS của server không được tin cậy: thường do CA nội bộ của công ty chưa được cài vào máy (Keychain / Certificate Manager) hoặc mạng có proxy kiểm tra TLS. Mở base URL bằng trình duyệt để xem chứng chỉ, hoặc hỏi IT."
+    } else if m.contains("dns") || m.contains("resolve") || m.contains("no such host") {
+        "Không phân giải được tên miền: kiểm tra base URL hoặc VPN."
+    } else {
+        "Kiểm tra base URL, mạng hoặc VPN."
+    }
+}
+
 pub fn to_ui_error(error: &RequestError, service: &str, timeout: Duration) -> UiError {
     let e = match error {
         RequestError::Cancelled => {
@@ -531,8 +546,9 @@ pub fn to_ui_error(error: &RequestError, service: &str, timeout: Duration) -> Ui
             UiErrorKind::Network,
             None,
             format!(
-                "Không kết nối được tới {service} ({}). Kiểm tra base URL, mạng hoặc VPN.",
-                e.message
+                "Không kết nối được tới {service} ({}). {}",
+                e.message,
+                network_hint(&e.message)
             ),
         ),
         UiErrorKind::Parse => ui(
@@ -614,10 +630,15 @@ pub struct ReqwestTransport {
 
 impl ReqwestTransport {
     pub fn new() -> Self {
-        let client = reqwest::Client::builder()
-            .user_agent(format!("tg-dock/{}", crate::VERSION))
-            .build()
-            .expect("reqwest client builds");
+        let builder = reqwest::Client::builder().user_agent(format!("tg-dock/{}", crate::VERSION));
+        // Company Jira/GitLab often use certificates from an internal CA installed in the OS
+        // store: trust the OS, not only a bundled root list.
+        #[cfg(any(windows, target_os = "macos"))]
+        let builder = builder.use_native_tls();
+        // Linux: rustls with the bundled roots plus the system roots.
+        #[cfg(not(any(windows, target_os = "macos")))]
+        let builder = builder.use_rustls_tls();
+        let client = builder.build().expect("reqwest client builds");
         ReqwestTransport { client }
     }
 }

@@ -5,6 +5,7 @@ import { useEffect, useRef } from "preact/hooks";
 import type { SourceId } from "../bindings/SourceId";
 import type { SourceState } from "../bindings/SourceState";
 import { formatFte, relativeTime } from "../lib/format";
+import { shortcut } from "../lib/keys";
 import { board, navigate, paletteOpen, railCounts, screen, SCREENS, toasts, type Screen } from "../store";
 import { useTick } from "./common";
 import { Icon, type IconName } from "./icons";
@@ -30,12 +31,12 @@ export function Rail() {
     <nav class="rail" aria-label="Màn hình">
       <div class="rail-brand" data-tauri-drag-region>
         <Logo />
-        <span class="rail-name">tg-dock</span>
+        <span class="rail-name">TG Dock</span>
       </div>
       <button class="rail-search" onClick={() => (paletteOpen.value = true)}>
         <Icon name="search" size={14} />
-        <span class="grow">Tìm task, MR, lệnh…</span>
-        <kbd>⌘K</kbd>
+        <span class="grow min0 ellipsis">Tìm task, MR, lệnh…</span>
+        <kbd>{shortcut("K")}</kbd>
       </button>
       <ul class="rail-list">
         {SCREENS.map((s, i) => (
@@ -44,7 +45,7 @@ export function Rail() {
               class={`rail-item ${current === s.id ? "active" : ""}`}
               style={{ "--rail-color": `var(--tp-rail-${s.id})` }}
               aria-current={current === s.id ? "page" : undefined}
-              title={`${s.label} (⌘${i + 1})`}
+              title={`${s.label} (${shortcut(String(i + 1))})`}
               onClick={() => navigate(s.id)}
             >
               <Icon name={RAIL_ICON[s.id]} size={16} class="rail-icon" />
@@ -120,7 +121,7 @@ export function SyncPill({ sources, onRefresh }: { sources: SourceId[]; onRefres
         <span class={`dot ${loading ? "dot-load" : error ? "dot-err" : times.length ? "dot-ok" : "dot-off"}`} />
         {text}
       </span>
-      <button class="icon-btn bordered" title="Làm mới (⌘R)" aria-label="Làm mới" onClick={onRefresh} disabled={loading}>
+      <button class="icon-btn bordered" title={`Làm mới (${shortcut("R")})`} aria-label="Làm mới" onClick={onRefresh} disabled={loading}>
         <Icon name="refresh" size={15} class={loading ? "spin" : ""} />
       </button>
     </div>

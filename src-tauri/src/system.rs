@@ -169,7 +169,7 @@ fn log(app: &AppHandle, line: &str) {
 
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
-        .tooltip("tg-dock")
+        .tooltip("TG Dock")
         .menu(&build_menu(app, &[], "chưa đồng bộ")?)
         // macOS opens the menu on click; Windows opens the window and keeps the menu on right click.
         .show_menu_on_left_click(cfg!(target_os = "macos"))
@@ -212,7 +212,7 @@ fn build_menu(
     synced: &str,
 ) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
     let mut menu = MenuBuilder::new(app).item(
-        &MenuItemBuilder::with_id("header", format!("tg-dock · {synced}"))
+        &MenuItemBuilder::with_id("header", format!("TG Dock · {synced}"))
             .enabled(false)
             .build(app)?,
     );
@@ -229,7 +229,7 @@ fn build_menu(
     }
     menu.separator()
         .item(
-            &MenuItemBuilder::with_id("open", "Mở tg-dock")
+            &MenuItemBuilder::with_id("open", "Mở TG Dock")
                 .accelerator("CmdOrCtrl+O")
                 .build(app)?,
         )
@@ -240,7 +240,7 @@ fn build_menu(
         )
         .item(&MenuItemBuilder::with_id("settings", "Cài đặt").build(app)?)
         .separator()
-        .item(&MenuItemBuilder::with_id("quit", "Thoát tg-dock").build(app)?)
+        .item(&MenuItemBuilder::with_id("quit", "Thoát TG Dock").build(app)?)
         .build()
 }
 

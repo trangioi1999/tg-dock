@@ -518,7 +518,7 @@ function ApproveDialog({ mr, onClose, onApprove }: { mr: MergeRequestItem; onClo
     >
       <div class="stack-12">
         <p class="small">
-          Approve <strong>{mr.title}</strong> ở commit <code class="mono">{mr.headSha.slice(0, 8)}</code>. Nếu có commit mới trước khi gửi, tg-dock sẽ dừng và tải lại.
+          Approve <strong>{mr.title}</strong> ở commit <code class="mono">{mr.headSha.slice(0, 8)}</code>. Nếu có commit mới trước khi gửi, TG Dock sẽ dừng và tải lại.
         </p>
         <label class="stack-8">
           <span class="small muted">Bình luận kèm theo (không bắt buộc)</span>

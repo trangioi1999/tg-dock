@@ -198,6 +198,8 @@ kbd,
   text-align: left;
 }
 kbd {
+  flex: none;
+  white-space: nowrap;
   font-size: 10px;
   padding: 1px 5px;
   border-radius: 4px;

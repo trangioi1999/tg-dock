@@ -3,6 +3,7 @@
 import { Fragment } from "preact";
 import { useMemo, useState } from "preact/hooks";
 import { filterPalette, type PaletteItem } from "../lib/palette";
+import { shortcut } from "../lib/keys";
 import { board, navigate, paletteOpen, patchSettings, refresh, resolvedTheme, screen, SCREENS, sourcesOf } from "../store";
 import { openExternal } from "./common";
 import { Icon } from "./icons";
@@ -20,9 +21,9 @@ function buildItems(): { items: PaletteItem[]; run: Map<string, () => void> } {
     items.push(item);
     run.set(item.id, action);
   };
-  SCREENS.forEach((s, i) => add({ id: `screen:${s.id}`, group: "Màn hình", title: s.label, hint: `⌘${i + 1}` }, () => navigate(s.id)));
+  SCREENS.forEach((s, i) => add({ id: `screen:${s.id}`, group: "Màn hình", title: s.label, hint: shortcut(String(i + 1)) }, () => navigate(s.id)));
   add({ id: "screen:settings", group: "Màn hình", title: "Cài đặt", keywords: "settings" }, () => navigate("settings"));
-  add({ id: "cmd:refresh", group: "Lệnh", title: "Làm mới màn hiện tại", hint: "⌘R", keywords: "refresh reload tai lai" }, () => void refresh(sourcesOf(screen.value)));
+  add({ id: "cmd:refresh", group: "Lệnh", title: "Làm mới màn hiện tại", hint: shortcut("R"), keywords: "refresh reload tai lai" }, () => void refresh(sourcesOf(screen.value)));
   add({ id: "cmd:theme", group: "Lệnh", title: resolvedTheme.value === "dark" ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối", keywords: "theme dark light toi sang" }, () =>
     void patchSettings({ "ui.theme": resolvedTheme.value === "dark" ? "light" : "dark" }),
   );

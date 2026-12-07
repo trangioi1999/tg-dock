@@ -356,3 +356,13 @@ async fn reqwest_transport_talks_http() {
     assert_eq!(r.data, json!({"hello": "world"}));
     assert_eq!(r.headers.get("x-next-page").map(String::as_str), Some("2"));
 }
+
+#[test]
+fn network_hints_point_at_the_cause() {
+    assert!(network_hint("invalid peer certificate: UnknownIssuer").contains("CA nội bộ"));
+    assert!(network_hint("dns error: failed to lookup address").contains("tên miền"));
+    assert_eq!(
+        network_hint("connection refused"),
+        "Kiểm tra base URL, mạng hoặc VPN."
+    );
+}

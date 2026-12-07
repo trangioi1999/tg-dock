@@ -28,7 +28,7 @@ pub fn open_with_cli(ide: &str, dir: &Path) -> Result<(), String> {
             ide_label(ide)
         )
     })?;
-    Command::new(cmd)
+    crate::git::no_window(&mut Command::new(cmd))
         .arg(dir)
         .stdin(Stdio::null())
         .stdout(Stdio::null())

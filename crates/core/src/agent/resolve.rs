@@ -110,7 +110,7 @@ fn version_of(path: &Path) -> Result<String, String> {
     let (tx, rx) = mpsc::channel();
     let path = path.to_path_buf();
     thread::spawn(move || {
-        let out = Command::new(&path)
+        let out = crate::git::no_window(&mut Command::new(&path))
             .arg("--version")
             .stdin(Stdio::null())
             .output();

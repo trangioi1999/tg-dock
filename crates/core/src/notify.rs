@@ -353,9 +353,9 @@ pub fn tray_entries(s: &TraySummary) -> Vec<TrayEntry> {
     out
 }
 
-/// Tooltip: "tg-dock · 1 diff chờ duyệt · 3 MR cần review · 7 comment LinearB".
+/// Tooltip: "TG Dock · 1 diff chờ duyệt · 3 MR cần review · 7 comment LinearB".
 pub fn tray_tooltip(s: &TraySummary) -> String {
-    let mut parts = vec!["tg-dock".to_string()];
+    let mut parts = vec!["TG Dock".to_string()];
     if !s.awaiting.is_empty() {
         parts.push(format!("{} diff chờ duyệt", s.awaiting.len()));
     }

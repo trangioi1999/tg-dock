@@ -78,4 +78,4 @@ Thiếu secret thì vẫn build được, chỉ là bản cài chưa ký.
   ```bash
   npx tauri build --target x86_64-pc-windows-gnu --bundles nsis
   ```
-  Kết quả: `target/x86_64-pc-windows-gnu/release/bundle/nsis/tg-dock_<version>_x64-setup.exe`. Bộ cài đã chứa `WebView2Loader.dll`. Bản chính thức vẫn nên build bằng MSVC qua workflow Release.
+  Kết quả: `target/x86_64-pc-windows-gnu/release/bundle/nsis/TG Dock_<version>_x64-setup.exe`. Bộ cài đã chứa `WebView2Loader.dll`. Bản chính thức vẫn nên build bằng MSVC qua workflow Release.

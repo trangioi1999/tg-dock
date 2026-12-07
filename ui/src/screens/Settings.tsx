@@ -579,7 +579,7 @@ function ReposTab({ view, d }: { view: SettingsView; d: Draft }) {
           <Icon name="search" size={14} /> {scanning ? "Đang quét…" : "Quét một thư mục…"}
         </button>
       </div>
-      <p class="small muted">Dùng để mở MR trong IDE và để agent sửa comment LinearB: tg-dock tạo worktree từ repo này, không đụng vào thư mục bạn đang làm.</p>
+      <p class="small muted">Dùng để mở MR trong IDE và để agent sửa comment LinearB: TG Dock tạo worktree từ repo này, không đụng vào thư mục bạn đang làm.</p>
       {fieldErrors.value.repos && <p class="field-error">{fieldErrors.value.repos}</p>}
       {repos.length === 0 ? (
         <p class="boxed small muted">Chưa có repo nào. Chọn thư mục repo hoặc quét một thư mục chứa nhiều repo.</p>
@@ -1021,7 +1021,7 @@ function SystemTab({ view, d }: { view: SettingsView; d: Draft }) {
         </h2>
         <dl class="kv about">
           <dt>Phiên bản</dt>
-          <dd>{info ? `tg-dock ${info.version} · ${info.os}` : "…"}</dd>
+          <dd>{info ? `TG Dock ${info.version} · ${info.os}` : "…"}</dd>
           <dt>File cấu hình</dt>
           <dd class="mono small">{view.configPath}</dd>
           <dt>File log</dt>

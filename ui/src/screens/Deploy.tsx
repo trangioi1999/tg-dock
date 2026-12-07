@@ -437,7 +437,7 @@ function BatchDialog({ batch, busy, onClose, onConfirm }: { batch: { plan: Batch
       onClose={onClose}
       footer={
         <>
-          <span class="small muted grow">Kế hoạch có hiệu lực 5 phút. Trước mỗi tag, tg-dock kiểm tra lại GitLab.</span>
+          <span class="small muted grow">Kế hoạch có hiệu lực 5 phút. Trước mỗi tag, TG Dock kiểm tra lại GitLab.</span>
           <button class="btn ghost" onClick={onClose}>
             Hủy
           </button>
@@ -510,7 +510,7 @@ function ResultsDialog({ results, watches, onClose }: { results: TagResult[]; wa
           );
         })}
       </ul>
-      <p class="small muted">tg-dock theo dõi pipeline của tag mới mỗi 20 giây trong 15 phút và báo khi lỗi.</p>
+      <p class="small muted">TG Dock theo dõi pipeline của tag mới mỗi 20 giây trong 15 phút và báo khi lỗi.</p>
     </Dialog>
   );
 }

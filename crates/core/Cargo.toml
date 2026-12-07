@@ -22,6 +22,11 @@ reqwest.workspace = true
 base64.workspace = true
 percent-encoding.workspace = true
 
+# Windows and macOS: the OS TLS stack (SChannel / Security.framework) trusts exactly what the
+# browser trusts, including company CAs and missing intermediates fetched by the OS.
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+reqwest = { workspace = true, features = ["native-tls"] }
+
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }
 tempfile.workspace = true

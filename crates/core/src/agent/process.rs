@@ -166,7 +166,7 @@ fn kill_tree(pid: Option<u32>) {
     }
     #[cfg(windows)]
     {
-        let _ = std::process::Command::new("taskkill")
+        let _ = crate::git::no_window(&mut std::process::Command::new("taskkill"))
             .args(["/T", "/F", "/PID", &pid.to_string()])
             .stdout(Stdio::null())
             .stderr(Stdio::null())

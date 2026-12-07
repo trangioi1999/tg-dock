@@ -18,9 +18,20 @@ impl GitError {
     }
 }
 
+/// Windows: start a console program without flashing a console window (the app is a GUI
+/// process, so every child console program would otherwise get its own window).
+pub fn no_window(cmd: &mut Command) -> &mut Command {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    cmd
+}
+
 /// Run `git <args>` in `cwd` and return stdout.
 pub fn git(args: &[&str], cwd: &Path) -> Result<String, GitError> {
-    let out = Command::new("git")
+    let out = no_window(&mut Command::new("git"))
         .args(args)
         .current_dir(cwd)
         .env("GIT_TERMINAL_PROMPT", "0")
