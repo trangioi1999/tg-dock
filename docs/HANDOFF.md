@@ -29,7 +29,8 @@ Khoảng 75% khối lượng đã xong (tính theo cỡ S/M/L).
 | M6 Merge Request (lệnh + màn + mở IDE) | xong | c4da73b, 31d297b |
 | M7.1 + M7.3 Deploy core: plan_id hết hạn 5', xác nhận, theo dõi pipeline | xong | 62f1fdb |
 | M7.2 Màn Deploy | xong | b47a9cd |
-| **M8 Review LinearB** | **chưa** | — |
+| M8.1 git cho agent (khóa repo, worktree, staged diff, push lease, squash, xóa worktree) | xong | (xem log) |
+| **M8.2–M8.5 Review LinearB** | **chưa** | — |
 | **M9 Tray, poll nền, thông báo, autostart** | **chưa** | — |
 | **M10 Icon, release.yml, version, README** | **chưa** | — |
 
@@ -109,7 +110,7 @@ UI viết bằng Vite, Preact và @preact/signals, ở `ui/src`.
 
 Nguồn dữ liệu `linearb` đã có (`gitlab/linearb.rs` và `LinearbData { bot, items:[{ mr, threads: ReviewThread[] }] }`), và fixture `linearbData()` cũng đã có.
 
-1. **M8.1 `git.rs` (bổ sung):**
+1. ✅ **M8.1 `git.rs` — ĐÃ XONG:** `repo_lock`/`with_repo_lock`, `create_worktree` (trả lease = sha remote), `staged_diff`, `commit_and_push(dir,msg,branch,lease)` (push bị từ chối thì `reset --soft HEAD~1`, fix vẫn staged), `count_own_commits`, `squash_and_push`, `remove_worktree`. Test: `crates/core/tests/agent_git.rs`. Ghi chú gốc:
    - Khóa theo repo: `Mutex` theo đường dẫn.
    - Tạo worktree cho nhánh nguồn của MR. Có thể dùng lại `ensure_branch_worktree`, thư mục `<worktreeRoot>/<slug>/lb-<iid>-<runId>`.
    - Lấy `git diff --staged`.
