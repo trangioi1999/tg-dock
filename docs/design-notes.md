@@ -1,6 +1,6 @@
 # Ghi chú thiết kế tg-dock
 
-Ngày: 2026-12-07 · Trạng thái: đang duyệt thiết kế UI/UX, chưa có spec kỹ thuật.
+Ngày: 2026-12-07 · Trạng thái: thiết kế UI/UX đã chốt. Spec kỹ thuật: `docs/superpowers/specs/2026-12-07-tg-dock-design.md`.
 
 ## Ý định
 
