@@ -67,6 +67,13 @@ pub fn run() {
             commands::settings::connection_test,
             commands::settings::jira_boards,
             commands::settings::gitlab_projects,
+            commands::local::pick_folder,
+            commands::local::repos_scan,
+            commands::local::repos_status,
+            commands::local::repos_set,
+            commands::local::agent_detect,
+            commands::local::worktrees_usage,
+            commands::local::worktrees_clean,
             commands::system::app_info,
             commands::system::open_url,
         ])
