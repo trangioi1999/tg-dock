@@ -17,6 +17,15 @@ use tokio_util::sync::CancellationToken;
 
 fn assert_send<T: Send>(_: T) {}
 
+#[allow(dead_code)]
+fn assert_board_send(b: tg_dock_core::board::BoardService) {
+    assert_send(async move {
+        b.ensure(&[]).await;
+        b.refresh(&[]).await;
+        b.test_connection().await
+    });
+}
+
 #[test]
 fn loaders_are_send() {
     let http = Http::new(Arc::new(FakeTransport::new()));
