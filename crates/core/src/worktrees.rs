@@ -89,7 +89,8 @@ pub fn clean(root: &str, keep: &[PathBuf], repos: &[RepoLink]) -> CleanResult {
         errors: Vec::new(),
     };
     for path in worktree_dirs(&dir) {
-        if keep.iter().any(|k| k == &path) {
+        // Held by a run, or holding changes that were never pushed: keep.
+        if keep.iter().any(|k| k == &path) || crate::agent::janitor::has_changes(&path) {
             result.kept += 1;
             continue;
         }

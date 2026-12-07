@@ -32,7 +32,8 @@ Khoảng 75% khối lượng đã xong (tính theo cỡ S/M/L).
 | M8.1 git cho agent (khóa repo, worktree, staged diff, push lease, squash, xóa worktree) | xong | (xem log) |
 | M8.2 agent/process.rs + prompt.rs (tham số, quote cmd, stream-json, timeout, cancel, kill cả cây) | xong | (xem log) |
 | M8.3 agent/runner.rs (ReviewFixRunner + trait ReviewFixHost, model ReviewRun/RunStatus) | xong | (xem log) |
-| **M8.4–M8.5 Review LinearB** | **chưa** | — |
+| M8.4 agent/store.rs + janitor.rs | xong | (xem log) |
+| **M8.5 lệnh review_* + màn Review LinearB** | **chưa** | — |
 | **M9 Tray, poll nền, thông báo, autostart** | **chưa** | — |
 | **M10 Icon, release.yml, version, README** | **chưa** | — |
 
@@ -132,7 +133,7 @@ Nguồn dữ liệu `linearb` đã có (`gitlab/linearb.rs` và `LinearbData { b
    - Trạng thái chạy qua: preparing → coding → awaiting_approval (hiện diff để người dùng duyệt) → pushing → done | failed | cancelled.
    - Có retry, cancel, giới hạn song song `agent.maxParallel` (slots.ts), trait `ReviewFixHost` để test.
    - Nguồn: reviewFixRunner.ts, types.ts.
-4. **M8.4 `agent/store.rs` + `janitor.rs`:**
+4. ✅ **M8.4 — ĐÃ XONG:** `agent::store::{load, write, restore_run(saved, now), RunStore::new(file).save(&runs)/flush()}` (ghi trễ 400 ms, tmp+rename); `agent::janitor::{clean_orphans(root, in_use) -> OrphanCleanup{removed, kept_with_changes}, main_repo_of, has_changes}` — chỉ dọn thư mục `lb-*` (worktree 'Mở trong IDE' `mr-*` không tự xóa); `worktrees::clean` giờ giữ worktree còn thay đổi chưa push. **Việc còn lại của M8.4 nằm trong M8.5:** gọi `restore`/`clean_orphans` lúc app khởi động và điền `held_worktrees()` = `runner.worktrees_in_use()`. Ghi chú gốc:
    - Lưu các run ra JSON trong thư mục dữ liệu app.
    - Khi app mở lại, run đang dở chuyển sang `paused`.
    - Janitor xóa worktree mồ côi.
