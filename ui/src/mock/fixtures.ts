@@ -135,12 +135,22 @@ export function gitlabData(): GitLabData {
   };
 }
 
-function day(offset: number, hours: number, extra: Partial<SprintDay> = {}): SprintDay {
+function day(offset: number, logged: number, extra: Partial<SprintDay> = {}): SprintDay {
   const d = new Date(now() + offset * DAY);
   const weekday = ((d.getDay() + 6) % 7) + 1;
   const isWorkDay = weekday <= 5;
   const isFuture = offset > 0;
-  const fte = isFuture || !isWorkDay ? null : hours >= 8 ? 1 : hours > 0 ? 1 : 0;
+  const hours = isWorkDay && !isFuture ? logged : 0;
+  // A short day has a second task logged without a push that day.
+  const split = hours > 0 && hours < 7;
+  const at = new Date(now() + offset * DAY).toISOString();
+  const tasks = hours
+    ? [
+        { issueKey: "PAY-414", issueTitle: "Kiểm tra số tiền hoàn tối đa", hours: split ? hours / 2 : hours, inSprint: true, pushed: true, branches: ["feature/PAY-414-max-refund"], counted: true, url: `${JIRA}/browse/PAY-414` },
+        ...(split ? [{ issueKey: "PAY-415", issueTitle: "API hoàn tiền một phần", hours: hours / 2, inSprint: true, pushed: offset === 0, branches: offset === 0 ? ["feature/PAY-415-partial-refund"] : [], counted: offset === 0, url: `${JIRA}/browse/PAY-415` }] : []),
+      ]
+    : [];
+  const fte = isFuture || !isWorkDay ? null : tasks.length ? tasks.filter((t) => t.counted).length / tasks.length : 0;
   return {
     date: dateKey(offset),
     weekday,
@@ -151,14 +161,14 @@ function day(offset: number, hours: number, extra: Partial<SprintDay> = {}): Spr
     fte,
     status: isFuture ? "future" : !isWorkDay ? "off" : offset === 0 ? "today" : hours >= 8 ? "full" : "short",
     shortBy: !isFuture && isWorkDay && offset < 0 ? Math.max(0, 8 - hours) : 0,
-    entries: hours ? [{ issueKey: "PAY-415", issueTitle: "API hoàn tiền một phần", hours, startedAt: new Date(now() + offset * DAY).toISOString(), url: `${JIRA}/browse/PAY-415` }] : [],
-    tasks: hours ? [{ issueKey: "PAY-415", issueTitle: "API hoàn tiền một phần", hours, inSprint: true, pushed: offset !== -2, branches: ["feature/PAY-415-partial-refund"], counted: offset !== -2, url: `${JIRA}/browse/PAY-415` }] : [],
+    entries: tasks.map((t) => ({ issueKey: t.issueKey, issueTitle: t.issueTitle, hours: t.hours, startedAt: at, url: t.url })),
+    tasks,
     ...extra,
   };
 }
 
 export function sprintReport(): SprintReport {
-  const days = [-8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5].map((o, i) => day(o, o > 0 ? 0 : [8, 7.5, 8, 0, 0, 8, 6, 8, 5.5][i] ?? 0));
+  const days = [-8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5].map((o, i) => day(o, o > 0 ? 0 : [8, 7.5, 8, 6, 7, 8, 6, 8, 5.5][i] ?? 0));
   const work = days.filter((d) => d.isWorkDay);
   const past = work.filter((d) => !d.isFuture && !d.isToday);
   const logged = days.filter((d) => !d.isFuture).reduce((n, d) => n + d.hours, 0);

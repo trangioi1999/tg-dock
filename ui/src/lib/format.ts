@@ -61,3 +61,10 @@ export function weekdayShort(weekday: number): string {
 export function weekdayLong(weekday: number): string {
   return WEEKDAY_LONG[weekday - 1] ?? "";
 }
+
+const fteFormat = new Intl.NumberFormat("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** FTE with two decimals ("0,78"); "—" when unknown. */
+export function formatFte(v: number | null | undefined): string {
+  return v === null || v === undefined ? "—" : fteFormat.format(v);
+}

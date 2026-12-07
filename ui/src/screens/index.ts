@@ -3,3 +3,6 @@ import { registerScreen } from "../app";
 import { Tasks } from "./Tasks";
 
 registerScreen("tasks", Tasks);
+import { Sprint } from "./Sprint";
+
+registerScreen("sprint", Sprint);

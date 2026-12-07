@@ -4,7 +4,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import type { SourceId } from "../bindings/SourceId";
 import type { SourceState } from "../bindings/SourceState";
-import { relativeTime } from "../lib/format";
+import { formatFte, relativeTime } from "../lib/format";
 import { board, navigate, paletteOpen, railCounts, screen, SCREENS, toasts, type Screen } from "../store";
 import { useTick } from "./common";
 import { Icon, type IconName } from "./icons";
@@ -94,7 +94,7 @@ function RailFooter() {
           </div>
           <div class="row">
             <span class="grow muted">FTE sprint</span>
-            <strong>{sprint.totals.fteToDate === null ? "—" : sprint.totals.fteToDate.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}</strong>
+            <strong>{formatFte(sprint.totals.fteToDate)}</strong>
           </div>
         </div>
       )}

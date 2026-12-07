@@ -13,7 +13,7 @@ import { Icon } from "../components/icons";
 import { Header, Segmented, SyncPill, Tabs } from "../components/layout";
 import { focusItem } from "../components/Palette";
 import { dueInfo, dueLabel, todayKey } from "../lib/due";
-import { clockTime, dateTime, formatHours, formatNumber, shortDate, weekdayShort } from "../lib/format";
+import { clockTime, dateTime, formatFte, formatHours, shortDate, weekdayShort } from "../lib/format";
 import { pushesForKeyOn, type EpicFlow, type GitTone } from "../lib/gitLinks";
 import { flowPill, pipelineText, rowGitChip, taskGitView, type TaskGitView } from "../lib/taskGit";
 import { ancestorsOf, buildRows, myLogs, progressOf, tabCounts, timeOf, typeLabel, type Row, type TaskTab, type TaskView } from "../lib/taskTree";
@@ -399,7 +399,7 @@ function FteToday({ report, gitlab, taskKey }: { report: SprintReport | null; gi
   const fte = report?.totals.fteToday;
   const today = todayKey();
   const pushes = gitlab ? pushesForKeyOn(gitlab.pushes, taskKey, today, (iso) => todayKey(new Date(iso))) : [];
-  const verdict = fte === null || fte === undefined ? { text: "Chưa rõ", cls: "muted" } : fte >= 1 ? { text: "Đạt", cls: "ok-fg" } : { text: formatNumber(fte), cls: "warn-fg" };
+  const verdict = fte === null || fte === undefined ? { text: "Chưa rõ", cls: "muted" } : fte >= 1 ? { text: "Đạt", cls: "ok-fg" } : { text: formatFte(fte), cls: "warn-fg" };
   return (
     <div class="card stat">
       <div class="stat-label">FTE hôm nay</div>

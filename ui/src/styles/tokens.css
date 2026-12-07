@@ -37,6 +37,9 @@
   --tp-skel: #e8eaee;
 
   /* Rail colors per screen. */
+  --tp-chart-ok: #2f55d4;
+  --tp-chart-low: #b76e00;
+  --tp-chart-today: #9fb0ec;
   --tp-rail-tasks: #2f6bff;
   --tp-rail-mr: #e2621f;
   --tp-rail-sprint: #0e8f86;
@@ -79,6 +82,9 @@
   --tp-overlay: rgba(0, 0, 0, 0.5);
   --tp-skel: #2a2e36;
 
+  --tp-chart-ok: #5b7ff0;
+  --tp-chart-low: #d9962f;
+  --tp-chart-today: #3a4c9c;
   --tp-rail-tasks: #6f97ff;
   --tp-rail-mr: #f08a52;
   --tp-rail-sprint: #3cc2b8;
