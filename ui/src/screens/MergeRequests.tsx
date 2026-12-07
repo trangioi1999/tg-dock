@@ -1,5 +1,6 @@
-// "Merge Request": my three MR lists (to review, assigned, created) and the selected MR's detail:
-// approve state, pipeline, changed files with "viewed" marks and diffs, and discussions.
+// Merge requests: my three MR lists (to review, assigned, created) and the selected MR: approve
+// state, merge checks, description, the LinearB review, changed files with inline diffs and
+// comments, and the other discussions.
 
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { api, asUiError } from "../api";
@@ -7,26 +8,23 @@ import type { MergeRequestItem } from "../bindings/MergeRequestItem";
 import type { MergeRequestLists } from "../bindings/MergeRequestLists";
 import type { MrDetail } from "../bindings/MrDetail";
 import type { MrDiscussion } from "../bindings/MrDiscussion";
-import type { MrFile } from "../bindings/MrFile";
 import type { UiError } from "../bindings/UiError";
-import { Ago, Avatar, EmptyBox, ErrorBox, Skeleton, SourceView, openExternal, pipelineMeta, useFocusRequest, usePersistentState } from "../components/common";
-import { HunkRows } from "../components/DiffView";
-import { Icon } from "../components/icons";
-import { Dialog, Header, SyncPill, Tabs } from "../components/layout";
+import { Avatar, EmptyBox, ErrorBox, Skeleton, SourceView, openExternal, useFocusRequest, usePersistentState } from "../components/common";
+import { FileTree, type InlineComment, type Jump, type TreeFile } from "../components/FileTree";
+import { Page, Tabs } from "../components/layout";
 import { Markdown } from "../components/Markdown";
-import { approvalText, fileDiff, filePath, jiraKeyOf, projectOf, roleText, viewedKey, waitingFor, type MrTab } from "../lib/mr";
-import { board, refresh, toast } from "../store";
+import { focusItem } from "../components/Palette";
+import { Glyph } from "../components/sprite";
+import { relativeTime } from "../lib/format";
+import { approvalText, fileDiff, filePath, jiraKeyOf, projectOf, viewedKey, waitingFor, type MrTab } from "../lib/mr";
+import { threadKind } from "../lib/review";
+import { board, navigate, refresh, toast } from "../store";
 
-const TAB_NOTE: Record<MrTab, string> = {
-  review: "MR mà người khác thêm bạn làm reviewer, chưa merge. Sắp theo: chờ bạn trước.",
-  assigned: "MR đang giao cho bạn (assignee), chưa merge.",
-  created: "MR bạn tạo, chưa merge.",
-};
-const PIPE_SHORT: Record<string, string> = { success: "Đạt", failed: "Lỗi", running: "Đang chạy", pending: "Đang chờ", none: "Chưa có" };
-const TONE_PILL = { warn: "warn", ok: "ok", "": "" } as const;
+const WAIT_PILL = { warn: "amber", ok: "green", "": "grey" } as const;
+const KIND_PILL = { err: "red", warn: "amber", "": "grey" } as const;
 
 function reload() {
-  refresh(["mr"]).catch((e) => toast(asUiError(e).message, "error"));
+  refresh(["mr", "linearb"]).catch((e) => toast(asUiError(e).message, "error"));
 }
 
 export function MergeRequests() {
@@ -41,35 +39,32 @@ export function MergeRequests() {
     if (l) for (const t of ["review", "assigned", "created"] as MrTab[]) if (l[t].some((m) => m.projectId === p && m.iid === i)) setTab(t);
   });
   const waiting = lists ? lists.review.filter((m) => !m.approvedByMe).length : undefined;
-  const subtitle = lists
-    ? `${waiting} MR chờ bạn review · ${lists.assigned.length} MR giao cho bạn · ${lists.created.length} MR bạn tạo`
-    : "MR bạn cần review, được giao và đã tạo";
+  const sub = lists
+    ? `${waiting} ${waiting === 1 ? "MR" : "MRs"} waiting for your review, ${lists.assigned.length} assigned to you, ${lists.created.length} created by you`
+    : "MRs to review, assigned to you and created by you";
 
   return (
-    <>
-      <Header
-        title="Merge Request"
-        subtitle={subtitle}
-        right={<SyncPill sources={["mr"]} onRefresh={reload} />}
-        tabs={
-          <Tabs<MrTab>
-            label="Nhóm MR"
-            value={tab}
-            onChange={setTab}
-            tabs={[
-              { id: "review", label: "Cần tôi review", count: waiting, tone: waiting ? "warn" : undefined },
-              { id: "assigned", label: "Giao cho tôi", count: lists?.assigned.length },
-              { id: "created", label: "Tôi tạo", count: lists?.created.length },
-            ]}
-          />
-        }
-      />
-      <div class="content">
-        <SourceView state={b?.mr} title="merge request" tokenTab="gitlab" onRetry={reload}>
-          {(data: MergeRequestLists) => <MrBody lists={data} tab={tab} selected={selected} onSelect={setSelected} />}
-        </SourceView>
-      </div>
-    </>
+    <Page
+      pane
+      title="Merge requests"
+      sub={sub}
+      right={
+        <Tabs<MrTab>
+          label="MR groups"
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            { id: "review", label: "To review", count: lists?.review.length },
+            { id: "assigned", label: "Assigned to me", count: lists?.assigned.length },
+            { id: "created", label: "Created by me", count: lists?.created.length },
+          ]}
+        />
+      }
+    >
+      <SourceView state={b?.mr} title="merge requests" tokenTab="gitlab" onRetry={reload}>
+        {(data: MergeRequestLists) => <MrBody lists={data} tab={tab} selected={selected} onSelect={setSelected} />}
+      </SourceView>
+    </Page>
   );
 }
 
@@ -79,18 +74,21 @@ function MrBody({ lists, tab, selected, onSelect }: { lists: MergeRequestLists; 
   const items = lists[tab];
   const current = items.find((m) => idOf(m) === selected) ?? items[0];
   return (
-    <div class="split mr">
-      <div class="pane">
-        <p class="small muted mr-note">{TAB_NOTE[tab]}</p>
-        <div class="list mr-list" role="list" aria-label="Danh sách MR">
-          {items.length === 0 ? (
-            <EmptyBox icon="check" title={tab === "review" ? "Không có MR nào chờ bạn review." : "Không có MR nào."} />
-          ) : (
-            items.map((m) => <MrRow key={idOf(m)} mr={m} tab={tab} selected={current === m} onSelect={() => onSelect(idOf(m))} />)
-          )}
-        </div>
+    <div class="split">
+      <div class="card enter" style={{ padding: "12px" }} role="list" aria-label="Merge requests">
+        {items.length === 0 ? (
+          <EmptyBox icon="check" title={tab === "review" ? "Nothing waiting for your review" : "No merge requests here"} />
+        ) : (
+          items.map((m) => <MrRow key={idOf(m)} mr={m} tab={tab} selected={current === m} onSelect={() => onSelect(idOf(m))} />)
+        )}
       </div>
-      <div class="pane">{current ? <MrDetailPane key={idOf(current)} mr={current} tab={tab} me={lists.me} /> : <EmptyBox icon="gitlab" title="Chọn một MR để xem chi tiết" />}</div>
+      {current ? (
+        <MrDetailPane key={idOf(current)} mr={current} tab={tab} me={lists.me} />
+      ) : (
+        <div class="card">
+          <EmptyBox icon="gitlab" title="Pick a merge request to see it here" />
+        </div>
+      )}
     </div>
   );
 }
@@ -99,23 +97,25 @@ function MrRow({ mr, tab, selected, onSelect }: { mr: MergeRequestItem; tab: MrT
   const wait = waitingFor(mr, tab);
   const who = mr.author?.name ?? projectOf(mr);
   return (
-    <button class={`list-row mr-row ${selected ? "selected" : ""}`} role="listitem" aria-current={selected} onClick={onSelect}>
-      <Avatar name={who} url={mr.author?.avatarUrl} size={30} />
-      <div class="grow min0">
-        <div class="mr-row-title">
-          <span class="mono muted">!{mr.iid}</span> <span class="strong">{mr.title}</span>
-        </div>
-        <div class="small muted ellipsis">
-          {who} · cập nhật <Ago iso={mr.updatedAt} />
-        </div>
-        <div class="list-meta">
-          <span class={`pill ${TONE_PILL[wait.tone]}`}>{wait.text}</span>
-          <span class="pill">{approvalText(mr)}</span>
-          {mr.linearbOpen > 0 && <span class="pill purple">LinearB {mr.linearbOpen}</span>}
-          {mr.pipeline?.status === "failed" && <span class="pill err">Pipeline lỗi</span>}
+    <div class={`item ${selected ? "sel" : ""}`} role="listitem" aria-current={selected} tabIndex={0} onClick={onSelect} onKeyDown={(e) => e.key === "Enter" && onSelect()}>
+      <Avatar name={who} url={mr.author?.avatarUrl} />
+      <div class="txt">
+        <b>
+          <span class="code">!{mr.iid}</span> {mr.title}
+        </b>
+        <small>
+          {who}, updated {relativeTime(mr.updatedAt)}
+        </small>
+        <div class="tags">
+          <span class={`pill ${WAIT_PILL[wait.tone]}`}>{wait.text}</span>
+          <span class="pill grey">{approvalText(mr)}</span>
+          {mr.draft && <span class="pill grey">Draft</span>}
+          {mr.linearbOpen > 0 && <span class="pill violet">LinearB {mr.linearbOpen}</span>}
+          {mr.pipeline?.status === "failed" && <span class="pill red">Pipeline failed</span>}
+          {mr.pipeline?.status === "running" && <span class="pill blue">Pipeline running</span>}
         </div>
       </div>
-    </button>
+    </div>
   );
 }
 
@@ -133,17 +133,35 @@ function useDetail(mr: MergeRequestItem) {
   return { detail, error, load };
 }
 
+type Run = (label: string, f: () => Promise<unknown>, ok?: string) => Promise<void>;
+
+const PIPE: Record<string, { text: string; color: string }> = {
+  success: { text: "Passed", color: "#027a48" },
+  failed: { text: "Failed", color: "#b42318" },
+  running: { text: "Running", color: "var(--blue-2)" },
+  pending: { text: "Pending", color: "#b54708" },
+  manual: { text: "Manual", color: "#5925dc" },
+  canceled: { text: "Cancelled", color: "var(--muted)" },
+  skipped: { text: "Skipped", color: "var(--muted)" },
+};
+
+function sizeOf(lines: number): string {
+  return lines < 50 ? "Small" : lines < 300 ? "Medium" : lines < 1000 ? "Large" : "Very large";
+}
+
 function MrDetailPane({ mr: listed, tab, me }: { mr: MergeRequestItem; tab: MrTab; me: string }) {
   const { detail, error, load } = useDetail(listed);
   // The list item is the freshest approve state; the detail adds description, files and threads.
   const mr: MergeRequestItem = { ...(detail?.mr ?? listed), approvedByMe: listed.approvedByMe, approvals: listed.approvals };
-  const [approving, setApproving] = useState(false);
+  const [squash, setSquash] = useState(true);
+  const [removeBranch, setRemoveBranch] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [jump, setJump] = useState<Jump | undefined>();
   const jira = jiraKeyOf(mr);
-  const wait = waitingFor(mr, tab);
   const author = mr.author?.name;
+  const bot = board.value?.linearb.data?.bot;
 
-  const run = async (label: string, f: () => Promise<unknown>, ok?: string) => {
+  const run: Run = async (label, f, ok) => {
     setBusy(true);
     try {
       await f();
@@ -151,276 +169,398 @@ function MrDetailPane({ mr: listed, tab, me }: { mr: MergeRequestItem; tab: MrTa
       load();
     } catch (e) {
       const err = asUiError(e);
-      toast(err.message || `${label} thất bại`, "error");
+      toast(err.message || `${label} failed`, "error");
       if (err.kind === "conflict") load();
     } finally {
       setBusy(false);
     }
   };
 
+  const merge = () =>
+    run(
+      "Merge",
+      async () => {
+        await api.mrMerge(mr.projectId, mr.iid, mr.headSha, squash, removeBranch);
+        reload();
+      },
+      `Merged !${mr.iid} into ${mr.targetBranch}`,
+    );
+
   const openIde = () =>
-    run("Mở trong IDE", async () => {
+    run("Open in IDE", async () => {
       const dir = await api.mrOpenInIde(mr.projectId, mr.iid);
-      toast(`Đã mở ${dir}`, "ok");
+      toast(`Opened ${dir}`, "ok");
     });
 
-  return (
-    <div class="detail-pad stack-16">
-      <div class="stack-8">
-        <div class="crumbs small mono">
-          <span class="muted">{projectOf(mr)}</span>
-          {jira && (
-            <>
-              <span class="muted">·</span>
-              <span class="accent-fg">{jira}</span>
-            </>
-          )}
-        </div>
-        <h2 class="detail-title">
-          !{mr.iid} · {mr.title}
-        </h2>
-        <div class="row wrap small">
-          {author && <Avatar name={author} url={mr.author?.avatarUrl} size={20} />}
-          <span>
-            {author && <strong>{author}</strong>} {tab === "review" ? "nhờ bạn review · " : ""}muốn merge
-          </span>
-          <code class="mono">{mr.sourceBranch}</code>
-          <Icon name="arrowRight" size={13} class="muted" />
-          <code class="mono">{mr.targetBranch}</code>
-        </div>
-      </div>
+  const ap = mr.approvals;
+  const required = ap.required ?? 0;
+  const left = ap.left ?? 0;
+  const pipe = mr.pipeline ? (PIPE[mr.pipeline.status] ?? { text: mr.pipeline.rawStatus, color: "var(--ink)" }) : undefined;
+  const open = detail ? detail.discussions.filter((d) => d.resolvable && !d.resolved) : [];
+  const isBot = (d: MrDiscussion) => !!bot && d.notes[0]?.author.username === bot;
+  const lbAll = detail ? detail.discussions.filter(isBot) : [];
 
-      <div class="card mr-actions">
-        <span class={`pill ${tab === "review" ? "warn" : "accent"}`}>{roleText(mr, tab)}</span>
-        <span class="small muted grow">{wait.text}</span>
-        {tab === "review" &&
+  const files: TreeFile[] = useMemo(
+    () =>
+      (detail?.files ?? []).map((f) => ({
+        path: filePath(f),
+        additions: f.additions,
+        deletions: f.deletions,
+        isNew: f.newFile,
+        deleted: f.deletedFile,
+        renamedFrom: f.renamedFile ? f.oldPath : undefined,
+        diff: f.tooLarge || f.collapsed || !f.diff ? undefined : fileDiff(f),
+        note: f.tooLarge || f.collapsed ? "Too large to show here. Open it on GitLab." : undefined,
+      })),
+    [detail],
+  );
+  const comments: InlineComment[] = useMemo(
+    () =>
+      (detail?.discussions ?? [])
+        .filter((d) => d.path && !d.resolved && d.notes.some((n) => !n.system))
+        .map((d) => {
+          const first = d.notes.find((n) => !n.system)!;
+          const kind = isBot(d) ? threadKind(first.body) : undefined;
+          return {
+            id: d.id,
+            path: d.path!,
+            line: d.line,
+            author: first.author.name,
+            bot: isBot(d),
+            kind: kind ? { label: kind.label, tone: KIND_PILL[kind.tone] } : undefined,
+            body: first.body,
+            when: relativeTime(first.createdAt),
+            actions: d.resolvable ? (
+              <button class="link-btn" disabled={busy} onClick={() => run("Resolve", () => api.mrResolve(mr.projectId, mr.iid, d.id), "Thread resolved")}>
+                Resolve
+              </button>
+            ) : undefined,
+          };
+        }),
+    [detail, bot, busy],
+  );
+
+  // The group index knows about conflicts; MRs outside it just skip that check.
+  const indexed = board.value?.gitlab.data?.mrIndex.find((x) => x.projectId === mr.projectId && x.iid === mr.iid);
+  const checks = [
+    mr.pipeline && { cls: mr.pipeline.status === "success" ? "ok" : mr.pipeline.status === "failed" ? "bad" : "no", text: `Pipeline ${pipe!.text.toLowerCase()}` },
+    indexed && { cls: indexed.hasConflicts ? "bad" : "ok", text: indexed.hasConflicts ? `Conflicts with ${mr.targetBranch}` : `No conflicts with ${mr.targetBranch}` },
+    mr.draft && { cls: "bad", text: "Marked as draft" },
+    required > 0 && { cls: left ? "no" : "ok", text: `Approvals ${ap.approvedBy.length} / ${required}`, small: left ? `${left} more needed` : undefined },
+    { cls: open.length ? "warn" : "ok", text: open.length ? `${open.length} unresolved ${open.length === 1 ? "thread" : "threads"}` : "All threads resolved", small: open.length ? "may block merge" : undefined },
+  ].filter(Boolean) as { cls: string; text: string; small?: string }[];
+  const blocked = checks.filter((c) => c.cls === "bad" || c.cls === "no").length;
+  // What stops the merge, most actionable first; GitLab checks again when the button is pressed.
+  const mergeHint =
+    mr.draft ? "Mark it ready on GitLab first"
+    : indexed?.hasConflicts ? "Resolve the conflicts first"
+    : mr.pipeline?.status === "failed" ? "The pipeline has to pass"
+    : left ? `Needs ${left} more ${left === 1 ? "approval" : "approvals"}`
+    : blocked ? `${blocked} ${blocked === 1 ? "check" : "checks"} still open`
+    : `Merges into ${mr.targetBranch}`;
+
+  return (
+    <div class="card enter" style={{ padding: "24px" }}>
+      <span class="crumbs">
+        <button class="crumb repo" onClick={() => openExternal(mr.url.replace(/\/-\/merge_requests\/\d+$/, ""))}>
+          <Glyph name="lab" size={14} />
+          {projectOf(mr)}
+        </button>
+        {jira && (
+          <button
+            class="crumb sub"
+            onClick={() => {
+              navigate("tasks");
+              focusItem("task", jira);
+            }}
+          >
+            <Glyph name="jira" size={14} />
+            {jira}
+          </button>
+        )}
+      </span>
+      <h2 class="detail-title">
+        !{mr.iid} {mr.title}
+      </h2>
+      <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", color: "var(--ink-2)" }}>
+        {author && <Avatar name={author} url={mr.author?.avatarUrl} size={24} />}
+        {author && <b>{mr.author?.username === me ? "You" : author}</b>}
+        {tab === "review" ? "asked you to review" : "wants to merge"} <span class="code">{mr.sourceBranch}</span> → <span class="code">{mr.targetBranch}</span>
+      </div>
+      <div class="mr-actions">
+        {mr.author?.username === me ? (
+          <button class="btn green sm" disabled title="You opened this merge request; approvals come from reviewers">
+            Approve
+          </button>
+        ) : (
           (mr.approvedByMe ? (
-            <button class="btn secondary" disabled={busy} onClick={() => run("Bỏ approve", () => api.mrUnapprove(mr.projectId, mr.iid).then(reload), "Đã bỏ approve")}>
-              Bỏ approve
+            <button class="btn approved sm" disabled={busy} onClick={() => run("Revoke approval", () => api.mrUnapprove(mr.projectId, mr.iid).then(reload), "Approval revoked")}>
+              Approved, revoke
             </button>
           ) : (
-            <button class="btn ok" disabled={busy || mr.draft} title={mr.draft ? "MR đang là Draft" : undefined} onClick={() => setApproving(true)}>
-              Approve…
+            <button class="btn green sm" disabled={busy || mr.draft} title={mr.draft ? "This MR is a draft" : undefined} onClick={() => run("Approve", () => api.mrApprove(mr.projectId, mr.iid, mr.headSha, null).then(reload), `Approved !${mr.iid}`)}>
+              Approve
             </button>
-          ))}
-        <button class="btn secondary" disabled={busy} onClick={openIde}>
-          Mở trong IDE
+          ))
+        )}
+        <button class="btn ghost sm" disabled={busy} onClick={openIde}>
+          Open in IDE
         </button>
-        <button class="btn secondary" onClick={() => openExternal(mr.url)}>
-          <Icon name="gitlab" size={15} /> GitLab <Icon name="external" size={13} />
+        <button class="btn ghost sm" onClick={() => openExternal(mr.url)}>
+          <Glyph name="lab" size={16} />
+          GitLab
         </button>
       </div>
 
-      <div class="stat-grid mr-stats">
-        <div class="card stat">
-          <div class="stat-label">Approve</div>
-          <div class="stat-value big">{mr.approvals.required ? `${mr.approvals.approvedBy.length} / ${mr.approvals.required}` : mr.approvals.approvedBy.length}</div>
-          <div class="small muted">{mr.approvals.approvedBy.length ? mr.approvals.approvedBy.map((u) => (u.username === me ? "bạn" : u.name)).join(", ") + " ✓" : "Chưa ai approve"}</div>
+      <div class="tiles four">
+        <div class="tile">
+          <span>Approvals</span>
+          <strong>{required ? `${ap.approvedBy.length} / ${required}` : ap.approvedBy.length}</strong>
+          <small>{ap.approvedBy.length ? `${ap.approvedBy.map((u) => (u.username === me ? "you" : u.name)).join(", ")} approved` : "No approvals yet"}</small>
         </div>
-        <div class="card stat">
-          <div class="stat-label">Pipeline</div>
-          <div class={`stat-value big ${mr.pipeline?.status === "success" ? "ok-fg" : mr.pipeline?.status === "failed" ? "error-fg" : ""}`}>{PIPE_SHORT[mr.pipeline?.status ?? "none"] ?? pipelineMeta(mr.pipeline?.status ?? "none").label}</div>
-          <div class="small muted">{mr.pipeline ? mr.pipeline.rawStatus : "—"}</div>
+        <div class="tile">
+          <span>Pipeline</span>
+          <strong style={{ color: pipe?.color }}>{pipe?.text ?? "None"}</strong>
+          <small>{mr.pipeline?.rawStatus ?? "no pipeline on this MR"}</small>
         </div>
-        <div class="card stat">
-          <div class="stat-label">Thay đổi</div>
-          <div class="stat-value big">{mr.changes ? `${mr.changes.files} file` : "…"}</div>
-          <div class="small">
+        <div class="tile">
+          <span>Changes</span>
+          <strong>{mr.changes ? `${mr.changes.files} files` : detail ? `${detail.files.length} files` : "…"}</strong>
+          <small>
             {mr.changes && (
               <>
-                <span class="ok-fg">+{mr.changes.additions}</span> <span class="error-fg">−{mr.changes.deletions}</span>
+                <span style={{ color: "#027a48" }}>+{mr.changes.additions}</span> <span style={{ color: "#b42318" }}>−{mr.changes.deletions}</span>
               </>
             )}
-          </div>
+          </small>
         </div>
-        <div class="card stat">
-          <div class="stat-label">Thread chưa resolve</div>
-          <div class={`stat-value big ${mr.unresolvedThreads ? "warn-fg" : ""}`}>{mr.unresolvedThreads}</div>
-          <div class="small muted">{detail ? threadOwners(detail.discussions) : mr.linearbOpen ? `${mr.linearbOpen} LinearB` : ""}</div>
+        <div class="tile">
+          <span>Unresolved threads</span>
+          <strong style={{ color: mr.unresolvedThreads ? "#c27803" : undefined }}>{mr.unresolvedThreads}</strong>
+          <small>{detail ? threadOwners(detail.discussions, bot) : mr.linearbOpen ? `${mr.linearbOpen} LinearB` : ""}</small>
+        </div>
+      </div>
+
+      <div class="mergebox">
+        <div>
+          <h3>Merge checks</h3>
+          <ul class="todo">
+            {checks.map((c, i) => (
+              <li key={i} class={c.cls}>
+                {c.text} {c.small && <small>{c.small}</small>}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div class="mb-act">
+          <label>
+            <input type="checkbox" checked={squash} onChange={() => setSquash(!squash)} /> Squash into 1 commit
+          </label>
+          <label>
+            <input type="checkbox" checked={removeBranch} onChange={() => setRemoveBranch(!removeBranch)} /> Delete source branch after merge
+          </label>
+          <button class="btn sm" disabled={blocked > 0 || busy} onClick={merge}>
+            Merge into {mr.targetBranch}
+          </button>
+          <span class="hint">{mergeHint}</span>
         </div>
       </div>
 
       {error ? (
-        <ErrorBox error={error} onRetry={load} tokenTab="gitlab" />
+        <div style={{ marginTop: "16px" }}>
+          <ErrorBox error={error} onRetry={load} tokenTab="gitlab" />
+        </div>
       ) : !detail ? (
-        <Skeleton rows={4} label="Đang tải chi tiết MR" />
+        <Skeleton rows={4} label="Loading the merge request" />
       ) : (
         <>
           {detail.description.trim() && (
-            <section class="card card-pad" aria-label="Mô tả">
-              <Markdown class="small" text={detail.description} />
-            </section>
+            <details class="desc" open>
+              <summary>
+                <svg class="chev-i" width="16" height="16" aria-hidden="true">
+                  <use href="#i-chev" />
+                </svg>
+                Description {author && <small>by {author}</small>}
+              </summary>
+              <div class="body">
+                <Markdown text={detail.description} />
+              </div>
+            </details>
           )}
-          <FilesCard mr={mr} detail={detail} />
-          <Discussions mr={mr} detail={detail} run={run} busy={busy} />
+          {lbAll.length > 0 && <LinearbReview mr={mr} threads={lbAll} bot={bot!} run={run} busy={busy} onJump={(path, id) => setJump({ path, id, n: (jump?.n ?? 0) + 1 })} />}
+          <FileTree
+            files={files}
+            total={mr.changes?.files}
+            comments={comments}
+            viewedKey={viewedKey(mr)}
+            jump={jump}
+            fileActions={() => (
+              <button class="btn ghost sm" onClick={openIde}>
+                Open in IDE
+              </button>
+            )}
+            footer={
+              detail.filesTruncated && (
+                <p class="muted" style={{ margin: "8px 4px" }}>
+                  Showing the first {detail.files.length} files.{" "}
+                  <button class="link-btn" onClick={() => openExternal(`${mr.url}/diffs`)}>
+                    See all on GitLab
+                  </button>
+                </p>
+              )
+            }
+          />
+          <Discussions mr={mr} discussions={detail.discussions.filter((d) => !isBot(d) && d.notes.some((n) => !n.system))} run={run} busy={busy} />
         </>
       )}
 
-      {approving && (
-        <ApproveDialog
-          mr={mr}
-          onClose={() => setApproving(false)}
-          onApprove={(comment) =>
-            run(
-              "Approve",
-              async () => {
-                setApproving(false);
-                await api.mrApprove(mr.projectId, mr.iid, mr.headSha, comment.trim() || null);
-                reload();
-              },
-              `Đã approve !${mr.iid}`,
-            )
-          }
-        />
-      )}
     </div>
   );
 }
 
-function threadOwners(ds: MrDiscussion[]): string {
+function threadOwners(ds: MrDiscussion[], bot?: string): string {
   const open = ds.filter((d) => d.resolvable && !d.resolved);
   const by = new Map<string, number>();
   for (const d of open) {
-    const name = d.notes[0]?.author.name ?? "?";
+    const a = d.notes[0]?.author;
+    const name = a?.username === bot ? "LinearB" : (a?.name ?? "?");
     by.set(name, (by.get(name) ?? 0) + 1);
   }
-  return [...by].map(([n, c]) => `${c} của ${n}`).join(" · ") || "Không còn thread mở";
+  return [...by].map(([n, c]) => (n === "LinearB" ? `${c} LinearB` : `${c} from ${n}`)).join(", ") || "None open";
 }
 
-function FilesCard({ mr, detail }: { mr: MergeRequestItem; detail: MrDetail }) {
-  const key = viewedKey(mr);
-  const [viewed, setViewed] = useState<Record<string, boolean>>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(key) ?? "{}");
-    } catch {
-      return {};
-    }
-  });
-  const [open, setOpen] = useState<Record<string, boolean>>({});
-  const toggleViewed = (path: string) => {
-    const next = { ...viewed, [path]: !viewed[path] };
-    setViewed(next);
-    try {
-      localStorage.setItem(key, JSON.stringify(next));
-    } catch {
-      /* ignore */
-    }
-  };
-  const done = detail.files.filter((f) => viewed[filePath(f)]).length;
-  const total = mr.changes?.files ?? detail.files.length;
-
+function LinearbReview({ mr, threads, bot, run, busy, onJump }: { mr: MergeRequestItem; threads: MrDiscussion[]; bot: string; run: Run; busy: boolean; onJump: (path: string, id: string) => void }) {
+  const open = threads.filter((d) => !d.resolved);
+  const kinds = new Map<string, { n: number; tone: string }>();
+  for (const d of threads) {
+    const k = threadKind(d.notes[0]?.body ?? "");
+    const label = k?.label ?? "Comment";
+    kinds.set(label, { n: (kinds.get(label)?.n ?? 0) + 1, tone: KIND_PILL[k?.tone ?? ""] });
+  }
+  const latest = [...threads].map((d) => d.notes[0]?.createdAt ?? "").sort().pop();
+  const lines = mr.changes ? mr.changes.additions + mr.changes.deletions : undefined;
   return (
-    <section class="card" aria-labelledby="mr-files-h">
-      <div class="card-head">
-        <h3 id="mr-files-h" class="card-title grow">
-          File thay đổi
-        </h3>
-        <span class="small muted">
-          Đã xem {done} / {total}
+    <section class="lbr">
+      <div class="lbr-h">
+        <span class="lbr-i">
+          <Glyph name="bot" size={20} />
         </span>
+        <div>
+          <h2>LinearB review</h2>
+          <small>
+            {bot} commented {relativeTime(latest)}
+          </small>
+        </div>
+        <span class="grow" />
+        <button
+          class="link-btn"
+          onClick={() => {
+            navigate("review");
+            focusItem("review", `${mr.projectId}:${mr.iid}`);
+          }}
+        >
+          Open in Review LinearB
+        </button>
       </div>
-      <ul class="plain mr-files">
-        {detail.files.map((f) => {
-          const path = filePath(f);
-          return (
-            <li key={path}>
-              <div class="mr-file">
-                <input type="checkbox" checked={!!viewed[path]} aria-label={`Đã xem ${path}`} onChange={() => toggleViewed(path)} />
-                <button class="link-plain mono grow min0 ellipsis left" aria-expanded={!!open[path]} onClick={() => setOpen({ ...open, [path]: !open[path] })}>
-                  <Icon name={open[path] ? "chevronDown" : "chevronRight"} size={13} class="muted" /> {path}
-                  {f.newFile && <span class="pill ok tiny-pill">mới</span>}
-                  {f.deletedFile && <span class="pill err tiny-pill">xóa</span>}
-                  {f.renamedFile && <span class="pill tiny-pill">đổi tên</span>}
+      <div class="lbr-sum">
+        {lines !== undefined && (
+          <div>
+            <span>PR size</span>
+            <b>{sizeOf(lines)}</b>
+            <small>
+              +{mr.changes!.additions} / −{mr.changes!.deletions}
+            </small>
+          </div>
+        )}
+        <div style={{ gridColumn: lines === undefined ? "span 2" : undefined }}>
+          <span>Findings</span>
+          <b>
+            {[...kinds].map(([label, k]) => (
+              <i key={label} class={`pill ${k.tone}`}>
+                {k.n} {label.toLowerCase()}
+              </i>
+            ))}
+          </b>
+        </div>
+        <div>
+          <span>Resolved</span>
+          <b>
+            {threads.length - open.length} / {threads.length}
+          </b>
+        </div>
+        <div>
+          <span>Files</span>
+          <b>{new Set(threads.map((d) => d.path).filter(Boolean)).size}</b>
+          <small>with comments</small>
+        </div>
+      </div>
+      {open.map((d) => {
+        const first = d.notes[0];
+        const k = threadKind(first?.body ?? "");
+        const replies = d.notes.length - 1;
+        return (
+          <div key={d.id} class="lbc-item">
+            <div class="meta">
+              {k && <span class={`pill ${KIND_PILL[k.tone]}`}>{k.label}</span>}
+              {d.path && (
+                <span class="code">
+                  {d.path}
+                  {d.line ? `:${d.line}` : ""}
+                </span>
+              )}
+              <span class="time">{relativeTime(first?.createdAt)}</span>
+            </div>
+            <Markdown text={first?.body ?? ""} />
+            <div class="acts">
+              {d.path && (
+                <button class="btn ghost sm" onClick={() => onJump(d.path!, d.id)}>
+                  Show in diff
                 </button>
-                <span class="small ok-fg num">+{f.additions}</span>
-                <span class="small error-fg num">−{f.deletions}</span>
-                <ChangeBar file={f} />
-              </div>
-              {open[path] && <FileDiff mr={mr} file={f} />}
-            </li>
-          );
-        })}
-      </ul>
-      {detail.filesTruncated && (
-        <p class="small muted card-pad">
-          Chỉ hiện {detail.files.length} file đầu.{" "}
-          <button class="link-btn small" onClick={() => openExternal(`${mr.url}/diffs`)}>
-            Xem đủ trên GitLab
-          </button>
-        </p>
-      )}
+              )}
+              <button class="link-btn" disabled={busy} onClick={() => run("Resolve", () => api.mrResolve(mr.projectId, mr.iid, d.id), "Thread resolved")}>
+                Resolve
+              </button>
+              <span class="grow" />
+              <span class="time">{replies ? `${replies} ${replies === 1 ? "reply" : "replies"}` : "No replies yet"}</span>
+            </div>
+          </div>
+        );
+      })}
     </section>
   );
 }
 
-function ChangeBar({ file }: { file: MrFile }) {
-  const total = file.additions + file.deletions || 1;
-  return (
-    <span class="change-bar" aria-hidden="true">
-      <span class="add" style={{ width: `${(file.additions / total) * 100}%` }} />
-      <span class="del" style={{ width: `${(file.deletions / total) * 100}%` }} />
-    </span>
-  );
-}
-
-function FileDiff({ mr, file }: { mr: MergeRequestItem; file: MrFile }) {
-  const parsed = useMemo(() => (file.tooLarge || file.collapsed || !file.diff ? undefined : fileDiff(file)), [file]);
-  if (!parsed)
-    return (
-      <p class="small muted mr-diff-note">
-        {file.tooLarge || file.collapsed ? "File quá lớn để hiện ở đây. " : "Không có thay đổi nội dung. "}
-        <button class="link-btn small" onClick={() => openExternal(`${mr.url}/diffs`)}>
-          Mở trên GitLab
-        </button>
-      </p>
-    );
-  return (
-    <div class="diff-body mr-diff">
-      <table class="diff-table">
-        <tbody>
-          {parsed.hunks.map((h, i) => (
-            <HunkRows key={i} hunk={h} notes={[]} />
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function Discussions({ mr, detail, run, busy }: { mr: MergeRequestItem; detail: MrDetail; run: (label: string, f: () => Promise<unknown>, ok?: string) => Promise<void>; busy: boolean }) {
+function Discussions({ mr, discussions, run, busy }: { mr: MergeRequestItem; discussions: MrDiscussion[]; run: Run; busy: boolean }) {
   const [comment, setComment] = useState("");
-  const shown = detail.discussions.filter((d) => d.notes.some((n) => !n.system));
   return (
-    <section class="card" aria-labelledby="mr-disc-h">
-      <div class="card-head">
-        <h3 id="mr-disc-h" class="card-title grow">
-          Thảo luận
-        </h3>
-        <span class="small muted">{shown.length} thread</span>
+    <section style={{ marginTop: "24px" }}>
+      <div class="files-h">
+        <h2>Discussion</h2>
+        <span class="time">
+          {discussions.length} {discussions.length === 1 ? "thread" : "threads"}
+        </span>
       </div>
-      {shown.length === 0 && <p class="small muted card-pad">Chưa có thảo luận nào.</p>}
-      {shown.map((d) => (
+      {discussions.map((d) => (
         <Thread key={d.id} mr={mr} d={d} run={run} busy={busy} />
       ))}
-      <div class="card-pad stack-8 mr-new-comment">
-        <textarea class="input" rows={3} placeholder="Viết bình luận cho MR…" aria-label="Bình luận mới" value={comment} onInput={(e) => setComment(e.currentTarget.value)} />
-        <div class="row">
-          <span class="grow" />
+      <div class="reply-box">
+        <textarea class="input" rows={3} placeholder="Write a comment on this MR" aria-label="New comment" value={comment} onInput={(e) => setComment(e.currentTarget.value)} style={{ fontFamily: "var(--font)", fontSize: "14px" }} />
+        <div class="acts">
           <button
-            class="btn"
+            class="btn sm"
             disabled={busy || !comment.trim()}
             onClick={() =>
               run(
-                "Gửi bình luận",
+                "Comment",
                 async () => {
                   await api.mrComment(mr.projectId, mr.iid, comment.trim());
                   setComment("");
                 },
-                "Đã gửi bình luận",
+                "Comment posted",
               )
             }
           >
-            Bình luận
+            Comment
           </button>
         </div>
       </div>
@@ -428,103 +568,72 @@ function Discussions({ mr, detail, run, busy }: { mr: MergeRequestItem; detail: 
   );
 }
 
-function Thread({ mr, d, run, busy }: { mr: MergeRequestItem; d: MrDiscussion; run: (label: string, f: () => Promise<unknown>, ok?: string) => Promise<void>; busy: boolean }) {
+function Thread({ mr, d, run, busy }: { mr: MergeRequestItem; d: MrDiscussion; run: Run; busy: boolean }) {
   const [replying, setReplying] = useState(false);
   const [text, setText] = useState("");
   const notes = d.notes.filter((n) => !n.system);
-  const where = d.path ? `${d.path.split("/").pop()}${d.line ? `:${d.line}` : ""}` : undefined;
+  const first = notes[0];
   return (
-    <div class={`mr-thread ${d.resolved ? "resolved" : ""}`}>
-      {notes.map((n, i) => (
-        <div key={n.id} class={`mr-note-row ${i ? "reply" : ""}`}>
-          <Avatar name={n.author.name} url={n.author.avatarUrl} size={i ? 22 : 30} />
-          <div class="grow min0">
-            <div class="row wrap small">
-              <strong>{n.author.name}</strong>
-              {i === 0 && where && (
-                <code class="mono muted" title={d.path}>
-                  {where}
-                </code>
+    <div class="thread" style={{ opacity: d.resolved ? 0.65 : 1 }}>
+      <Avatar name={first.author.name} url={first.author.avatarUrl} />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        {notes.map((n, i) => (
+          <div key={n.id} style={i ? { marginTop: "10px", paddingTop: "10px", borderTop: "1px solid var(--line)" } : undefined}>
+            <div class="meta">
+              <b style={{ color: "var(--ink)" }}>{n.author.name}</b>
+              {i === 0 && d.path && (
+                <span class="code">
+                  {d.path.split("/").pop()}
+                  {d.line ? `:${d.line}` : ""}
+                </span>
               )}
-              <span class="muted">
-                <Ago iso={n.createdAt} />
-              </span>
-              {i === 0 && d.resolvable && <span class={`pill ${d.resolved ? "ok" : "warn"}`}>{d.resolved ? "Đã resolve" : "Chưa resolve"}</span>}
+              <span>{relativeTime(n.createdAt)}</span>
+              {i === 0 && d.resolvable && <span class={`pill ${d.resolved ? "green" : "amber"}`}>{d.resolved ? "Resolved" : "Unresolved"}</span>}
             </div>
-            <Markdown class="mr-note-body" text={n.body} />
+            <Markdown text={n.body} />
           </div>
+        ))}
+        <div style={{ display: "flex", gap: "8px" }}>
+          {!replying && (
+            <button class="link-btn" onClick={() => setReplying(true)}>
+              Reply
+            </button>
+          )}
+          {d.resolvable && !d.resolved && (
+            <button class="link-btn" disabled={busy} onClick={() => run("Resolve", () => api.mrResolve(mr.projectId, mr.iid, d.id), "Thread resolved")}>
+              Resolve
+            </button>
+          )}
         </div>
-      ))}
-      <div class="mr-thread-actions">
-        {!replying && (
-          <button class="link-btn small" onClick={() => setReplying(true)}>
-            Trả lời
-          </button>
-        )}
-        {d.resolvable && !d.resolved && (
-          <button class="link-btn small" disabled={busy} onClick={() => run("Resolve", () => api.mrResolve(mr.projectId, mr.iid, d.id), "Đã resolve thread")}>
-            Resolve
-          </button>
+        {replying && (
+          <div class="reply-box">
+            <textarea class="input" rows={2} placeholder="Reply" aria-label="Reply" value={text} onInput={(e) => setText(e.currentTarget.value)} style={{ fontFamily: "var(--font)", fontSize: "14px" }} />
+            <div class="acts">
+              <button class="btn ghost sm" onClick={() => setReplying(false)}>
+                Cancel
+              </button>
+              <button
+                class="btn sm"
+                disabled={busy || !text.trim()}
+                onClick={() =>
+                  run(
+                    "Reply",
+                    async () => {
+                      await api.mrReply(mr.projectId, mr.iid, d.id, text.trim());
+                      setText("");
+                      setReplying(false);
+                    },
+                    "Reply posted",
+                  )
+                }
+              >
+                Reply
+              </button>
+            </div>
+          </div>
         )}
       </div>
-      {replying && (
-        <div class="stack-8 mr-reply">
-          <textarea class="input" rows={2} placeholder="Trả lời…" aria-label="Trả lời thread" value={text} onInput={(e) => setText(e.currentTarget.value)} />
-          <div class="row">
-            <span class="grow" />
-            <button class="btn ghost" onClick={() => setReplying(false)}>
-              Hủy
-            </button>
-            <button
-              class="btn"
-              disabled={busy || !text.trim()}
-              onClick={() =>
-                run(
-                  "Trả lời",
-                  async () => {
-                    await api.mrReply(mr.projectId, mr.iid, d.id, text.trim());
-                    setText("");
-                    setReplying(false);
-                  },
-                  "Đã trả lời",
-                )
-              }
-            >
-              Gửi
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
 
-function ApproveDialog({ mr, onClose, onApprove }: { mr: MergeRequestItem; onClose: () => void; onApprove: (comment: string) => void }) {
-  const [comment, setComment] = useState("");
-  return (
-    <Dialog
-      title={`Approve !${mr.iid}`}
-      onClose={onClose}
-      footer={
-        <>
-          <button class="btn ghost" onClick={onClose}>
-            Hủy
-          </button>
-          <button class="btn ok" onClick={() => onApprove(comment)}>
-            Approve
-          </button>
-        </>
-      }
-    >
-      <div class="stack-12">
-        <p class="small">
-          Approve <strong>{mr.title}</strong> ở commit <code class="mono">{mr.headSha.slice(0, 8)}</code>. Nếu có commit mới trước khi gửi, TG Dock sẽ dừng và tải lại.
-        </p>
-        <label class="stack-8">
-          <span class="small muted">Bình luận kèm theo (không bắt buộc)</span>
-          <textarea class="input" rows={3} value={comment} onInput={(e) => setComment(e.currentTarget.value)} placeholder="LGTM" />
-        </label>
-      </div>
-    </Dialog>
-  );
-}

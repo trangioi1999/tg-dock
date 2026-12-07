@@ -5,7 +5,7 @@ use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
 use tg_dock_core::board::SourceData;
 use tg_dock_core::git::{ensure_branch_worktree, project_slug};
-use tg_dock_core::gitlab::mr::{approve, load_mr_detail, mr_ui_error};
+use tg_dock_core::gitlab::mr::{approve, load_mr_detail, merge_ui_error, mr_ui_error};
 use tg_dock_core::gitlab::GitLabClient;
 use tg_dock_core::ide::{ide_label, open_with_cli};
 use tg_dock_core::models::{MrDetail, SourceId, UiError, UiErrorKind};
@@ -77,6 +77,25 @@ pub async fn mr_unapprove(
         .unapprove(project_id, iid)
         .await
         .map_err(|e| mr_ui_error(&e, &client))?;
+    reload_mr(&state);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn mr_merge(
+    state: State<'_, AppState>,
+    project_id: u64,
+    iid: u64,
+    sha: String,
+    squash: bool,
+    remove_source_branch: bool,
+) -> Result<(), UiError> {
+    let client = state.board.gitlab_for_actions()?;
+    client
+        .merge(project_id, iid, &sha, squash, remove_source_branch)
+        .await
+        .map_err(|e| merge_ui_error(&e, &client))?;
+    (state.log)(&format!("[mr] merged {project_id}!{iid}"));
     reload_mr(&state);
     Ok(())
 }

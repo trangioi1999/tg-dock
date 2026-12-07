@@ -52,6 +52,6 @@ fn fte() {
     assert_eq!(sprint_fte(&[]), None);
     assert_eq!(sprint_fte(&[1.0, 0.5, 0.0]), Some(0.5));
     assert!(
-        FTE_FORMULA_DESCRIPTION.starts_with("FTE ngày = số task đạt ÷ số task có log trong ngày.")
+        FTE_FORMULA_DESCRIPTION.starts_with("Day FTE = tasks met ÷ tasks logged that day.")
     );
 }

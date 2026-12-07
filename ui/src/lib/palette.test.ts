@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import { filterPalette, fold, type PaletteItem } from "./palette";
 
 const items: PaletteItem[] = [
-  { id: "s:tasks", group: "Màn hình", title: "Công việc" },
-  { id: "s:mr", group: "Màn hình", title: "Merge Request" },
-  { id: "c:refresh", group: "Lệnh", title: "Làm mới", keywords: "refresh reload" },
-  { id: "t:415", group: "Task", code: "PAY-415", title: "API hoàn tiền một phần" },
-  { id: "t:4150", group: "Task", code: "PAY-4150", title: "Ghi log" },
-  { id: "t:416", group: "Task", code: "PAY-416", title: "Ghi log giao dịch hoàn tiền" },
-  { id: "m:482", group: "Merge Request", code: "!482", title: "PAY-415 API hoàn tiền" },
+  { id: "s:tasks", group: "Screens", title: "Công việc" },
+  { id: "s:mr", group: "Screens", title: "Merge Request" },
+  { id: "c:refresh", group: "Commands", title: "Làm mới", keywords: "refresh reload" },
+  { id: "t:415", group: "Tasks", code: "PAY-415", title: "API hoàn tiền một phần" },
+  { id: "t:4150", group: "Tasks", code: "PAY-4150", title: "Ghi log" },
+  { id: "t:416", group: "Tasks", code: "PAY-416", title: "Ghi log giao dịch hoàn tiền" },
+  { id: "m:482", group: "Merge requests", code: "!482", title: "PAY-415 API hoàn tiền" },
   { id: "d:host", group: "Deploy", title: "host", hint: "bb/host" },
 ];
 
@@ -16,7 +16,7 @@ const ids = (q: string, limit?: number) => filterPalette(items, q, limit).map((i
 
 describe("palette filter", () => {
   it("lists screens and commands for an empty query", () => {
-    expect(ids("")).toEqual(["s:tasks", "s:mr", "c:refresh"]);
+    expect(ids("")).toEqual(["c:refresh", "s:tasks", "s:mr"]);
   });
 
   it("ignores accents and case", () => {

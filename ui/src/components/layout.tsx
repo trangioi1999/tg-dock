@@ -1,150 +1,230 @@
-// App frame: rail, two-row header (title + tabs), sync pill, tabs, dialogs and toasts.
+// App frame after the design prototype: sidebar, top bar, dock, page header, tabs, dialogs, toasts.
 
-import type { ComponentChildren } from "preact";
-import { useEffect, useRef } from "preact/hooks";
+import { Fragment, type ComponentChildren } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { SourceId } from "../bindings/SourceId";
 import type { SourceState } from "../bindings/SourceState";
 import { formatFte, relativeTime } from "../lib/format";
 import { shortcut } from "../lib/keys";
-import { board, navigate, paletteOpen, railCounts, screen, SCREENS, toasts, type Screen } from "../store";
+import { board, navigate, paletteOpen, railCounts, refresh, resolvedTheme, screen, settings, sourcesOf, toasts, patchSettings, type Screen } from "../store";
 import { useTick } from "./common";
-import { Icon, type IconName } from "./icons";
+import { BellButton } from "./Notifications";
+import { Glyph, type GlyphName } from "./sprite";
 
-const RAIL_ICON: Record<string, IconName> = { tasks: "list", mr: "merge", sprint: "chart", deploy: "rocket", review: "bot" };
+export const NAV: { id: Exclude<Screen, "onboarding">; label: string; glyph: GlyphName }[] = [
+  { id: "home", label: "Home", glyph: "home" },
+  { id: "tasks", label: "Tasks", glyph: "jira" },
+  { id: "mr", label: "Merge requests", glyph: "lab" },
+  { id: "sprint", label: "Sprint", glyph: "chart" },
+  { id: "deploy", label: "Deploy", glyph: "rocket" },
+  { id: "review", label: "Review LinearB", glyph: "bot" },
+  { id: "settings", label: "Settings", glyph: "gear" },
+];
 
-export function Logo({ size = 28 }: { size?: number }) {
+/** Counts that ask for attention get the blue badge. */
+const HOT: Partial<Record<Screen, boolean>> = { mr: true, deploy: true };
+
+export function toggleTheme(): void {
+  void patchSettings({ "ui.theme": resolvedTheme.value === "dark" ? "light" : "dark" });
+}
+
+/** The newest update time across every source, and whether any source failed. */
+function syncState(): { latest?: string; error: boolean; loading: boolean } {
+  const b = board.value;
+  if (!b) return { error: false, loading: true };
+  const states = (["jira", "gitlab", "mr", "sprint", "deploy", "linearb"] as SourceId[]).map((s) => b[s] as SourceState<unknown>);
+  const latest = states
+    .map((s) => s.updatedAt)
+    .filter((x): x is string => !!x)
+    .sort()
+    .pop();
+  return { latest, error: states.some((s) => s.status === "error"), loading: states.some((s) => s.status === "loading") };
+}
+
+/** Me, from the MR lists: full name and username. */
+export function me(): { name?: string; username?: string } {
+  const lists = board.value?.mr.data;
+  if (!lists) return {};
+  for (const m of [...lists.review, ...lists.assigned, ...lists.created]) {
+    const u = [m.author, ...m.reviewers].find((x) => x?.username === lists.me);
+    if (u) return { name: u.name, username: u.username };
+  }
+  return { username: lists.me };
+}
+
+export function Side({ onMenu }: { onMenu: () => void }) {
+  useTick();
+  const counts = railCounts.value;
+  const current = screen.value;
+  const who = me();
+  const s = settings.value;
+  const sync = syncState();
+  const connected = [s?.hasToken.jira && "Jira", s?.hasToken.gitlab && "GitLab"].filter(Boolean).join(" · ");
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="8" fill="#15171C" />
-      <rect x="6" y="6" width="9" height="9" rx="2" fill="#2F6BFF" />
-      <rect x="17" y="6" width="9" height="9" rx="2" fill="#E2621F" />
-      <rect x="6" y="17" width="9" height="9" rx="2" fill="#0E8F86" />
-      <rect x="17" y="17" width="9" height="9" rx="2" fill="#12A06A" />
-    </svg>
+    <aside class="side" data-tauri-drag-region>
+      <div class="brand" data-tauri-drag-region>
+        <img src="/logo.svg" alt="" />
+        <div>
+          <b>TG Dock</b>
+          <small>Developer Workflow Hub</small>
+        </div>
+      </div>
+      {NAV.map((n) => {
+        const c = counts[n.id];
+        return (
+          <button key={n.id} class={`nav ${current === n.id ? "on" : ""}`} aria-current={current === n.id ? "page" : undefined} onClick={() => navigate(n.id)}>
+            <span class="ico">
+              <Glyph name={n.glyph} size={20} />
+            </span>
+            {n.label}
+            {c ? <span class={`n ${HOT[n.id] ? "hot" : ""}`}>{c}</span> : null}
+          </button>
+        );
+      })}
+      <div class="grow" />
+      <button class="me" onClick={onMenu} aria-haspopup="menu">
+        <div class="avatar">{(who.name ?? who.username ?? "?").slice(0, 1).toUpperCase()}</div>
+        <div style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
+          <b class="ellipsis">{who.name ?? "TG Dock"}</b>
+          <small>{who.username ? `@${who.username}` : "Not signed in"}</small>
+        </div>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#667085" stroke-width="2" aria-hidden="true">
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </button>
+      <div class={`conn ${sync.error ? "bad" : connected ? "" : "off"}`}>
+        <span class="dot" />
+        <span>
+          {sync.error ? "Some sources failed to sync" : connected ? `Connected to ${connected}` : "Not connected yet"}
+          {sync.latest && (
+            <>
+              <br />
+              <span class="conn-sub">synced {relativeTime(sync.latest)}</span>
+            </>
+          )}
+        </span>
+      </div>
+    </aside>
   );
 }
 
-export function Rail() {
-  const counts = railCounts.value;
+function Clock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 15_000);
+    return () => clearInterval(id);
+  }, []);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return (
+    <div class="clock" title="Time on this machine">
+      <b>
+        {p(now.getHours())}:{p(now.getMinutes())}
+      </b>
+      <small>{now.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}</small>
+    </div>
+  );
+}
+
+export function Top() {
+  useTick();
+  const sync = syncState();
+  const loading = sync.loading;
   const current = screen.value;
   return (
-    <nav class="rail" aria-label="Màn hình">
-      <div class="rail-brand" data-tauri-drag-region>
-        <Logo />
-        <span class="rail-name">TG Dock</span>
+    <div class="top" data-tauri-drag-region>
+      <div class="top-l">
+        <span class={`dot ${sync.error ? "err" : loading ? "load" : ""}`} />
+        {loading ? "Syncing…" : sync.error ? "Sync failed for some sources" : sync.latest ? `Synced ${relativeTime(sync.latest)}` : "Not synced yet"}
       </div>
-      <button class="rail-search" onClick={() => (paletteOpen.value = true)}>
-        <Icon name="search" size={14} />
-        <span class="grow min0 ellipsis">Tìm task, MR, lệnh…</span>
+      <button class="search" onClick={() => (paletteOpen.value = true)} aria-label="Search">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path d="M20 20l-3.5-3.5" />
+        </svg>
+        <span>Search tasks, MRs, commands…</span>
         <kbd>{shortcut("K")}</kbd>
       </button>
-      <ul class="rail-list">
-        {SCREENS.map((s, i) => (
-          <li key={s.id}>
-            <button
-              class={`rail-item ${current === s.id ? "active" : ""}`}
-              style={{ "--rail-color": `var(--tp-rail-${s.id})` }}
-              aria-current={current === s.id ? "page" : undefined}
-              title={`${s.label} (${shortcut(String(i + 1))})`}
-              onClick={() => navigate(s.id)}
-            >
-              <Icon name={RAIL_ICON[s.id]} size={16} class="rail-icon" />
-              <span class="grow">{s.label}</span>
-              {counts[s.id] ? <span class="rail-count">{counts[s.id]}</span> : null}
-            </button>
-          </li>
-        ))}
-        <li class="rail-sep" />
-        <li>
-          <button class={`rail-item ${current === "settings" ? "active" : ""}`} onClick={() => navigate("settings")}>
-            <Icon name="gear" size={16} class="rail-icon" />
-            <span class="grow">Cài đặt</span>
+      <div class="top-r">
+        <Clock />
+        <button class="iconbtn" aria-label="Refresh" title={`Refresh (${shortcut("R")})`} disabled={loading} onClick={() => void refresh(sourcesOf(current))}>
+          <svg class={loading ? "spin" : ""} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" />
+          </svg>
+        </button>
+        <button class="iconbtn" aria-label="Switch light or dark" title="Switch light or dark" onClick={toggleTheme}>
+          <svg class="theme-light-i" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+          </svg>
+          <svg class="theme-dark-i" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+          </svg>
+        </button>
+        <BellButton />
+      </div>
+    </div>
+  );
+}
+
+export function Dock() {
+  const counts = railCounts.value;
+  const current = screen.value;
+  const sprint = board.value?.sprint.data;
+  const tip: Partial<Record<Screen, string>> = {
+    tasks: counts.tasks ? `${counts.tasks} tasks` : undefined,
+    mr: counts.mr ? `${counts.mr} to review` : undefined,
+    sprint: sprint ? `FTE ${formatFte(sprint.totals.fteToDate)}` : undefined,
+    deploy: counts.deploy ? `${counts.deploy} waiting for you` : undefined,
+    review: counts.review ? `${counts.review} comments` : undefined,
+  };
+  return (
+    <nav class="dock" aria-label="Dock">
+      {NAV.map((n) => (
+        <Fragment key={n.id}>
+          {n.id === "settings" && <span class="sep" />}
+          <button class={`dk ${current === n.id ? "on" : ""}`} aria-label={n.label} onClick={() => navigate(n.id)}>
+            <Glyph name={n.glyph} size={n.id === "sprint" ? 32 : 34} />
+            {HOT[n.id] && counts[n.id] ? <span class="cnt">{counts[n.id]}</span> : null}
+            <span class="tip">
+              <b>{n.id === "sprint" && sprint ? sprint.sprint.name : n.label}</b>
+              {tip[n.id] ? ` · ${tip[n.id]}` : ""}
+            </span>
           </button>
-        </li>
-      </ul>
-      <span class="grow" />
-      <RailFooter />
+        </Fragment>
+      ))}
     </nav>
   );
 }
 
-function RailFooter() {
-  useTick();
-  const b = board.value;
-  const sprint = b?.sprint.data;
-  const today = sprint?.days.find((d) => d.isToday);
-  const latest = b
-    ? (["jira", "gitlab", "mr", "sprint", "deploy", "linearb"] as SourceId[])
-        .map((s) => (b[s] as SourceState<unknown>).updatedAt)
-        .filter((x): x is string => !!x)
-        .sort()
-        .pop()
-    : undefined;
+/** A screen's scrolling area and its page header. `pane`: header and the left list stay put. */
+export function Page(props: { title: ComponentChildren; sub?: ComponentChildren; right?: ComponentChildren; pane?: boolean; class?: string; children: ComponentChildren }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!props.pane) return;
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => {
+      const h = el.querySelector<HTMLElement>(".page-h")?.offsetHeight ?? 96;
+      el.style.setProperty("--ph", `${h}px`);
+      el.style.setProperty("--lh", `${el.clientHeight - h - 16 - 120}px`);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [props.pane]);
   return (
-    <div class="rail-footer">
-      {sprint && today && (
-        <div class="card rail-today">
-          <div class="row">
-            <span class="grow muted">Hôm nay</span>
-            <strong>
-              {today.hours.toLocaleString("vi-VN")}h / {sprint.hoursPerDay}h
-            </strong>
-          </div>
-          <div class="bar">
-            <span style={{ width: `${Math.min(100, (today.hours / sprint.hoursPerDay) * 100)}%` }} />
-          </div>
-          <div class="row">
-            <span class="grow muted">FTE sprint</span>
-            <strong>{formatFte(sprint.totals.fteToDate)}</strong>
-          </div>
-        </div>
-      )}
-      <p class="rail-sync small muted">
-        <span class={`dot ${latest ? "dot-ok" : "dot-off"}`} /> {latest ? `Đồng bộ ${relativeTime(latest)}` : "Chưa đồng bộ"}
-      </p>
-    </div>
-  );
-}
-
-/** Where a set of sources stands: loading, error, or the oldest update time. */
-export function SyncPill({ sources, onRefresh }: { sources: SourceId[]; onRefresh: () => void }) {
-  useTick();
-  const b = board.value;
-  const states = b ? sources.map((s) => b[s] as SourceState<unknown>) : [];
-  const loading = states.some((s) => s.status === "loading");
-  const error = states.some((s) => s.status === "error");
-  const times = states.map((s) => s.updatedAt).filter((x): x is string => !!x).sort();
-  const text = loading ? "Đang đồng bộ…" : error ? "Lỗi đồng bộ" : times.length ? `Đã đồng bộ ${relativeTime(times[0])}` : "Chưa đồng bộ";
-  return (
-    <div class="sync">
-      <span class={`sync-pill ${error ? "err" : ""}`} role="status">
-        <span class={`dot ${loading ? "dot-load" : error ? "dot-err" : times.length ? "dot-ok" : "dot-off"}`} />
-        {text}
-      </span>
-      <button class="icon-btn bordered" title={`Làm mới (${shortcut("R")})`} aria-label="Làm mới" onClick={onRefresh} disabled={loading}>
-        <Icon name="refresh" size={15} class={loading ? "spin" : ""} />
-      </button>
-    </div>
-  );
-}
-
-export function Header(props: { title: string; subtitle?: ComponentChildren; right?: ComponentChildren; tabs?: ComponentChildren; tabsRight?: ComponentChildren }) {
-  return (
-    <header class="header">
-      <div class="header-top" data-tauri-drag-region>
-        <div class="grow min0">
+    <div ref={ref} class={`scroll screen ${props.pane ? "pane" : ""} ${props.class ?? ""}`}>
+      <div class="page-h">
+        <div>
           <h1>{props.title}</h1>
-          {props.subtitle && <p class="header-sub">{props.subtitle}</p>}
+          {props.sub && <p>{props.sub}</p>}
         </div>
-        {props.right}
+        <div class="grow" />
+        {props.right && <div class="right">{props.right}</div>}
       </div>
-      {(props.tabs || props.tabsRight) && (
-        <div class="header-tabs">
-          <div class="grow min0">{props.tabs}</div>
-          {props.tabsRight}
-        </div>
-      )}
-    </header>
+      {props.children}
+    </div>
   );
 }
 
@@ -152,28 +232,26 @@ export interface TabDef<T extends string> {
   id: T;
   label: string;
   count?: number;
-  tone?: "warn" | "accent";
 }
 
 export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs: TabDef<T>[]; value: T; onChange: (id: T) => void; label: string }) {
   return (
     <div class="tabs" role="tablist" aria-label={label}>
       {tabs.map((t) => (
-        <button key={t.id} role="tab" aria-selected={t.id === value} class={`tab ${t.id === value ? "active" : ""}`} onClick={() => onChange(t.id)}>
+        <button key={t.id} role="tab" aria-selected={t.id === value} class={`tab ${t.id === value ? "on" : ""}`} onClick={() => onChange(t.id)}>
           {t.label}
-          {t.count !== undefined && <span class={`tab-count ${t.tone ?? ""}`}>{t.count}</span>}
+          {t.count !== undefined && <span class="c">{t.count}</span>}
         </button>
       ))}
     </div>
   );
 }
 
-export function Segmented<T extends string>({ options, value, onChange, label }: { options: { id: T; label: string; icon?: IconName }[]; value: T; onChange: (id: T) => void; label: string }) {
+export function Segmented<T extends string>({ options, value, onChange, label }: { options: { id: T; label: string }[]; value: T; onChange: (id: T) => void; label: string }) {
   return (
-    <div class="segmented" role="radiogroup" aria-label={label}>
+    <div class="seg" role="radiogroup" aria-label={label}>
       {options.map((o) => (
         <button key={o.id} role="radio" aria-checked={o.id === value} class={o.id === value ? "on" : ""} onClick={() => onChange(o.id)}>
-          {o.icon && <Icon name={o.icon} size={14} />}
           {o.label}
         </button>
       ))}
@@ -181,12 +259,18 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
   );
 }
 
+export const CloseIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+    <path d="M6 6l12 12M18 6L6 18" />
+  </svg>
+);
+
 /** Modal dialog: Esc and the backdrop close it; focus moves inside. */
-export function Dialog(props: { title: string; onClose: () => void; children: ComponentChildren; footer?: ComponentChildren; wide?: boolean }) {
+export function Dialog(props: { title: ComponentChildren; onClose: () => void; children: ComponentChildren; footer?: ComponentChildren; size?: "sm" | "wide"; role?: "dialog" | "alertdialog" }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
-    ref.current?.querySelector<HTMLElement>("input, textarea, button.btn")?.focus();
+    ref.current?.querySelector<HTMLElement>("[data-autofocus], input, textarea, .dlg-f .btn:last-child")?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
@@ -200,18 +284,51 @@ export function Dialog(props: { title: string; onClose: () => void; children: Co
     };
   }, []);
   return (
-    <div class="overlay" onClick={(e) => e.target === e.currentTarget && props.onClose()}>
-      <div class={`dialog ${props.wide ? "wide" : ""}`} role="dialog" aria-modal="true" aria-label={props.title} ref={ref}>
-        <div class="dialog-head">
+    <div class="dlg-bg" onClick={(e) => e.target === e.currentTarget && props.onClose()}>
+      <div class={`dlg ${props.size ?? ""}`} role={props.role ?? "dialog"} aria-modal="true" ref={ref}>
+        <div class="dlg-h">
           <h2>{props.title}</h2>
-          <button class="icon-btn" aria-label="Đóng" onClick={props.onClose}>
-            <Icon name="close" size={14} />
+          <button class="ibtn" aria-label="Close" onClick={props.onClose}>
+            <CloseIcon />
           </button>
         </div>
-        <div class="dialog-body">{props.children}</div>
-        {props.footer && <div class="dialog-foot">{props.footer}</div>}
+        <div class="dlg-b">{props.children}</div>
+        {props.footer && <div class="dlg-f">{props.footer}</div>}
       </div>
     </div>
+  );
+}
+
+/** "Remove X?" with one sentence on what happens; the action button says the verb only. */
+export function ConfirmDialog(props: { title: string; body: ComponentChildren; action: string; danger?: boolean; onConfirm: () => void; onClose: () => void }) {
+  return (
+    <Dialog
+      title={props.title}
+      size="sm"
+      role="alertdialog"
+      onClose={props.onClose}
+      footer={
+        <>
+          <button class="btn ghost sm" onClick={props.onClose}>
+            Cancel
+          </button>
+          <button class={`btn sm ${props.danger ? "red" : ""}`} data-autofocus onClick={props.onConfirm}>
+            {props.action}
+          </button>
+        </>
+      }
+    >
+      <div class="del-b">
+        {props.danger && (
+          <span class="del-i">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#e5372b" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />
+            </svg>
+          </span>
+        )}
+        <p>{props.body}</p>
+      </div>
+    </Dialog>
   );
 }
 
@@ -219,8 +336,16 @@ export function Toasts() {
   return (
     <div class="toasts" aria-live="polite">
       {toasts.value.map((t) => (
-        <div key={t.id} class={`toast ${t.kind}`}>
-          <Icon name={t.kind === "error" ? "cross" : t.kind === "ok" ? "check" : "circle"} size={14} />
+        <div key={t.id} class={`toast show ${t.kind}`} role="status">
+          {t.kind === "error" ? (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ff8f86" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          ) : (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5fe3a1" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+              <path d="M5 12.5l4.5 4.5L19 7.5" />
+            </svg>
+          )}
           {t.text}
         </div>
       ))}

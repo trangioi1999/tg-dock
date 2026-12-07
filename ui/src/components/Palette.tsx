@@ -4,9 +4,10 @@ import { Fragment } from "preact";
 import { useMemo, useState } from "preact/hooks";
 import { filterPalette, type PaletteItem } from "../lib/palette";
 import { shortcut } from "../lib/keys";
-import { board, navigate, paletteOpen, patchSettings, refresh, resolvedTheme, screen, SCREENS, sourcesOf } from "../store";
-import { openExternal } from "./common";
-import { Icon } from "./icons";
+import { board, navigate, paletteOpen, refresh, screen, sourcesOf } from "../store";
+import { openExternal, useAutoFocus } from "./common";
+import { NAV, toggleTheme } from "./layout";
+import { Glyph, type GlyphName } from "./sprite";
 
 /** Ask a screen to show one item (task key, MR, component). */
 export function focusItem(kind: "task" | "mr" | "deploy" | "review", id: string): void {
@@ -14,30 +15,38 @@ export function focusItem(kind: "task" | "mr" | "deploy" | "review", id: string)
   window.dispatchEvent(new CustomEvent("tg-dock:focus", { detail: { kind, id } }));
 }
 
-function buildItems(): { items: PaletteItem[]; run: Map<string, () => void> } {
+const GROUP_GLYPH: Record<string, GlyphName> = { Tasks: "jira", "Merge requests": "lab", Deploy: "rocket" };
+
+function buildItems(): { items: PaletteItem[]; run: Map<string, () => void>; glyph: Map<string, GlyphName> } {
   const run = new Map<string, () => void>();
+  const glyph = new Map<string, GlyphName>();
   const items: PaletteItem[] = [];
-  const add = (item: PaletteItem, action: () => void) => {
+  const add = (item: PaletteItem, action: () => void, g?: GlyphName) => {
     items.push(item);
     run.set(item.id, action);
+    if (g) glyph.set(item.id, g);
   };
-  SCREENS.forEach((s, i) => add({ id: `screen:${s.id}`, group: "Màn hình", title: s.label, hint: shortcut(String(i + 1)) }, () => navigate(s.id)));
-  add({ id: "screen:settings", group: "Màn hình", title: "Cài đặt", keywords: "settings" }, () => navigate("settings"));
-  add({ id: "cmd:refresh", group: "Lệnh", title: "Làm mới màn hiện tại", hint: shortcut("R"), keywords: "refresh reload tai lai" }, () => void refresh(sourcesOf(screen.value)));
-  add({ id: "cmd:theme", group: "Lệnh", title: resolvedTheme.value === "dark" ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối", keywords: "theme dark light toi sang" }, () =>
-    void patchSettings({ "ui.theme": resolvedTheme.value === "dark" ? "light" : "dark" }),
-  );
+  NAV.forEach((n, i) => add({ id: `screen:${n.id}`, group: "Screens", title: n.label, hint: n.id === "settings" ? shortcut(",") : i < 6 ? shortcut(String(i + 1)) : undefined }, () => navigate(n.id), n.glyph));
+  add({ id: "cmd:tag", group: "Commands", title: "Create deploy tag", keywords: "deploy tag release" }, () => navigate("deploy"), "rocket");
+  add({ id: "cmd:fix", group: "Commands", title: "Fix LinearB comments with AI", keywords: "linearb agent claude kiro" }, () => navigate("review"), "bot");
+  add({ id: "cmd:refresh", group: "Commands", title: "Refresh this screen", hint: shortcut("R"), keywords: "refresh reload sync" }, () => void refresh(sourcesOf(screen.value)));
+  add({ id: "cmd:theme", group: "Commands", title: "Switch light or dark", keywords: "theme dark light appearance" }, toggleTheme);
+  add({ id: "cmd:guide", group: "Commands", title: "Run first-run guide", keywords: "setup onboarding welcome" }, () => navigate("onboarding"));
   const b = board.value;
   for (const t of Object.values(b?.jira.data?.issues ?? {})) {
     if (!t) continue;
-    add({ id: `task:${t.key}`, group: "Task", code: t.key, title: t.title, hint: t.status }, () => {
+    add({ id: `task:${t.key}`, group: "Tasks", code: t.key, title: t.title, hint: t.status }, () => {
       navigate("tasks");
       focusItem("task", t.key);
     });
   }
   const mrs = b?.mr.data ? [...b.mr.data.review, ...b.mr.data.assigned, ...b.mr.data.created] : (b?.gitlab.data?.mergeRequests ?? []);
+  const seen = new Set<string>();
   for (const m of mrs) {
-    add({ id: `mr:${m.projectId}:${m.iid}`, group: "Merge Request", code: `!${m.iid}`, title: m.title, hint: m.reference }, () => {
+    const id = `mr:${m.projectId}:${m.iid}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    add({ id, group: "Merge requests", code: `!${m.iid}`, title: m.title, hint: m.author?.name ?? m.reference }, () => {
       if (b?.mr.data) {
         navigate("mr");
         focusItem("mr", `${m.projectId}:${m.iid}`);
@@ -45,18 +54,35 @@ function buildItems(): { items: PaletteItem[]; run: Map<string, () => void> } {
     });
   }
   for (const c of b?.deploy.data?.components ?? []) {
-    add({ id: `deploy:${c.name}`, group: "Deploy", title: c.name, hint: c.project, code: c.latestTag ?? undefined }, () => {
+    add({ id: `deploy:${c.name}`, group: "Deploy", title: c.name, hint: c.latestTag ?? c.project }, () => {
       navigate("deploy");
       focusItem("deploy", c.name);
     });
   }
-  return { items, run };
+  return { items, run, glyph };
 }
+
+const MoonIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+    <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+  </svg>
+);
+const BoltIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="#f79009" aria-hidden="true">
+    <path d="M13 2L4 14h7l-1 8 9-12h-7z" />
+  </svg>
+);
+const RefreshIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+    <path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" />
+  </svg>
+);
 
 export function Palette() {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
-  const { items, run } = useMemo(buildItems, [board.value]);
+  const inputRef = useAutoFocus<HTMLInputElement>();
+  const { items, run, glyph } = useMemo(buildItems, [board.value]);
   const shown = useMemo(() => filterPalette(items, query), [items, query]);
   const close = () => (paletteOpen.value = false);
   const choose = (item: PaletteItem | undefined) => {
@@ -81,46 +107,52 @@ export function Palette() {
   };
   let lastGroup = "";
   return (
-    <div class="overlay" onClick={(e) => e.target === e.currentTarget && close()}>
-      <div class="palette" role="dialog" aria-modal="true" aria-label="Bảng lệnh">
-        <div class="palette-input">
-          <Icon name="search" size={16} class="muted" />
+    <div class="pal-bg" onClick={(e) => e.target === e.currentTarget && close()}>
+      <div class="pal" role="dialog" aria-modal="true" aria-label="Command palette">
+        <label class="pal-in">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="M20 20l-3.5-3.5" />
+          </svg>
           <input
-            autoFocus
+            ref={inputRef}
             value={query}
-            placeholder="Tìm task, MR, thành phần deploy, lệnh…"
-            aria-label="Tìm"
+            placeholder="Search tasks, MRs, commands…"
+            aria-label="Search"
             onInput={(e) => {
               setQuery((e.target as HTMLInputElement).value);
               setActive(0);
             }}
             onKeyDown={onKey}
           />
-          <kbd>Esc</kbd>
-        </div>
-        <ul class="palette-list" role="listbox">
-          {shown.length === 0 && <li class="empty small">Không tìm thấy gì.</li>}
+          <kbd>esc</kbd>
+        </label>
+        <div class="pal-list" role="listbox">
+          {shown.length === 0 && <div class="pal-empty">Nothing matches</div>}
           {shown.map((item, i) => {
-            const head = item.group !== lastGroup ? <li class="palette-group">{item.group}</li> : null;
+            const head = item.group !== lastGroup ? <div class="pal-g">{item.group}</div> : null;
             lastGroup = item.group;
+            const g = glyph.get(item.id) ?? GROUP_GLYPH[item.group];
             return (
               <Fragment key={item.id}>
                 {head}
-                <li
+                <button
                   role="option"
                   aria-selected={i === active}
-                  class={`palette-item ${i === active ? "active" : ""}`}
+                  class={`pal-i ${i === active ? "sel" : ""}`}
                   onMouseEnter={() => setActive(i)}
                   onClick={() => choose(item)}
                 >
-                  {item.code && <span class="mono muted">{item.code}</span>}
-                  <span class="grow ellipsis">{item.title}</span>
-                  {item.hint && <span class="small muted ellipsis">{item.hint}</span>}
-                </li>
+                  <span class="ico">{g ? <Glyph name={g} size={16} /> : item.id === "cmd:theme" ? <MoonIcon /> : item.id === "cmd:guide" ? <BoltIcon /> : <RefreshIcon />}</span>
+                  <span class="tx">
+                    {item.code && <span class="code">{item.code}</span>} {item.title}
+                    {item.hint && <small>{item.hint}</small>}
+                  </span>
+                </button>
               </Fragment>
             );
           })}
-        </ul>
+        </div>
       </div>
     </div>
   );

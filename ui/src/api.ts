@@ -47,6 +47,7 @@ export interface Commands {
   mr_detail: [{ projectId: number; iid: number }, MrDetail];
   mr_approve: [{ projectId: number; iid: number; sha: string; comment: string | null }, null];
   mr_unapprove: [{ projectId: number; iid: number }, null];
+  mr_merge: [{ projectId: number; iid: number; sha: string; squash: boolean; removeSourceBranch: boolean }, null];
   mr_reply: [{ projectId: number; iid: number; discussionId: string; body: string }, null];
   mr_comment: [{ projectId: number; iid: number; body: string }, null];
   mr_resolve: [{ projectId: number; iid: number; discussionId: string }, null];
@@ -124,6 +125,7 @@ export const api = {
   mrDetail: (projectId: number, iid: number) => call("mr_detail", { projectId, iid }),
   mrApprove: (projectId: number, iid: number, sha: string, comment: string | null) => call("mr_approve", { projectId, iid, sha, comment }),
   mrUnapprove: (projectId: number, iid: number) => call("mr_unapprove", { projectId, iid }),
+  mrMerge: (projectId: number, iid: number, sha: string, squash: boolean, removeSourceBranch: boolean) => call("mr_merge", { projectId, iid, sha, squash, removeSourceBranch }),
   mrReply: (projectId: number, iid: number, discussionId: string, body: string) => call("mr_reply", { projectId, iid, discussionId, body }),
   mrComment: (projectId: number, iid: number, body: string) => call("mr_comment", { projectId, iid, body }),
   mrResolve: (projectId: number, iid: number, discussionId: string) => call("mr_resolve", { projectId, iid, discussionId }),

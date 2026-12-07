@@ -1,41 +1,41 @@
-// "Deploy": every component's latest tag, the tag a branch would get next, and the tag pipeline's
-// stages. Pick components (one by one, a group, a saved set) and create their tags in one go;
-// run the next manual job or retry a failed one. Every write is planned from GitLab first.
+// Deploy: every component's latest tag, the tag a branch would get next, and the tag pipeline as
+// a workflow (stage chips, expandable to a canvas of jobs). Pick components (one by one, a group,
+// a saved set) and create their tags in one go; run the next manual job or retry a failed one.
+// Every write is planned from GitLab first.
 
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { Fragment } from "preact";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api, asUiError } from "../api";
 import type { BatchTagPlan } from "../bindings/BatchTagPlan";
 import type { Bump } from "../bindings/Bump";
 import type { DeployComponent } from "../bindings/DeployComponent";
 import type { DeployData } from "../bindings/DeployData";
+import type { DeployJob } from "../bindings/DeployJob";
 import type { DeployStage } from "../bindings/DeployStage";
+import type { PipelineStatus } from "../bindings/PipelineStatus";
 import type { TagResult } from "../bindings/TagResult";
 import type { TagWatch } from "../bindings/TagWatch";
-import { EmptyBox, SourceView, copyText, goSettings, useFocusRequest, usePersistentState } from "../components/common";
-import { Icon, type IconName } from "../components/icons";
-import { Dialog, Header, Segmented, SyncPill } from "../components/layout";
+import { EmptyBox, SourceView, copyText, goSettings, openExternal, useFocusRequest, usePersistentState } from "../components/common";
+import { Dialog, Page, Segmented } from "../components/layout";
+import { CompIcon } from "../components/CompIcon";
+import { Glyph } from "../components/sprite";
 import { on } from "../events";
-import {
-  actionLabel,
-  aheadOf,
-  applyFilter,
-  canTag,
-  filterCounts,
-  groupsOf,
-  keepSelectable,
-  nextAction,
-  nextTag,
-  pipelineLine,
-  quickPicks,
-  type DeployFilter,
-} from "../lib/deploy";
+import { clockTime } from "../lib/format";
+import { actionLabel, aheadOf, applyFilter, canTag, hasNew, filterCounts, groupsOf, keepSelectable, nextAction, flowStages, jobElapsed, nextTag, pipelineLine, quickPicks, tagVersion, type DeployFilter } from "../lib/deploy";
 import { board, refresh, settings, toast } from "../store";
-
-const ICONS: IconName[] = ["box", "card", "cloud", "server", "database", "shield", "bolt", "globe", "lock"];
-const STAGE_ICON: Record<string, IconName> = { success: "check", failed: "cross", running: "running", pending: "clock", manual: "play", canceled: "slash", skipped: "slash" };
 
 function reload() {
   refresh(["deploy"]).catch((e) => toast(asUiError(e).message, "error"));
+}
+
+/** Pipeline status → workflow node class. */
+function st(s: PipelineStatus): "ok" | "run" | "fail" | "manual" | "wait" | "skip" {
+  if (s === "success") return "ok";
+  if (s === "running") return "run";
+  if (s === "failed") return "fail";
+  if (s === "manual") return "manual";
+  if (s === "skipped" || s === "canceled") return "skip";
+  return "wait";
 }
 
 export function Deploy() {
@@ -46,41 +46,35 @@ export function Deploy() {
   const from = branches.includes(branch) ? branch : (branches[0] ?? "develop");
   const list = data?.components ?? [];
   const ahead = list.filter((c) => canTag(c, from)).length;
-  const subtitle = data
-    ? `${list.length} thành phần · ${groupsOf(list).length} nhóm · ${ahead} có commit mới trên ${from}`
-    : "Tạo tag deploy và theo dõi pipeline của tag";
+  const sub = data ? `${list.length} components · ${groupsOf(list).length} groups · ${ahead} with new commits on ${from}` : "Create deploy tags and follow their pipelines";
   const current = list.filter((c) => c.latestTag).map((c) => c.latestTag!);
 
   return (
-    <>
-      <Header
-        title="Deploy"
-        subtitle={subtitle}
-        right={
-          <div class="row">
-            <button class="btn secondary" disabled={!current.length} onClick={() => copyText(current.join("\n"))}>
-              <Icon name="copy" size={14} /> Copy tag hiện tại
-            </button>
-            <SyncPill sources={["deploy"]} onRefresh={reload} />
-          </div>
-        }
-      />
-      <div class="content">
-        <SourceView state={b?.deploy} title="thành phần deploy" tokenTab="gitlab" onRetry={reload}>
-          {(d: DeployData) =>
-            d.components.length === 0 ? (
-              <EmptyBox icon="rocket" title="Chưa có thành phần deploy nào.">
-                <button class="btn secondary" onClick={() => goSettings("deploy")}>
-                  Thêm trong Cài đặt
+    <Page
+      title="Deploy"
+      sub={sub}
+      right={
+        <button class="btn ghost sm" disabled={!current.length} onClick={() => copyText(current.join(" "))}>
+          Copy all current tags
+        </button>
+      }
+    >
+      <SourceView state={b?.deploy} title="deploy components" tokenTab="gitlab" onRetry={reload}>
+        {(d: DeployData) =>
+          d.components.length === 0 ? (
+            <div class="card">
+              <EmptyBox icon="rocket" title="No deploy components yet">
+                <button class="btn ghost sm" onClick={() => goSettings("deploy")}>
+                  Add them in Settings
                 </button>
               </EmptyBox>
-            ) : (
-              <DeployBody list={d.components} branches={branches} branch={from} onBranch={setBranch} />
-            )
-          }
-        </SourceView>
-      </div>
-    </>
+            </div>
+          ) : (
+            <DeployBody list={d.components} branches={branches} branch={from} onBranch={setBranch} />
+          )
+        }
+      </SourceView>
+    </Page>
   );
 }
 
@@ -90,7 +84,7 @@ function DeployBody({ list, branches, branch, onBranch }: { list: DeployComponen
   const [filter, setFilter] = usePersistentState<DeployFilter>("deploy.filter", "all");
   const [query, setQuery] = useState("");
   const [picked, setPicked] = usePersistentState<string[]>("deploy.selected", []);
-  const [collapsed, setCollapsed] = usePersistentState<Record<string, boolean>>("deploy.collapsed", {});
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [focus, setFocus] = useState<string | null>(null);
   const [batch, setBatch] = useState<{ planId: string; plan: BatchTagPlan } | null>(null);
   const [results, setResults] = useState<TagResult[] | null>(null);
@@ -102,7 +96,8 @@ function DeployBody({ list, branches, branch, onBranch }: { list: DeployComponen
     setQuery("");
     setFilter("all");
     setFocus(name);
-    setTimeout(() => document.getElementById(`dep-${name}`)?.scrollIntoView({ block: "center" }), 50);
+    setExpanded((x) => ({ ...x, [name]: true }));
+    setTimeout(() => document.getElementById(`dep-${name}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 60);
   });
 
   const selected = useMemo(() => keepSelectable(list, picked, branch), [list, picked, branch]);
@@ -113,7 +108,7 @@ function DeployBody({ list, branches, branch, onBranch }: { list: DeployComponen
   const toggle = (names: string[], on: boolean) => setPicked(on ? [...new Set([...selected, ...names])] : selected.filter((n) => !names.includes(n)));
   const taggableShown = shown.filter((c) => canTag(c, branch)).map((c) => c.name);
   const allOn = taggableShown.length > 0 && taggableShown.every((n) => selected.includes(n));
-  const newTags = selected.map((n) => nextTag(list.find((c) => c.name === n)!, bump));
+  const newTags = selected.map((n) => ({ name: n, tag: nextTag(list.find((c) => c.name === n)!, bump) }));
 
   const create = async () => {
     setBusy(true);
@@ -151,142 +146,141 @@ function DeployBody({ list, branches, branch, onBranch }: { list: DeployComponen
     }
   };
 
+  const FILTERS: [DeployFilter, string][] = [
+    ["all", "All"],
+    ["ahead", "New commits"],
+    ["selected", "Selected"],
+    ["failed", "Pipeline failed"],
+  ];
+
   return (
-    <div class="page stack-16 deploy-page">
-      <section class="card deploy-tools" aria-label="Lọc và chọn">
-        <div class="row wrap">
-          <div class="search-box deploy-search">
-            <Icon name="search" size={14} class="muted" />
-            <input class="bare" type="search" placeholder="Tìm thành phần hoặc repo…" aria-label="Tìm thành phần" value={query} onInput={(e) => setQuery(e.currentTarget.value)} />
-          </div>
-          <div class="row filter-pills" role="radiogroup" aria-label="Lọc">
-            {(
-              [
-                ["all", "Tất cả"],
-                ["ahead", "Có commit mới"],
-                ["selected", "Đang chọn"],
-                ["failed", "Pipeline lỗi"],
-              ] as [DeployFilter, string][]
-            ).map(([id, label]) => (
-              <button key={id} role="radio" aria-checked={filter === id} class={`fpill ${filter === id ? "on" : ""}`} onClick={() => setFilter(id)}>
-                {label} <span class={`fpill-n ${id === "failed" && counts.failed ? "error-fg" : ""}`}>{counts[id]}</span>
-              </button>
-            ))}
-          </div>
-          <span class="grow" />
-          <span class="small muted">Từ nhánh</span>
-          <Segmented<string> label="Từ nhánh" value={branch} onChange={onBranch} options={branches.map((b) => ({ id: b, label: b }))} />
-          <span class="small muted">Tăng</span>
-          <Segmented<Bump>
-            label="Tăng phiên bản"
-            value={bump}
-            onChange={setBump}
-            options={[
-              { id: "patch", label: "patch" },
-              { id: "minor", label: "minor" },
-              { id: "major", label: "major" },
-            ]}
-          />
+    <>
+      <div class="card enter" style={{ padding: "16px", display: "flex", flexDirection: "column", gap: "12px" }}>
+        <div class="filters">
+          <label class="search" style={{ width: "260px", height: "36px" }}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="M20 20l-3.5-3.5" />
+            </svg>
+            <input placeholder="Search components or repos" aria-label="Search components" value={query} onInput={(e) => setQuery(e.currentTarget.value)} />
+          </label>
+          {FILTERS.map(([id, label]) => (
+            <button key={id} class={`chip-btn ${filter === id ? "on" : ""}`} aria-pressed={filter === id} onClick={() => setFilter(id)}>
+              {label}{" "}
+              <span class="c" style={id === "failed" && counts.failed && filter !== id ? { color: "#b42318" } : undefined}>
+                {counts[id]}
+              </span>
+            </button>
+          ))}
+          <span style={{ flex: 1 }} />
+          {branches.length > 1 && (
+            <span style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
+              <span class="time">From branch</span>
+              <Segmented<string> label="From branch" value={branch} onChange={onBranch} options={branches.map((b) => ({ id: b, label: b }))} />
+            </span>
+          )}
         </div>
-        <div class="row wrap">
-          <span class="small muted">Chọn nhanh</span>
+        <div class="filters">
+          <span class="time">Quick pick</span>
           {picks.map((p) => (
-            <button key={p.id} class="chip toggle" title={p.names.join(", ")} onClick={() => setPicked(p.names)}>
+            <button key={p.id} class="chip-btn" title={p.names.join(", ")} onClick={() => setPicked(p.names)}>
               {p.label} · {p.names.length}
             </button>
           ))}
-          <button class="chip add" disabled={!selected.length} onClick={() => setSavePreset(true)}>
-            + Lưu lựa chọn thành bộ
-          </button>
-          <span class="grow" />
-          <span class="small muted row">
-            <Icon name="circle" size={12} /> Tag mới = tag lớn nhất + 1 · chỉ chọn được thành phần có commit mới
+          {selected.length > 0 && (
+            <button class="chip-btn" onClick={() => setSavePreset(true)}>
+              + Save selection
+            </button>
+          )}
+          <span style={{ flex: 1 }} />
+          <span style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
+            <span class="time">Bump</span>
+            <Segmented<Bump>
+              label="Version bump"
+              value={bump}
+              onChange={setBump}
+              options={[
+                { id: "patch", label: "patch" },
+                { id: "minor", label: "minor" },
+                { id: "major", label: "major" },
+              ]}
+            />
           </span>
         </div>
-      </section>
+      </div>
 
-      <section class="card deploy-table" aria-label="Thành phần deploy">
-        <div class="dt-row dt-head small muted">
+      <div class="card enter" style={{ padding: 0, marginTop: "16px", overflow: "hidden" }}>
+        <div class="drow head">
           <span>
-            <input type="checkbox" aria-label="Chọn tất cả" checked={allOn} disabled={!taggableShown.length} onChange={() => toggle(taggableShown, !allOn)} />
+            <input type="checkbox" aria-label="Select all" checked={allOn} disabled={!taggableShown.length} onChange={() => toggle(taggableShown, !allOn)} />
           </span>
-          <span>Thành phần</span>
-          <span>Tag hiện tại → tag mới</span>
-          <span>Commit mới</span>
-          <span>Pipeline của tag hiện tại</span>
+          <span>Component</span>
+          <span>Current tag → new tag</span>
+          <span>New commits</span>
+          <span>Pipeline of current tag</span>
+          <span />
         </div>
-        {shown.length === 0 && <EmptyBox icon="search" title="Không có thành phần nào khớp bộ lọc." />}
+        {shown.length === 0 && <EmptyBox icon="search" title="No components match this filter" />}
         {groups.map((g) => {
           const names = g.items.filter((c) => canTag(c, branch)).map((c) => c.name);
-          const on = names.length > 0 && names.every((n) => selected.includes(n));
-          const chosen = g.items.filter((c) => selected.includes(c.name)).length;
-          const open = !collapsed[g.id];
+          const gOn = names.length > 0 && names.every((n) => selected.includes(n));
           return (
-            <div key={g.id} role="group" aria-label={g.label}>
-              <div class="dt-row dt-group">
-                <span>
-                  <input type="checkbox" aria-label={`Chọn nhóm ${g.label}`} checked={on} disabled={!names.length} onChange={() => toggle(names, !on)} />
-                </span>
-                <button class="link-plain row dt-group-title" aria-expanded={open} onClick={() => setCollapsed({ ...collapsed, [g.id]: open })}>
-                  <Icon name={open ? "chevronDown" : "chevronRight"} size={13} class="muted" />
-                  <strong>{g.label}</strong>
-                  <span class="mono small muted">{g.id}</span>
-                  <span class="small muted">
-                    · {g.items.length} thành phần · {names.length} có commit mới{chosen ? ` · đã chọn ${chosen}` : ""}
+            <Fragment key={g.id}>
+              {groups.length > 1 || g.items.length > 1 ? (
+                <div class="drow group">
+                  <span>
+                    <input type="checkbox" aria-label={`Select group ${g.label}`} checked={gOn} disabled={!names.length} onChange={() => toggle(names, !gOn)} />
                   </span>
-                </button>
-              </div>
-              {open &&
-                g.items.map((c) => (
-                  <ComponentRow
-                    key={c.name}
-                    c={c}
-                    branch={branch}
-                    bump={bump}
-                    selected={selected.includes(c.name)}
-                    focused={focus === c.name}
-                    watch={watches[c.name]}
-                    onToggle={() => toggle([c.name], !selected.includes(c.name))}
-                  />
-                ))}
-            </div>
+                  <span>
+                    {g.label} <span class="code">{g.id}</span>
+                  </span>
+                  <span class="time" style={{ gridColumn: "span 4" }}>
+                    {g.items.length} {g.items.length === 1 ? "component" : "components"} · {names.length} with new commits
+                  </span>
+                </div>
+              ) : null}
+              {g.items.map((c) => (
+                <ComponentRow
+                  key={c.name}
+                  c={c}
+                  branch={branch}
+                  bump={bump}
+                  selected={selected.includes(c.name)}
+                  focused={focus === c.name}
+                  open={!!expanded[c.name]}
+                  onOpen={() => setExpanded({ ...expanded, [c.name]: !expanded[c.name] })}
+                  watch={watches[c.name]}
+                  onToggle={() => toggle([c.name], !selected.includes(c.name))}
+                />
+              ))}
+            </Fragment>
           );
         })}
-      </section>
+      </div>
 
       {selected.length > 0 && (
-        <div class="card deploy-bar" role="region" aria-label="Thao tác với lựa chọn">
-          <div class="grow min0 stack-8">
-            <div>
-              <strong>Đã chọn {selected.length} thành phần</strong>{" "}
-              <span class="small muted">
-                từ {branch} · tăng {bump}
-              </span>
-            </div>
-            <div class="row wrap">
-              {newTags.map((t) => (
-                <span key={t} class="tag-chip new">
-                  {t}
-                </span>
-              ))}
-            </div>
-          </div>
-          <button class="btn ghost" onClick={() => setPicked([])}>
-            Bỏ chọn
+        <div class="bar-float" role="region" aria-label="Selected components">
+          <b>{selected.length} selected</b>
+          <span class="time">
+            {newTags.map((t) => `${t.name} ${tagVersion(t.tag)}`).join(" · ")} · from {branch}
+          </span>
+          <span style={{ flex: 1 }} />
+          <button class="btn ghost sm" onClick={() => setPicked([])}>
+            Clear
           </button>
-          <button class="btn secondary" onClick={() => copyText(newTags.join("\n"))}>
-            <Icon name="copy" size={14} /> Copy {selected.length} tag
+          <button class="btn ghost sm" onClick={() => copyText(newTags.map((t) => t.tag).join(" "))}>
+            Copy tags
           </button>
-          <button class="btn" disabled={busy} onClick={create}>
-            {busy ? "Đang kiểm tra…" : `Tạo ${selected.length} tag…`}
+          <button class="btn sm" disabled={busy} onClick={create}>
+            <Glyph name="rocket" size={16} />
+            {busy ? "Checking…" : `Create ${selected.length} ${selected.length === 1 ? "tag" : "tags"}`}
           </button>
         </div>
       )}
-
-      {batch && <BatchDialog batch={batch} busy={busy} onClose={() => setBatch(null)} onConfirm={runBatch} />}
+      {batch && <BatchDialog batch={batch} redeploy={list.filter((c) => !hasNew(c, batch.plan.branch)).map((c) => c.name)} busy={busy} onClose={() => setBatch(null)} onConfirm={runBatch} />}
       {results && <ResultsDialog results={results} watches={watches} onClose={() => setResults(null)} />}
       {savePreset && <SavePresetDialog names={selected} onClose={() => setSavePreset(false)} />}
-    </div>
+    </>
   );
 }
 
@@ -297,62 +291,78 @@ function useWatches(): Record<string, TagWatch> {
     let off: (() => void) | undefined;
     on("deploy://watch", (w) => {
       setWatches((prev) => ({ ...prev, [w.component]: w }));
-      if (w.done && w.pipeline?.status === "failed") toast(`Pipeline của ${w.tag} lỗi`, "error");
-      else if (w.done && w.pipeline?.status === "success") toast(`Pipeline của ${w.tag} đã chạy xong`, "ok");
-      else if (w.timedOut) toast(`Sau 15 phút pipeline của ${w.tag} vẫn chưa xong`, "info");
+      if (w.done && w.pipeline?.status === "failed") toast(`Pipeline of ${w.tag} failed`, "error");
+      else if (w.done && w.pipeline?.status === "success") toast(`Pipeline of ${w.tag} finished`, "ok");
+      else if (w.timedOut) toast(`Pipeline of ${w.tag} is still running after 15 minutes`, "info");
     }).then((u) => (off = u));
     return () => off?.();
   }, []);
   return watches;
 }
 
-function CompIcon({ c }: { c: DeployComponent }) {
-  const name = (ICONS as string[]).includes(c.icon) ? (c.icon as IconName) : "box";
-  return (
-    <span class="comp-icon" style={{ color: c.color, background: `color-mix(in srgb, ${c.color} 12%, transparent)` }} aria-hidden="true">
-      <Icon name={name} size={16} />
-    </span>
-  );
-}
+const CopyIcon = () => (
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+    <rect x="8" y="8" width="12" height="12" rx="2.5" />
+    <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
+  </svg>
+);
 
-function TagChip({ tag, kind }: { tag: string; kind?: "new" }) {
+function TagChip({ tag, label, isNew }: { tag: string; label?: string; isNew?: boolean }) {
+  const [done, setDone] = useState(false);
   return (
-    <span class={`tag-chip ${kind ?? ""}`}>
-      {tag}
-      <button class="tag-copy" aria-label={`Copy ${tag}`} title="Copy" onClick={() => copyText(tag)}>
-        <Icon name="copy" size={11} />
+    <span class={`tagc ${isNew ? "new" : ""}`}>
+      {label ?? tag}
+      <button
+        class={`cp ${done ? "done" : ""}`}
+        aria-label={`Copy ${tag}`}
+        title="Copy"
+        onClick={() => {
+          void copyText(tag);
+          setDone(true);
+          setTimeout(() => setDone(false), 1200);
+        }}
+      >
+        <CopyIcon />
       </button>
     </span>
   );
 }
 
-function StageChips({ stages }: { stages: DeployStage[] }) {
+function StageFlow({ stages }: { stages: DeployStage[] }) {
   return (
-    <span class="row wrap stage-chips">
-      {stages.map((s) => (
-        <span key={s.name} class={`stage-chip s-${s.status}`} title={`${s.name}: ${s.status}`}>
-          <Icon name={STAGE_ICON[s.status] ?? "dashed"} size={11} class={s.status === "running" ? "spin" : ""} />
-          {s.name}
-        </span>
-      ))}
+    <span class="wf">
+      {flowStages(stages).map((s, i) => {
+        const k = st(s.status);
+        return (
+          <Fragment key={s.label}>
+            {i > 0 && <i class={`we ${k === "ok" ? "ok" : k === "fail" ? "fail" : k === "run" ? "run" : ""}`} />}
+            <span class={`wn ${k === "skip" ? "wait" : k}`} title={`${s.label}: ${s.status}`}>
+              {k === "manual" ? `▸ ${s.label}` : s.label}
+            </span>
+          </Fragment>
+        );
+      })}
     </span>
   );
 }
 
-function ComponentRow(props: { c: DeployComponent; branch: string; bump: Bump; selected: boolean; focused: boolean; watch?: TagWatch; onToggle: () => void }) {
+function ComponentRow(props: { c: DeployComponent; branch: string; bump: Bump; selected: boolean; focused: boolean; open: boolean; onOpen: () => void; watch?: TagWatch; onToggle: () => void }) {
   const { c, branch, watch } = props;
   const taggable = canTag(c, branch);
   const n = aheadOf(c, branch);
   const head = c.branches.find((b) => b.name === branch);
   const action = nextAction(c.stages);
   const [running, setRunning] = useState(false);
+  const failed = c.stages?.some((s) => s.status === "failed");
+  // Nothing new: the next tag only shows once picked, as a redeploy of the same commit.
+  const next = taggable && ((n ?? 0) > 0 || props.selected) ? nextTag(c, props.bump) : undefined;
 
   const run = async () => {
     if (!action) return;
     setRunning(true);
     try {
       const { planId } = await api.deployPlanJob(c.name, action.job.id, action.job.action!);
-      if (await api.deployRunJob(planId)) toast(`Đã ${actionLabel(action).toLowerCase()} cho ${c.name}`, "ok");
+      if (await api.deployRunJob(planId)) toast(`${actionLabel(action)} started for ${c.name}`, "ok");
     } catch (e) {
       toast(asUiError(e).message, "error");
       reload();
@@ -362,95 +372,228 @@ function ComponentRow(props: { c: DeployComponent; branch: string; bump: Bump; s
   };
 
   return (
-    <div id={`dep-${c.name}`} class={`dt-row dt-item ${props.selected ? "on" : ""} ${props.focused ? "focused" : ""}`}>
-      <span>
-        <input
-          type="checkbox"
-          aria-label={`Chọn ${c.name}`}
-          checked={props.selected}
-          disabled={!taggable}
-          title={taggable ? undefined : "Không có commit mới trên nhánh này"}
-          onChange={props.onToggle}
-        />
-      </span>
-      <span class="row min0">
-        <CompIcon c={c} />
-        <span class="min0">
-          <div class="strong">{c.name}</div>
-          <div class="mono small muted ellipsis" title={c.project}>
-            {c.project}
-          </div>
+    <div id={`dep-${c.name}`} class={`dgrp ${props.open ? "open" : ""}`} style={props.focused ? { boxShadow: "inset 3px 0 0 var(--blue)" } : undefined}>
+      <div class="drow">
+        <span>
+          <input type="checkbox" aria-label={`Select ${c.name}`} checked={props.selected} disabled={!taggable} title={taggable ? ((n ?? 0) > 0 ? undefined : "No new commits: tagging redeploys the same commit") : c.error ? c.error.message : `${branch} doesn't exist in this project`} onChange={props.onToggle} />
         </span>
-      </span>
-      <span class="row wrap min0">
-        {c.latestTag ? <TagChip tag={c.latestTag} /> : <span class="small muted">chưa có tag</span>}
-        {taggable ? (
-          <>
-            <Icon name="arrowRight" size={14} class="muted" />
-            <TagChip tag={nextTag(c, props.bump)} kind="new" />
-          </>
-        ) : (
-          <span class="small muted">không có gì để tag</span>
-        )}
-      </span>
-      <span class="min0">
-        {c.error ? (
-          <span class="small error-fg">{c.error.message}</span>
-        ) : n ? (
-          <div class="strong">+{n >= 100 ? "99+" : n} commit</div>
-        ) : (
-          <div class="small muted">{head?.missing ? `không có nhánh ${branch}` : "không có commit mới"}</div>
-        )}
-        {head?.shortSha && (
-          <div class="mono small muted ellipsis" title={head.title}>
-            {branch} @ {head.shortSha}
-          </div>
-        )}
-      </span>
-      <span class="row min0 dt-pipe">
-        <span class="grow min0 stack-4">
-          {watch ? (
-            <span class="small">
-              <span class="tag-chip new">{watch.tag}</span> {watch.pipeline ? `pipeline ${watch.pipeline.rawStatus}` : "đang chờ pipeline…"}
-              {watch.timedOut ? " · quá 15 phút" : ""}
+        <span class="comp">
+          <CompIcon icon={c.icon} color={c.color} />
+          <span style={{ minWidth: 0 }}>
+            <b>{c.name}</b>
+            <small title={c.project}>{c.project}</small>
+          </span>
+        </span>
+        <span>
+          {c.latestTag ? <TagChip tag={c.latestTag} /> : <span class="time">No tag yet</span>}
+          {next && (
+            <>
+              {" → "}
+              <TagChip tag={next} label={tagVersion(next)} isNew />
+            </>
+          )}
+        </span>
+        <span>
+          {c.error ? (
+            <span style={{ color: "#b42318", fontSize: "12px" }}>{c.error.message}</span>
+          ) : n ? (
+            <>
+              <b>+{n >= 100 ? "99+" : n} commits</b>
+              <br />
+              {head?.shortSha && (
+                <span class="code" title={head.title}>
+                  {head.shortSha}
+                </span>
+              )}
+            </>
+          ) : (
+            <span class="time">{head?.missing ? `no ${branch} branch` : "no new commits"}</span>
+          )}
+        </span>
+        <span>
+          {watch && (
+            <span class="wf-note" style={{ marginTop: 0, marginBottom: "4px" }}>
+              <span class="tagc new">{watch.tag}</span> {watch.pipeline ? `pipeline ${watch.pipeline.rawStatus}` : "waiting for the pipeline…"}
+              {watch.timedOut ? ", over 15 min" : ""}
             </span>
-          ) : null}
-          {c.stages?.length ? <StageChips stages={c.stages} /> : null}
-          <span class="small muted">{pipelineLine(c)}</span>
+          )}
+          {c.stages?.length ? <StageFlow stages={c.stages} /> : null}
+          <span class="wf-note" style={failed ? { color: "#b42318" } : undefined}>
+            {pipelineLine(c)}
+          </span>
         </span>
-        {action && (
-          <button class={`btn small ${action.job.action === "retry" ? "danger" : ""}`} disabled={running} onClick={run}>
-            {actionLabel(action)}
-          </button>
-        )}
-      </span>
+        <span class="d-act">
+          {action && (
+            <button class={`btn sm ${action.job.action === "retry" ? "danger" : ""}`} disabled={running} onClick={run}>
+              {running ? "Starting…" : actionLabel(action)}
+            </button>
+          )}
+          {c.stages?.length ? (
+            <button class="xp" aria-label={props.open ? "Hide pipeline" : "Show pipeline"} aria-expanded={props.open} onClick={props.onOpen}>
+              <svg width="14" height="14" aria-hidden="true">
+                <use href="#i-chev" />
+              </svg>
+            </button>
+          ) : null}
+        </span>
+      </div>
+      {props.open && c.stages?.length ? (
+        <div class="dx">
+          <Canvas stages={c.stages} />
+          <div class="dx-foot">
+            <span class="time">
+              {pipelineNo(c.pipeline?.url) ? `Pipeline #${pipelineNo(c.pipeline?.url)}` : "Pipeline"} · {c.latestTag}
+              {c.latestAt ? ` · tagged ${clockTime(c.latestAt)}` : ""}
+            </span>
+            <span style={{ flex: 1 }} />
+            {action?.job.action === "retry" && action.job.url ? (
+              <button class="btn ghost sm" onClick={() => openExternal(action.job.url!)}>
+                View log
+              </button>
+            ) : (
+              !action &&
+              c.pipeline?.url && (
+                <button class="btn ghost sm" onClick={() => openExternal(c.pipeline!.url!)}>
+                  Open in GitLab
+                </button>
+              )
+            )}
+            {action && (
+              <button class={`btn sm ${action.job.action === "retry" ? "danger" : ""}`} disabled={running} onClick={run}>
+                {running ? "Starting…" : `${action.job.action === "retry" ? "Retry" : "Run"} ${action.job.name}`}
+              </button>
+            )}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
 
-function BatchDialog({ batch, busy, onClose, onConfirm }: { batch: { plan: BatchTagPlan }; busy: boolean; onClose: () => void; onConfirm: () => void }) {
+/** "…/-/pipelines/18311" → "18311". */
+function pipelineNo(url?: string): string | undefined {
+  return url?.match(/\/pipelines\/(\d+)/)?.[1];
+}
+
+/** The line under a job's name. `blocked`: an earlier stage failed, so this one won't start. */
+function dur(j: DeployJob, blocked: boolean): string {
+  if (j.status === "manual") return "manual";
+  if (j.status === "skipped") return "skipped";
+  if (j.status === "canceled") return "cancelled";
+  if (j.rawStatus === "created") return blocked ? "blocked" : "waiting";
+  const t = jobElapsed(j);
+  if (!t) return j.status === "pending" ? "queued" : j.rawStatus;
+  return j.status === "running" ? `running ${t}` : j.status === "failed" ? `failed after ${t}` : t;
+}
+
+const JOB_ICON: Record<string, preact.JSX.Element> = {
+  ok: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  fail: <path d="M6 6l12 12M18 6L6 18" />,
+  run: <path d="M12 3a9 9 0 1 0 9 9" />,
+  manual: <path d="M8 5l11 7-11 7z" />,
+  wait: <circle cx="12" cy="12" r="2" />,
+  blocked: (
+    <>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M12 8v4l2.5 1.5" />
+    </>
+  ),
+  skip: <path d="M5 12h14" />,
+};
+
+/** Stages as columns of job nodes, joined by curved edges coloured by state. */
+function Canvas({ stages }: { stages: DeployStage[] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const draw = () => {
+    const c = ref.current;
+    const svg = svgRef.current;
+    if (!c || !svg) return;
+    const r = c.getBoundingClientRect();
+    if (!r.width) return;
+    const z = r.width / c.offsetWidth || 1;
+    svg.setAttribute("viewBox", `0 0 ${c.offsetWidth} ${c.offsetHeight}`);
+    const cols = [...c.querySelectorAll<HTMLElement>(".wcol")];
+    const out: string[] = [];
+    for (let i = 0; i + 1 < cols.length; i++) {
+      const from = [...cols[i].querySelectorAll<HTMLElement>(".jn")];
+      const to = [...cols[i + 1].querySelectorAll<HTMLElement>(".jn")];
+      for (const A of from)
+        for (const B of to) {
+          const ra = A.getBoundingClientRect();
+          const rb = B.getBoundingClientRect();
+          const x1 = (ra.right - r.left) / z;
+          const y1 = (ra.top + ra.height / 2 - r.top) / z;
+          const x2 = (rb.left - r.left) / z - 4;
+          const y2 = (rb.top + rb.height / 2 - r.top) / z;
+          const dx = (x2 - x1) / 2;
+          const sa = A.dataset.s;
+          const sb = B.dataset.s;
+          const cls = sb === "fail" ? "fail" : sb === "run" ? "run" : sa === "ok" && (sb === "ok" || sb === "manual") ? "ok" : "wait";
+          out.push(`<path class="${cls}" d="M${x1} ${y1} C${x1 + dx} ${y1} ${x2 - dx} ${y2} ${x2} ${y2}"/><circle class="${cls}" cx="${x2}" cy="${y2}" r="3.5"/>`);
+        }
+    }
+    svg.innerHTML = out.join("");
+  };
+  useLayoutEffect(() => {
+    draw();
+    const ro = new ResizeObserver(draw);
+    if (ref.current) ro.observe(ref.current);
+    return () => ro.disconnect();
+  }, [stages]);
+  return (
+    <div class="wfc" ref={ref} style={{ gridTemplateColumns: stages.length > 1 ? `1.25fr repeat(${stages.length - 1}, minmax(0, 1fr))` : "minmax(0, 1fr)" }}>
+      <svg class="edges" ref={svgRef} aria-hidden="true" />
+      {stages.map((s, si) => (
+        <div key={s.name} class="wcol">
+          <span class="wh">{s.name.charAt(0).toUpperCase() + s.name.slice(1)}</span>
+          {s.jobs.map((j) => {
+            const k = st(j.status);
+            const blocked = j.rawStatus === "created" && stages.slice(0, si).some((x) => x.status === "failed");
+            return (
+              <div key={j.id} class={`jn ${k}`} data-s={k} title={`${j.name}: ${j.rawStatus}`} onClick={() => j.url && openExternal(j.url)} style={{ cursor: j.url ? "pointer" : undefined }}>
+                <span class="ji">
+                  <svg class={k === "run" && !blocked ? "spin" : undefined} width="14" height="14" viewBox="0 0 24 24" fill={k === "manual" ? "currentColor" : "none"} stroke="currentColor" stroke-width={blocked ? 2.4 : 3} stroke-linecap="round" aria-hidden="true">
+                    {JOB_ICON[blocked ? "blocked" : k]}
+                  </svg>
+                </span>
+                <span class="jt">
+                  <b>{j.name}</b>
+                  <small>{dur(j, blocked)}</small>
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function BatchDialog({ batch, redeploy, busy, onClose, onConfirm }: { batch: { plan: BatchTagPlan }; redeploy: string[]; busy: boolean; onClose: () => void; onConfirm: () => void }) {
   const { plan } = batch;
   return (
     <Dialog
-      wide
-      title={`Tạo ${plan.items.length} tag từ ${plan.branch}`}
+      title={`Create ${plan.items.length} tags from ${plan.branch}?`}
       onClose={onClose}
       footer={
         <>
-          <span class="small muted grow">Kế hoạch có hiệu lực 5 phút. Trước mỗi tag, TG Dock kiểm tra lại GitLab.</span>
-          <button class="btn ghost" onClick={onClose}>
-            Hủy
+          <span class="time" style={{ flex: 1 }}>
+            The plan is valid for 5 minutes. GitLab is checked again before each tag.
+          </span>
+          <button class="btn ghost sm" onClick={onClose}>
+            Cancel
           </button>
-          <button class="btn" disabled={busy || plan.items.length === 0} onClick={onConfirm}>
-            {busy ? "Đang tạo…" : `Tạo ${plan.items.length} tag`}
+          <button class="btn sm" disabled={busy || plan.items.length === 0} onClick={onConfirm}>
+            {busy ? "Creating…" : `Create ${plan.items.length} tags`}
           </button>
         </>
       }
     >
-      <table class="table plan-table">
+      <table class="t">
         <thead>
           <tr>
-            <th>Thành phần</th>
+            <th>Component</th>
             <th>Tag</th>
             <th>Commit</th>
           </tr>
@@ -458,23 +601,30 @@ function BatchDialog({ batch, busy, onClose, onConfirm }: { batch: { plan: Batch
         <tbody>
           {plan.items.map((i) => (
             <tr key={i.component}>
-              <td class="strong">{i.component}</td>
-              <td class="mono small">
-                <span class="muted">{i.previousTag ?? "—"}</span> → <span class="accent-fg">{i.tagName}</span>
+              <td>
+                <b>{i.component}</b>
+                {redeploy.includes(i.component) && (
+                  <span class="pill grey" style={{ marginLeft: "8px" }} title="No new commits: the new tag points at the same commit, to deploy it again">
+                    Redeploy
+                  </span>
+                )}
               </td>
-              <td class="small">
-                <span class="mono muted">{i.shortSha}</span> {i.commitTitle}
+              <td class="code">
+                <span class="muted">{i.previousTag ?? "—"}</span> → <span style={{ color: "var(--blue-2)" }}>{i.tagName}</span>
+              </td>
+              <td>
+                <span class="code muted">{i.shortSha}</span> {i.commitTitle}
               </td>
             </tr>
           ))}
         </tbody>
       </table>
       {plan.skipped.length > 0 && (
-        <div class="stack-8 skipped">
-          <p class="small strong">Bỏ qua {plan.skipped.length} thành phần</p>
+        <div>
+          <b>Skipping {plan.skipped.length}</b>
           {plan.skipped.map((s) => (
-            <p key={s.component} class="small muted">
-              <strong>{s.component}</strong>: {s.reason}
+            <p key={s.component} class="muted" style={{ margin: "4px 0 0" }}>
+              <b>{s.component}</b>: {s.reason}
             </p>
           ))}
         </div>
@@ -487,30 +637,31 @@ function ResultsDialog({ results, watches, onClose }: { results: TagResult[]; wa
   const ok = results.filter((r) => r.ok).length;
   return (
     <Dialog
-      title={ok === results.length ? `Đã tạo ${ok} tag` : `Đã tạo ${ok} / ${results.length} tag`}
+      title={ok === results.length ? `Created ${ok} ${ok === 1 ? "tag" : "tags"}` : `Created ${ok} of ${results.length} tags`}
       onClose={onClose}
       footer={
-        <button class="btn" onClick={onClose}>
-          Đóng
-        </button>
+        <>
+          <span class="grow" />
+          <button class="btn sm" onClick={onClose}>
+            Done
+          </button>
+        </>
       }
     >
-      <ul class="plain stack-8">
+      <ul class="todo">
         {results.map((r) => {
           const w = watches[r.component];
           return (
-            <li key={r.component} class="row result-row">
-              <Icon name={r.ok ? "check" : "cross"} size={14} class={r.ok ? "ok-fg" : "error-fg"} />
-              <span class="strong">{r.component}</span>
-              <span class="mono small">{r.tagName}</span>
-              <span class="grow small muted">
-                {r.ok ? (w?.pipeline ? `pipeline ${w.pipeline.rawStatus}` : "đang chờ pipeline…") : <span class="error-fg">{r.error?.message}</span>}
-              </span>
+            <li key={r.component} class={r.ok ? "ok" : "bad"}>
+              <b>{r.component}</b> <span class="code">{r.tagName}</span>
+              <small>{r.ok ? (w?.pipeline ? `pipeline ${w.pipeline.rawStatus}` : "waiting for the pipeline…") : r.error?.message}</small>
             </li>
           );
         })}
       </ul>
-      <p class="small muted">TG Dock theo dõi pipeline của tag mới mỗi 20 giây trong 15 phút và báo khi lỗi.</p>
+      <p class="muted" style={{ margin: 0 }}>
+        TG Dock checks the new tags' pipelines every 20 seconds for 15 minutes and tells you if one fails.
+      </p>
     </Dialog>
   );
 }
@@ -524,30 +675,32 @@ function SavePresetDialog({ names, onClose }: { names: string[]; onClose: () => 
     const r = await api.deployPresetsSave(next);
     if (r.errors.length) toast(r.errors[0], "error");
     else {
-      toast(`Đã lưu bộ "${name.trim()}"`, "ok");
+      toast(`Saved "${name.trim()}"`, "ok");
       if (settings.value) settings.value = { ...settings.value, config: { ...settings.value.config, deploy: { ...settings.value.config.deploy, presets: next } } };
       onClose();
     }
   };
   return (
     <Dialog
-      title="Lưu lựa chọn thành bộ"
+      title="Save selection as a quick pick"
+      size="sm"
       onClose={onClose}
       footer={
         <>
-          <button class="btn ghost" onClick={onClose}>
-            Hủy
+          <button class="btn ghost sm" onClick={onClose}>
+            Cancel
           </button>
-          <button class="btn" disabled={!name.trim()} onClick={save}>
-            {clash ? "Ghi đè" : "Lưu"}
+          <button class="btn sm" disabled={!name.trim()} onClick={save}>
+            {clash ? "Replace" : "Save"}
           </button>
         </>
       }
     >
-      <div class="stack-8">
-        <input class="input" placeholder="Tên bộ, ví dụ: Thanh toán" aria-label="Tên bộ" value={name} onInput={(e) => setName(e.currentTarget.value)} />
-        <p class="small muted">{names.join(", ")}</p>
-        {clash && <p class="small warn-fg">Đã có bộ tên này; lưu sẽ ghi đè.</p>}
+      <div class="field">
+        <label for="preset-name">Name</label>
+        <input id="preset-name" class="input" placeholder="e.g. Payment" value={name} onInput={(e) => setName(e.currentTarget.value)} />
+        <small>{names.join(", ")}</small>
+        {clash && <small style={{ color: "#b54708" }}>A quick pick with this name exists; saving replaces it.</small>}
       </div>
     </Dialog>
   );

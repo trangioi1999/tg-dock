@@ -6,9 +6,9 @@
 //! - A work day with no time logged has FTE 0.
 //! - Sprint FTE = average of the daily FTE over the work days that have passed.
 
-/// Shown under the sprint chart so the user knows how the number is computed.
+/// Shown on the sprint FTE figures so the user knows how the number is computed.
 pub const FTE_FORMULA_DESCRIPTION: &str =
-    "FTE ngày = số task đạt ÷ số task có log trong ngày. Task đạt = thuộc sprint và có push code kèm mã Jira trong cùng ngày. Ngày làm việc không log = 0.";
+    "Day FTE = tasks met ÷ tasks logged that day. A task is met when it is in the sprint and code mentioning its Jira key was pushed the same day. A work day with no logs counts as 0.";
 
 /// FTE of one day, given whether each logged task counts.
 pub fn day_fte(counted: &[bool]) -> f64 {

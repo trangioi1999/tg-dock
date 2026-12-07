@@ -140,7 +140,7 @@ export function createMock(options: MockOptions = {}): Handler {
     connection_test: async () => {
       await sleep(delay);
       return [
-        { target: "jira", ok: tokens.jira && !!config.jira.baseUrl, message: tokens.jira ? "Kết nối được, đăng nhập là Trần Giới." : "Chưa cấu hình: Jira token.", elapsedMs: 180 },
+        { target: "jira", ok: tokens.jira && !!config.jira.baseUrl, message: tokens.jira ? "Kết nối được, đăng nhập là Trần Giỏi." : "Chưa cấu hình: Jira token.", elapsedMs: 180 },
         { target: "gitlab", ok: tokens.gitlab, message: tokens.gitlab ? "Kết nối được, đăng nhập là @tgioi." : "Chưa cấu hình: GitLab token.", elapsedMs: 240 },
         { target: "board", ok: config.sprint.boardId !== null, message: config.sprint.boardId !== null ? 'Board "BB", sprint đang chạy: Sprint 42.' : "Chưa cấu hình: ID của Jira board.", elapsedMs: 200 },
       ];
@@ -325,7 +325,7 @@ export function createMock(options: MockOptions = {}): Handler {
       await sleep(delay);
       const lists = state.mr.data;
       if (lists) {
-        const me = { username: lists.me, name: "Trần Giới" };
+        const me = { username: lists.me, name: "Trần Giỏi" };
         const patch = (m: (typeof lists.review)[number]) =>
           m.projectId === projectId && m.iid === iid ? { ...m, approvedByMe: true, approvals: { ...m.approvals, approvedBy: [...m.approvals.approvedBy, me], left: Math.max(0, (m.approvals.left ?? 1) - 1) } } : m;
         set("mr", { ...state.mr, data: { ...lists, review: lists.review.map(patch), assigned: lists.assigned.map(patch), created: lists.created.map(patch) } });
@@ -339,6 +339,15 @@ export function createMock(options: MockOptions = {}): Handler {
         const patch = (m: (typeof lists.review)[number]) =>
           m.projectId === projectId && m.iid === iid ? { ...m, approvedByMe: false, approvals: { ...m.approvals, approvedBy: m.approvals.approvedBy.filter((u) => u.username !== lists.me), left: (m.approvals.left ?? 0) + 1 } } : m;
         set("mr", { ...state.mr, data: { ...lists, review: lists.review.map(patch), assigned: lists.assigned.map(patch), created: lists.created.map(patch) } });
+      }
+      return null;
+    },
+    mr_merge: async ({ projectId, iid }) => {
+      await sleep(delay);
+      const lists = state.mr.data;
+      if (lists) {
+        const keep = (m: (typeof lists.review)[number]) => !(m.projectId === projectId && m.iid === iid);
+        set("mr", { ...state.mr, data: { ...lists, review: lists.review.filter(keep), assigned: lists.assigned.filter(keep), created: lists.created.filter(keep) } });
       }
       return null;
     },

@@ -51,7 +51,7 @@ export function sortThreads(threads: ReviewThread[]): ReviewThread[] {
 
 export type Step = "pick" | "fix" | "push";
 
-/** Where the run is in "Chọn comment — AI đã sửa — Duyệt & push". */
+/** Where the run is in "Pick comments — AI fixed — Review & push". */
 export function stepOf(status: RunStatus): { step: Step; done: Step[] } {
   if (status === "preparing" || status === "coding" || status === "paused") return { step: "fix", done: ["pick"] };
   if (status === "awaiting_approval" || status === "pushing") return { step: "push", done: ["pick", "fix"] };
@@ -60,14 +60,14 @@ export function stepOf(status: RunStatus): { step: Step; done: Step[] } {
 }
 
 export const STATUS_LABEL: Record<RunStatus, string> = {
-  preparing: "Đang chuẩn bị",
-  coding: "Agent đang sửa",
-  awaiting_approval: "Chờ bạn duyệt",
-  pushing: "Đang push",
-  paused: "Tạm dừng",
-  done: "Đã push",
-  failed: "Lỗi",
-  cancelled: "Đã hủy",
+  preparing: "Preparing",
+  coding: "Agent is fixing",
+  awaiting_approval: "Waiting for your review",
+  pushing: "Pushing",
+  paused: "Paused",
+  done: "Pushed",
+  failed: "Failed",
+  cancelled: "Cancelled",
 };
 
 export const STATUS_TONE: Record<RunStatus, "" | "accent" | "warn" | "ok" | "err"> = {
@@ -99,13 +99,13 @@ export interface ThreadKind {
   tone: "err" | "warn" | "";
 }
 
-/** A short label for a LinearB comment, from its leading words ("**Possible bug:** …" → "Lỗi tiềm ẩn"). */
+/** A short label for a LinearB comment, from its leading words ("**Possible bug:** …" → "Potential bug"). */
 export function threadKind(body: string): ThreadKind | undefined {
   const head = body.slice(0, 120).toLowerCase();
-  if (/bug|lỗi|error handling|exception|race/.test(head)) return { label: "Lỗi tiềm ẩn", tone: "err" };
-  if (/secur|bảo mật|inject|leak/.test(head)) return { label: "Bảo mật", tone: "err" };
-  if (/perf|n\+1|hiệu năng|slow|query per/.test(head)) return { label: "Hiệu năng", tone: "warn" };
-  if (/renam|naming|đặt tên|đổi tên|name /.test(head)) return { label: "Đặt tên", tone: "" };
+  if (/bug|lỗi|error handling|exception|race/.test(head)) return { label: "Potential bug", tone: "err" };
+  if (/secur|bảo mật|inject|leak/.test(head)) return { label: "Security", tone: "err" };
+  if (/perf|n\+1|hiệu năng|slow|query per/.test(head)) return { label: "Performance", tone: "warn" };
+  if (/renam|naming|đặt tên|đổi tên|name /.test(head)) return { label: "Naming", tone: "" };
   if (/test/.test(head)) return { label: "Test", tone: "" };
   return undefined;
 }

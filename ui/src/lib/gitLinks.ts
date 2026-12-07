@@ -54,15 +54,15 @@ export type GitTone = "ok" | "run" | "warn" | "err" | "none";
 export function taskGitSummary(git: TaskGit): { text: string; tone: GitTone } | undefined {
   const open = git.mrs.find((mr) => mr.state === "opened");
   if (open) {
-    const notes = [open.hasConflicts ? "conflict" : "", open.unresolvedThreads ? "có comment chưa resolve" : ""].filter(Boolean);
+    const notes = [open.hasConflicts ? "conflict" : "", open.unresolvedThreads ? "unresolved comments" : ""].filter(Boolean);
     return {
       text: `MR ${shortRef(open)} → ${open.targetBranch}${notes.length ? ` · ${notes.join(" · ")}` : ""}`,
       tone: open.hasConflicts ? "warn" : open.unresolvedThreads ? "warn" : "run",
     };
   }
   const merged = git.mrs.find((mr) => mr.state === "merged");
-  if (merged) return { text: `Đã merge vào ${merged.targetBranch}`, tone: "ok" };
-  if (git.branches[0]) return { text: `${git.branches[0].name} · chưa có MR`, tone: "warn" };
+  if (merged) return { text: `Merged into ${merged.targetBranch}`, tone: "ok" };
+  if (git.branches[0]) return { text: `${git.branches[0].name}, no MR yet`, tone: "warn" };
   return undefined;
 }
 

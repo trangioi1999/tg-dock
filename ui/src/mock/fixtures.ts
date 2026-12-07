@@ -47,13 +47,13 @@ export function jiraData(): JiraData {
   const issues: TaskItem[] = [
     task("PAY-400", "Hoàn tiền cho đơn hàng", { level: "epic", type: "Epic", status: "In Progress", statusCategory: "inprogress", timeSpentSeconds: h(18.5), originalEstimateSeconds: h(40) }),
     task("PAY-410", "Khách hủy đơn sau khi đã giao", { type: "Story", parentKey: "PAY-400", status: "In Progress", statusCategory: "inprogress", timeSpentSeconds: h(12), originalEstimateSeconds: h(24) }),
-    task("PAY-415", "API hoàn tiền một phần", { level: "subtask", type: "Sub-task", parentKey: "PAY-410", status: "In Progress", statusCategory: "inprogress", dueDate: dateKey(-1), timeSpentSeconds: h(6), originalEstimateSeconds: h(8), assignee: "Trần Giới" }),
-    task("PAY-416", "Ghi log giao dịch hoàn tiền", { level: "subtask", type: "Sub-task", parentKey: "PAY-410", dueDate: dateKey(0), timeSpentSeconds: 0, originalEstimateSeconds: h(4), assignee: "Trần Giới" }),
-    task("PAY-414", "Kiểm tra số tiền hoàn tối đa", { level: "subtask", type: "Sub-task", parentKey: "PAY-410", status: "In Review", statusCategory: "inprogress", timeSpentSeconds: h(6), originalEstimateSeconds: h(6), assignee: "Trần Giới" }),
+    task("PAY-415", "API hoàn tiền một phần", { level: "subtask", type: "Sub-task", parentKey: "PAY-410", status: "In Progress", statusCategory: "inprogress", dueDate: dateKey(-1), timeSpentSeconds: h(6), originalEstimateSeconds: h(8), assignee: "Trần Giỏi" }),
+    task("PAY-416", "Ghi log giao dịch hoàn tiền", { level: "subtask", type: "Sub-task", parentKey: "PAY-410", dueDate: dateKey(0), timeSpentSeconds: 0, originalEstimateSeconds: h(4), assignee: "Trần Giỏi" }),
+    task("PAY-414", "Kiểm tra số tiền hoàn tối đa", { level: "subtask", type: "Sub-task", parentKey: "PAY-410", status: "In Review", statusCategory: "inprogress", timeSpentSeconds: h(6), originalEstimateSeconds: h(6), assignee: "Trần Giỏi" }),
     task("PAY-411", "Hoàn tiền qua ví điện tử", { type: "Story", parentKey: "PAY-400", timeSpentSeconds: h(6.5), originalEstimateSeconds: h(16) }),
-    task("PAY-418", "Thông báo hoàn tiền qua email", { level: "subtask", type: "Sub-task", parentKey: "PAY-411", timeSpentSeconds: h(1), originalEstimateSeconds: h(4), assignee: "Trần Giới" }),
+    task("PAY-418", "Thông báo hoàn tiền qua email", { level: "subtask", type: "Sub-task", parentKey: "PAY-411", timeSpentSeconds: h(1), originalEstimateSeconds: h(4), assignee: "Trần Giỏi" }),
     task("BB-120", "Đồng bộ tồn kho giữa các kho", { level: "epic", type: "Epic", timeSpentSeconds: h(9), originalEstimateSeconds: h(32) }),
-    task("BB-131", "Job đối soát tồn kho mỗi đêm", { type: "Task", parentKey: "BB-120", status: "Done", statusCategory: "done", timeSpentSeconds: h(9), originalEstimateSeconds: h(8), assignee: "Trần Giới" }),
+    task("BB-131", "Job đối soát tồn kho mỗi đêm", { type: "Task", parentKey: "BB-120", status: "Done", statusCategory: "done", timeSpentSeconds: h(9), originalEstimateSeconds: h(8), assignee: "Trần Giỏi" }),
   ];
   return {
     issues: Object.fromEntries(issues.map((t) => [t.key, t])),
@@ -87,7 +87,7 @@ function mr(iid: number, title: string, extra: Partial<MergeRequestItem>): Merge
     unresolvedThreads: 0,
     linearbOpen: 0,
     headSha: `a1c9e2f${iid}`,
-    author: user("tgioi", "Trần Giới"),
+    author: user("tgioi", "Trần Giỏi"),
     ...extra,
   };
 }
@@ -96,9 +96,9 @@ export function mrLists(): MergeRequestLists {
   return {
     me: "tgioi",
     review: [
-      mr(491, "BB-140 Đồng bộ tồn kho theo lô", { roles: ["reviewer"], author: user("lanpt", "Phạm Lan"), reviewers: [user("tgioi", "Trần Giới")], pipeline: { status: "success", rawStatus: "success" }, approvals: { approvedBy: [user("minhnv", "Nguyễn Minh")], required: 2, left: 1 }, unresolvedThreads: 2, projectId: 14, reference: "bb/inventory!491", sourceBranch: "feature/BB-140-batch-sync" }),
-      mr(488, "PAY-402 Đổi tên bảng refund_log", { roles: ["reviewer", "assignee"], author: user("quanghuy", "Quang Huy"), reviewers: [user("tgioi", "Trần Giới")], pipeline: { status: "running", rawStatus: "running" }, updatedAt: iso(2 * 3_600_000) }),
-      mr(470, "PAY-400 Gộp nhánh CR hoàn tiền", { roles: ["reviewer"], author: user("quanghuy", "Quang Huy"), reviewers: [user("tgioi", "Trần Giới")], approvedByMe: true, approvals: { approvedBy: [user("tgioi", "Trần Giới")], required: 2, left: 1 }, pipeline: { status: "failed", rawStatus: "failed" }, sourceBranch: "cr/PAY-400", updatedAt: iso(DAY) }),
+      mr(491, "BB-140 Đồng bộ tồn kho theo lô", { roles: ["reviewer"], author: user("lanpt", "Phạm Lan"), reviewers: [user("tgioi", "Trần Giỏi")], pipeline: { status: "success", rawStatus: "success" }, approvals: { approvedBy: [user("minhnv", "Nguyễn Minh")], required: 2, left: 1 }, unresolvedThreads: 2, projectId: 14, reference: "bb/inventory!491", sourceBranch: "feature/BB-140-batch-sync" }),
+      mr(488, "PAY-402 Đổi tên bảng refund_log", { roles: ["reviewer", "assignee"], author: user("quanghuy", "Quang Huy"), reviewers: [user("tgioi", "Trần Giỏi")], pipeline: { status: "running", rawStatus: "running" }, updatedAt: iso(2 * 3_600_000) }),
+      mr(470, "PAY-400 Gộp nhánh CR hoàn tiền", { roles: ["reviewer"], author: user("quanghuy", "Quang Huy"), reviewers: [user("tgioi", "Trần Giỏi")], approvedByMe: true, approvals: { approvedBy: [user("tgioi", "Trần Giỏi")], required: 2, left: 1 }, pipeline: { status: "failed", rawStatus: "failed" }, sourceBranch: "cr/PAY-400", updatedAt: iso(DAY) }),
     ],
     assigned: [mr(479, "PAY-414 Kiểm tra số tiền hoàn tối đa", { roles: ["assignee"], pipeline: { status: "running", rawStatus: "running" }, sourceBranch: "feature/PAY-414-max-refund", targetBranch: "cr/PAY-400" })],
     created: [
@@ -191,17 +191,53 @@ export function sprintReport(): SprintReport {
       shortDays: past.filter((d) => d.shortBy > 0).length,
       shortHours: past.reduce((n, d) => n + d.shortBy, 0),
     },
-    fteFormula: "FTE ngày = 1 khi có log giờ cho task trong sprint và có push code nhắc tới mã task trong ngày; FTE sprint = trung bình các ngày làm việc đã qua.",
+    fteFormula: "Day FTE = tasks met ÷ tasks logged that day. A task is met when it is in the sprint and code mentioning its Jira key was pushed the same day. A work day with no logs counts as 0.",
     fteAvailable: true,
   };
 }
 
-const stages = (statuses: [string, string][]): DeployStage[] =>
-  statuses.map(([name, status], i) => ({
+type JobSpec = [name: string, raw: string, secs?: number, agoSecs?: number];
+
+let jobId = 700;
+/** One job as GitLab reports it: `raw` is GitLab's status, `secs` how long it ran, `agoSecs` how long ago it started. */
+function job([name, raw, secs, agoSecs]: JobSpec): DeployStage["jobs"][number] {
+  const status = (raw === "created" ? "pending" : raw) as DeployStage["status"];
+  const started = agoSecs !== undefined ? Date.now() - agoSecs * 1000 : undefined;
+  return {
+    id: jobId++,
     name,
-    status: status as DeployStage["status"],
-    jobs: [{ id: 700 + i, name: `${name}-job`, status: status as DeployStage["status"], rawStatus: status, allowFailure: false, action: status === "manual" ? "play" : status === "failed" ? "retry" : undefined }],
-  }));
+    status,
+    rawStatus: raw,
+    allowFailure: false,
+    url: `${GITLAB}/-/jobs/${jobId}`,
+    startedAt: started ? new Date(started).toISOString() : undefined,
+    finishedAt: started && secs !== undefined && raw !== "running" ? new Date(started + secs * 1000).toISOString() : undefined,
+    action: raw === "manual" ? "play" : raw === "failed" ? "retry" : undefined,
+  };
+}
+
+const WORST = ["failed", "running", "pending", "manual", "skipped", "success"];
+const stage = (name: string, jobs: JobSpec[]): DeployStage => {
+  const js = jobs.map(job);
+  const status = WORST.find((w) => js.some((j) => j.status === w)) ?? "success";
+  return { name, status: status as DeployStage["status"], jobs: js };
+};
+
+/** A tag pipeline like the real ones: build (three jobs), deploy dev, smoke test, deploy UAT, deploy prod. */
+function pipeline(dev: string, smoke: string, uat: string, prod: string, startedAgo = 2 * 86_400): DeployStage[] {
+  const t = startedAgo;
+  return [
+    stage("build", [
+      ["compile", "success", 72, t],
+      ["unit-test", "success", 160, t],
+      ["docker-image", "success", 65, t],
+    ]),
+    stage("deploy dev", [["deploy-dev", dev, dev === "running" ? undefined : 95, dev === "created" ? undefined : t - 170]]),
+    stage("smoke test", [["smoke-dev", smoke, 40, smoke === "success" ? t - 280 : undefined]]),
+    stage("deploy UAT", [["deploy-uat", uat, 88, uat === "success" ? t - 330 : undefined]]),
+    stage("deploy prod", [["deploy-prod", prod, 91, prod === "success" ? t - 430 : undefined]]),
+  ];
+}
 
 function component(name: string, project: string, tag: [number, number, number] | null, extra: Partial<DeployComponent> = {}): DeployComponent {
   const prefix = `${name}-v`;
@@ -216,7 +252,7 @@ function component(name: string, project: string, tag: [number, number, number] 
     latestVersion: tag ?? undefined,
     latestAt: iso(2 * DAY),
     pipeline: tag ? { status: "success", rawStatus: "success" } : undefined,
-    stages: tag ? stages([["build", "success"], ["dev", "success"], ["uat", "manual"]]) : undefined,
+    stages: tag ? pipeline("success", "success", "manual", "created") : undefined,
     branches: [
       { name: "develop", sha: "a1c9e2f0000", shortSha: "a1c9e2f", title: "Merge cr/PAY-400 into develop", committedAt: iso(3 * 3_600_000) },
       { name: "master", sha: "77b1c0d0000", shortSha: "77b1c0d", title: "Release 0.2", committedAt: iso(5 * DAY) },
@@ -232,13 +268,13 @@ function component(name: string, project: string, tag: [number, number, number] 
 export function deployComponents(): DeployComponent[] {
   const none = [{ branch: "develop", commits: 0 }, { branch: "master", commits: 0 }];
   return [
-    component("payment", "bb/payment/payment-service", [0, 2, 10], { icon: "card", color: "#E2621F", ahead: [{ branch: "develop", commits: 5 }, { branch: "master", commits: 0 }], stages: stages([["build", "success"], ["dev", "running"], ["uat", "created"], ["prod", "created"]]), pipeline: { status: "running", rawStatus: "running" } }),
-    component("gateway", "bb/payment/api-gateway", [1, 4, 2], { icon: "shield", color: "#0E8F86", pipeline: { status: "failed", rawStatus: "failed" }, stages: stages([["build", "success"], ["dev", "failed"], ["uat", "created"], ["prod", "created"]]) }),
-    component("refund-worker", "bb/payment/refund-worker", [0, 1, 29], { icon: "bolt", color: "#C2410C", ahead: none, stages: stages([["build", "success"], ["dev", "success"], ["uat", "success"], ["prod", "manual"]]) }),
-    component("inventory", "bb/core/inventory-service", [0, 9, 3], { icon: "database", color: "#12A06A", ahead: [{ branch: "develop", commits: 4 }, { branch: "master", commits: 1 }], stages: stages([["build", "success"], ["dev", "success"], ["uat", "success"], ["prod", "success"]]) }),
+    component("payment", "bb/payment/payment-service", [0, 2, 10], { icon: "card", color: "#E2621F", ahead: [{ branch: "develop", commits: 5 }, { branch: "master", commits: 0 }], stages: pipeline("running", "created", "created", "created", 250), pipeline: { status: "running", rawStatus: "running" } }),
+    component("gateway", "bb/payment/api-gateway", [1, 4, 2], { icon: "shield", color: "#0E8F86", pipeline: { status: "failed", rawStatus: "failed", url: "https://gitlab.example.com/bb/payment/api-gateway/-/pipelines/18311" }, stages: pipeline("failed", "skipped", "created", "manual", 2100) }),
+    component("refund-worker", "bb/payment/refund-worker", [0, 1, 29], { icon: "bolt", color: "#C2410C", ahead: none, stages: pipeline("success", "success", "success", "manual", 86_400) }),
+    component("inventory", "bb/core/inventory-service", [0, 9, 3], { icon: "database", color: "#12A06A", ahead: [{ branch: "develop", commits: 4 }, { branch: "master", commits: 1 }], stages: pipeline("success", "success", "success", "success") }),
     component("host", "bb/core/host-service", [0, 2, 2], { icon: "server", color: "#2F6BFF", ahead: [{ branch: "develop", commits: 7 }, { branch: "master", commits: 0 }] }),
-    component("auth", "bb/core/auth-service", [4, 0, 3], { icon: "lock", color: "#6D4FD0", ahead: none, stages: stages([["build", "success"], ["dev", "success"], ["uat", "success"], ["prod", "success"]]) }),
-    component("admin-web", "bb/web/admin-web", [2, 0, 9], { icon: "globe", color: "#0369A1", ahead: [{ branch: "develop", commits: 6 }, { branch: "master", commits: 0 }], stages: stages([["build", "success"], ["dev", "success"], ["uat", "success"], ["prod", "success"]]) }),
+    component("auth", "bb/core/auth-service", [4, 0, 3], { icon: "lock", color: "#6D4FD0", ahead: none, stages: pipeline("success", "success", "success", "success") }),
+    component("admin-web", "bb/web/admin-web", [2, 0, 9], { icon: "globe", color: "#0369A1", ahead: [{ branch: "develop", commits: 6 }, { branch: "master", commits: 0 }], stages: pipeline("success", "success", "success", "success") }),
     component("stock-sync", "bb/ops/stock-sync", null, { icon: "cloud", color: "#BE185D", ahead: [{ branch: "develop", commits: 1 }] }),
   ];
 }

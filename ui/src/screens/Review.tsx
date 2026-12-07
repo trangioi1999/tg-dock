@@ -1,38 +1,37 @@
-// "Review LinearB": my MRs with unresolved LinearB comments, picked one by one for the AI to fix in
-// its own worktree; then the run screen (log, agent summary, staged diff) and the push dialog.
+// Review LinearB: my MRs with unresolved LinearB comments, picked one by one for the AI to fix in
+// its own worktree; then the run view (steps, log, agent summary, the staged diff) and the push
+// dialog.
 
-import { useState } from "preact/hooks";
+import { useMemo, useState } from "preact/hooks";
 import { api, asUiError } from "../api";
 import type { AgentKind } from "../bindings/AgentKind";
 import type { LinearbData } from "../bindings/LinearbData";
 import type { LinearbMr } from "../bindings/LinearbMr";
 import type { ReviewRun } from "../bindings/ReviewRun";
 import type { ReviewThread } from "../bindings/ReviewThread";
-import { Ago, EmptyBox, ErrorBox, PipelineBadge, SourceView, goSettings, openExternal, useFocusRequest, usePersistentState } from "../components/common";
-import { DiffView } from "../components/DiffView";
-import { Icon } from "../components/icons";
-import { Dialog, Header, SyncPill } from "../components/layout";
+import { EmptyBox, ErrorBox, SourceView, goSettings, openExternal, useFocusRequest, usePersistentState, useTick } from "../components/common";
+import { FileTree, type InlineComment, type TreeFile } from "../components/FileTree";
+import { Dialog, Page } from "../components/layout";
 import { Markdown } from "../components/Markdown";
+import { Glyph } from "../components/sprite";
+import { diffPath, parseUnifiedDiff } from "../lib/diff";
+import { relativeTime } from "../lib/format";
 import { jiraKeyOf, projectOf } from "../lib/mr";
-import {
-  STATUS_LABEL,
-  STATUS_TONE,
-  activeRunOf,
-  defaultMessage,
-  groupByProject,
-  hasRepo,
-  isFinished,
-  logSteps,
-  mrKey,
-  sortThreads,
-  statTotals,
-  stepOf,
-  threadKind,
-  type Step,
-} from "../lib/review";
+import { STATUS_LABEL, activeRunOf, defaultMessage, groupByProject, hasRepo, isFinished, logSteps, mrKey, sortThreads, statTotals, stepOf, threadKind, type Step } from "../lib/review";
 import { board, refresh, reviewRuns, settings, toast } from "../store";
 
 const AGENT_LABEL: Record<AgentKind, string> = { claude: "Claude Code", kiro: "Kiro" };
+const KIND_PILL = { err: "red", warn: "amber", "": "grey" } as const;
+const RUN_PILL: Record<string, string> = { preparing: "blue", coding: "blue", awaiting_approval: "amber", pushing: "blue", paused: "grey", done: "green", failed: "red", cancelled: "grey" };
+const PIPE_PILL: Record<string, [string, string]> = {
+  success: ["green", "Pipeline passed"],
+  failed: ["red", "Pipeline failed"],
+  running: ["blue", "Pipeline running"],
+  pending: ["amber", "Pipeline pending"],
+  manual: ["violet", "Pipeline manual"],
+};
+
+const cleanTitle = (t: string) => t.replace(/^[A-Z][A-Z0-9]+-\d+\s*/, "");
 
 function reload() {
   refresh(["linearb"]).catch((e) => toast(asUiError(e).message, "error"));
@@ -61,30 +60,25 @@ export function Review() {
   if (run) return <RunView run={run} data={data} onBack={() => setOpenRun(null)} />;
 
   const comments = data?.items.reduce((n, i) => n + i.threads.length, 0) ?? 0;
-  const subtitle = data ? `${comments} comment chưa resolve · ${data.items.length} MR · chọn comment để AI sửa` : "Comment chưa resolve của bot LinearB trên MR của bạn";
+  const sub = data ? `${comments} unresolved comments · ${data.items.length} ${data.items.length === 1 ? "MR" : "MRs"} · pick the ones for AI to fix` : "Unresolved LinearB comments on your merge requests";
   return (
-    <>
-      <Header
-        title="Review LinearB"
-        subtitle={subtitle}
-        right={
-          <div class="row">
-            {data && (
-              <span class="bot-chip mono" title="Bot LinearB (đổi trong Cài đặt)">
-                <Icon name="bot" size={14} />
-                {data.bot}
-              </span>
-            )}
-            <SyncPill sources={["linearb"]} onRefresh={reload} />
-          </div>
-        }
-      />
-      <div class="content">
-        <SourceView state={b?.linearb} title="comment LinearB" tokenTab="gitlab" onRetry={reload}>
-          {(d: LinearbData) => <ListBody data={d} selected={selected} onSelect={setSelected} onOpenRun={setOpenRun} />}
-        </SourceView>
-      </div>
-    </>
+    <Page
+      pane
+      title="Review LinearB"
+      sub={sub}
+      right={
+        data && (
+          <span class="pill violet" style={{ height: "32px", padding: "0 14px" }} title="LinearB bot (change it in Settings)">
+            <Glyph name="bot" size={16} class="mr6" />
+            {data.bot}
+          </span>
+        )
+      }
+    >
+      <SourceView state={b?.linearb} title="LinearB comments" tokenTab="gitlab" onRetry={reload}>
+        {(d: LinearbData) => <ListBody data={d} selected={selected} onSelect={setSelected} onOpenRun={setOpenRun} />}
+      </SourceView>
+    </Page>
   );
 }
 
@@ -96,28 +90,27 @@ function ListBody({ data, selected, onSelect, onOpenRun }: { data: LinearbData; 
   const current = data.items.find((i) => mrKey(i.mr) === selected) ?? data.items[0];
   if (data.items.length === 0)
     return (
-      <EmptyBox icon="check" title="Không còn comment LinearB nào chưa resolve.">
-        <p class="small muted">Chỉ hiện MR của bạn (tác giả hoặc được giao) có comment chưa resolve của bot {data.bot}.</p>
-      </EmptyBox>
+      <div class="card">
+        <EmptyBox icon="check" title="No unresolved LinearB comments">
+          <p>Shows your MRs (author or assignee) with open comments from {data.bot}.</p>
+        </EmptyBox>
+      </div>
     );
   return (
-    <div class="split review">
-      <div class="pane review-list-pane">
-        <div class="review-groups grow">
-          {groups.map((g) => (
-            <section key={g.project} aria-label={g.project}>
-              <h3 class="review-group small muted">{g.project}</h3>
-              <div class="list" role="list">
-                {g.items.map((item) => (
-                  <MrRow key={mrKey(item.mr)} item={item} repo={hasRepo(repos, g.project)} selected={item === current} onSelect={() => onSelect(mrKey(item.mr))} />
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
-        <p class="small muted review-list-note">Chỉ hiện MR của bạn (tác giả hoặc được giao) có comment chưa resolve của bot LinearB.</p>
+    <div class="split" style={{ gridTemplateColumns: "340px minmax(0, 1fr)" }}>
+      <div class="card enter" style={{ padding: "12px" }}>
+        {groups.map((g) => (
+          <section key={g.project} aria-label={g.project}>
+            <div class="time" style={{ padding: "4px 12px 8px" }}>
+              {g.project}
+            </div>
+            {g.items.map((item) => (
+              <MrRow key={mrKey(item.mr)} item={item} repo={hasRepo(repos, g.project)} selected={item === current} onSelect={() => onSelect(mrKey(item.mr))} />
+            ))}
+          </section>
+        ))}
       </div>
-      <div class="pane review-detail-pane">{current && <MrPane key={mrKey(current.mr)} item={current} onOpenRun={onOpenRun} />}</div>
+      {current && <MrPane key={mrKey(current.mr)} item={current} onOpenRun={onOpenRun} />}
     </div>
   );
 }
@@ -128,19 +121,25 @@ function MrRow({ item, repo, selected, onSelect }: { item: LinearbMr; repo: bool
   const newest = item.threads.map((t) => t.createdAt).sort().pop();
   const run = activeRunOf(reviewRuns.value, mr.projectId, mr.iid);
   return (
-    <button class={`list-row review-row ${selected ? "selected" : ""}`} role="listitem" aria-current={selected} onClick={onSelect}>
-      <div class="grow min0">
-        <div class="review-row-title">
-          <span class="mono">!{mr.iid}</span> <span class="strong">{mr.title.replace(/^[A-Z][A-Z0-9]+-\d+\s*/, "")}</span>
-        </div>
-        <div class={`small ellipsis ${repo ? "muted" : "warn-fg"}`}>
+    <div class={`item ${selected ? "sel" : ""}`} role="button" tabIndex={0} aria-current={selected} onClick={onSelect} onKeyDown={(e) => e.key === "Enter" && onSelect()}>
+      <div class="txt">
+        <b>
+          <span class="code">!{mr.iid}</span> {cleanTitle(mr.title)}
+        </b>
+        <small style={!repo || item.error ? { color: "#b54708" } : undefined}>
           {jira ? `${jira} · ` : ""}
-          {!repo ? "chưa khai báo repo trên máy" : item.error ? "không đọc được comment" : newest ? <>LinearB comment <Ago iso={newest} /></> : ""}
-        </div>
-        {run && <span class={`pill ${STATUS_TONE[run.status]} review-row-run`}>AI: {STATUS_LABEL[run.status]}</span>}
+          {!repo ? "no local repo set up" : item.error ? "comments could not be read" : newest ? `commented ${relativeTime(newest)}` : ""}
+        </small>
+        {run && (
+          <div class="tags">
+            <span class={`pill ${RUN_PILL[run.status]}`}>AI: {STATUS_LABEL[run.status]}</span>
+          </div>
+        )}
       </div>
-      <span class={`count-dot ${selected ? "on" : ""}`}>{item.threads.length}</span>
-    </button>
+      <span class={`tab ${selected ? "on" : ""}`} style={{ height: "24px", padding: "0 8px" }}>
+        <span class="c">{item.threads.length}</span>
+      </span>
+    </div>
   );
 }
 
@@ -156,8 +155,8 @@ function MrPane({ item, onOpenRun }: { item: LinearbMr; onOpenRun: (id: string) 
   const [model, setModel] = useState(cfg?.agent.claude.model || models[0]);
   const [busy, setBusy] = useState(false);
   const run = activeRunOf(reviewRuns.value, mr.projectId, mr.iid);
-  const allPicked = threads.length > 0 && picked.length === threads.length;
   const canRun = !!repo && !run && !busy;
+  const pipe = mr.pipeline ? PIPE_PILL[mr.pipeline.status] : undefined;
 
   const start = async (ids: string[]) => {
     if (ids.length === 0) return;
@@ -176,96 +175,85 @@ function MrPane({ item, onOpenRun }: { item: LinearbMr; onOpenRun: (id: string) 
   const toggle = (id: string) => setPicked(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]);
 
   return (
-    <div class="review-detail">
-      <div class="review-scroll">
-        <div class="review-head stack-8">
-          <div class="row wrap">
-            <h2 class="detail-title">
-              !{mr.iid} · {mr.title.replace(/^[A-Z][A-Z0-9]+-\d+\s*/, "")}
-            </h2>
-            <button class="link-btn row-inline" onClick={() => openExternal(mr.url)}>
-              <Icon name="gitlab" size={14} /> Mở trên GitLab
-            </button>
-          </div>
-          <div class="row wrap small">
-            <code class="mono">{mr.sourceBranch}</code>
-            <Icon name="arrowRight" size={13} class="muted" />
-            <code class="mono">{mr.targetBranch}</code>
-            <PipelineBadge pipeline={mr.pipeline} />
-            {repo ? (
-              <span class="muted row-inline">
-                <Icon name="check" size={13} class="ok-fg" /> Repo trên máy: <code class="mono">{repo.path}</code>
-              </span>
-            ) : (
-              <span class="warn-fg row-inline">
-                <Icon name="warning" size={13} /> Chưa khai báo repo trên máy cho {project}.{" "}
-                <button class="link-btn" onClick={() => goSettings("repos")}>
-                  Khai báo trong Cài đặt
-                </button>
-              </span>
-            )}
-          </div>
+    <div class="enter">
+      <div class="card" style={{ padding: "20px 24px", marginBottom: "16px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+          <h2 style={{ margin: 0, fontSize: "20px" }}>
+            !{mr.iid} · {cleanTitle(mr.title)}
+          </h2>
+          <button class="more" onClick={() => openExternal(mr.url)} style={{ color: "var(--blue)", fontSize: "13px" }}>
+            Open in GitLab ↗
+          </button>
         </div>
-
-        <div class="review-body stack-12">
-          {run && (
-            <div class={`callout review-banner tone-${STATUS_TONE[run.status] || "neutral"}`} role="status">
-              <Icon name={run.status === "awaiting_approval" ? "warning" : "bot"} size={16} />
-              <span class="grow">
-                Phiên AI sửa {run.discussionIds.length} comment: <strong>{STATUS_LABEL[run.status]}</strong>
-              </span>
-              <button class="btn small" onClick={() => onOpenRun(run.id)}>
-                Mở
+        <div style={{ display: "flex", gap: "8px", alignItems: "center", marginTop: "8px", flexWrap: "wrap" }}>
+          <span class="code">{mr.sourceBranch}</span> → <span class="code">{mr.targetBranch}</span>
+          {pipe && <span class={`pill ${pipe[0]}`}>{pipe[1]}</span>}
+          {repo ? (
+            <span class="time">
+              Local repo: <span class="code">{repo.path}</span>
+            </span>
+          ) : (
+            <span class="time" style={{ color: "#b54708" }}>
+              No local repo for {project}.{" "}
+              <button class="link-btn" onClick={() => goSettings("repos")}>
+                Set it up in Settings
               </button>
-            </div>
+            </span>
           )}
-          {item.error && <ErrorBox error={item.error} onRetry={reload} tokenTab="gitlab" />}
-
-          <div class="row review-pick-all">
-            <label class="check">
-              <input type="checkbox" checked={allPicked} onChange={() => setPicked(allPicked ? [] : threads.map((t) => t.id))} />
-              Chọn tất cả
-            </label>
-            <span class="grow" />
-            <span class="small muted">Sắp theo file</span>
-          </div>
-
-          {threads.map((t) => (
-            <ThreadCard key={t.id} mr={item} thread={t} picked={picked.includes(t.id)} onToggle={() => toggle(t.id)} canRun={canRun} onFix={() => start([t.id])} />
-          ))}
         </div>
       </div>
 
-      <div class="review-foot" role="region" aria-label="Chạy AI sửa">
-        <label class="row-inline small muted">
-          Agent
-          <select class="input auto" value={agent} onChange={(e) => setAgent(e.currentTarget.value as AgentKind)}>
-            <option value="claude">{AGENT_LABEL.claude}</option>
-            <option value="kiro">{AGENT_LABEL.kiro}</option>
-          </select>
-        </label>
-        <label class="row-inline small muted">
-          Model
-          <select class="input auto" value={model} disabled={agent !== "claude"} onChange={(e) => setModel(e.currentTarget.value)}>
-            {models.map((m) => (
-              <option key={m} value={m}>
-                {m}
-              </option>
-            ))}
-          </select>
-        </label>
-        <span class="small muted review-foot-note">Sửa trong worktree riêng · cùng 1 commit · bạn duyệt diff trước khi push</span>
-        <span class="grow" />
-        <span class="strong nowrap">
-          Đã chọn {picked.length} / {threads.length}
-        </span>
+      {run && (
+        <div class="card agent" style={{ marginBottom: "16px", display: "flex", alignItems: "center", gap: "12px" }} role="status">
+          <Glyph name="bot" size={20} />
+          <span style={{ flex: 1 }}>
+            AI is working on {run.discussionIds.length} {run.discussionIds.length === 1 ? "comment" : "comments"}: <b>{STATUS_LABEL[run.status]}</b>
+          </span>
+          <button class="btn sm" onClick={() => onOpenRun(run.id)}>
+            Open
+          </button>
+        </div>
+      )}
+      {item.error && (
+        <div style={{ marginBottom: "16px" }}>
+          <ErrorBox error={item.error} onRetry={reload} tokenTab="gitlab" />
+        </div>
+      )}
+
+      {threads.map((t) => (
+        <ThreadCard key={t.id} mr={item} thread={t} picked={picked.includes(t.id)} onToggle={() => toggle(t.id)} canRun={canRun} onFix={() => start([t.id])} />
+      ))}
+
+      <div class="bar-float" role="region" aria-label="Run AI fix">
+        <span class="time">Agent</span>
+        <select class="select" aria-label="Agent" value={agent} onChange={(e) => setAgent(e.currentTarget.value as AgentKind)}>
+          <option value="claude">{AGENT_LABEL.claude}</option>
+          <option value="kiro">{AGENT_LABEL.kiro}</option>
+        </select>
+        {agent === "claude" && (
+          <>
+            <span class="time">Model</span>
+            <select class="select" aria-label="Model" value={model} onChange={(e) => setModel(e.currentTarget.value)}>
+              {models.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
+        <span style={{ flex: 1 }} />
+        <b>
+          {picked.length} of {threads.length} selected
+        </b>
         <button
-          class="btn purple"
+          class="btn violet sm"
           disabled={!canRun || picked.length === 0}
-          title={!repo ? "Chưa khai báo repo trên máy" : run ? "MR này đang có một phiên AI sửa" : undefined}
+          title={!repo ? "No local repo set up" : run ? "An AI fix is already running on this MR" : "Fixes in a separate worktree as 1 commit; you review the diff before pushing"}
           onClick={() => start(threads.filter((t) => picked.includes(t.id)).map((t) => t.id))}
         >
-          <Icon name="sparkle" size={14} /> {busy ? "Đang bắt đầu…" : `AI sửa ${picked.length} comment`}
+          <Glyph name="bot" size={16} />
+          {busy ? "Starting…" : `Fix ${picked.length} ${picked.length === 1 ? "comment" : "comments"} with AI`}
         </button>
       </div>
     </div>
@@ -277,7 +265,7 @@ function ThreadCard({ mr, thread, picked, onToggle, canRun, onFix }: { mr: Linea
   const [replying, setReplying] = useState(false);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const where = thread.path ? `${thread.path}${thread.line ? `:${thread.line}` : ""}` : "Comment chung";
+  const where = thread.path ? `${thread.path}${thread.line ? `:${thread.line}` : ""}` : "General comment";
 
   const act = async (f: () => Promise<unknown>, ok: string) => {
     setBusy(true);
@@ -293,88 +281,68 @@ function ThreadCard({ mr, thread, picked, onToggle, canRun, onFix }: { mr: Linea
   };
 
   return (
-    <article class={`card thread-card ${picked ? "picked" : ""}`}>
-      <input type="checkbox" class="thread-check" aria-label={`Chọn comment ${where}`} checked={picked} onChange={onToggle} />
-      <div class="grow min0 stack-8">
-        <div class="row wrap small">
-          <span class="bot-avatar" aria-hidden="true">
-            <Icon name="bot" size={13} />
+    <div class={`thread ${picked ? "picked" : ""}`}>
+      <input type="checkbox" aria-label={`Select comment ${where}`} checked={picked} onChange={onToggle} />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div class="meta">
+          {kind && <span class={`pill ${KIND_PILL[kind.tone]}`}>{kind.label}</span>}
+          <span class="code" style={{ color: "var(--ink)" }}>
+            {where}
           </span>
-          {kind && <span class={`pill ${kind.tone}`}>{kind.label}</span>}
-          <span class="mono">{where}</span>
-          <span class="muted">
-            <Ago iso={thread.createdAt} />
-          </span>
-          {thread.replies > 0 && <span class="muted">· {thread.replies} trả lời</span>}
+          · {relativeTime(thread.createdAt)}
+          {thread.replies > 0 && ` · ${thread.replies} ${thread.replies === 1 ? "reply" : "replies"}`}
         </div>
-        <Markdown class="thread-body" text={thread.body} />
+        <Markdown text={thread.body} />
         {replying ? (
-          <div class="stack-8">
-            <textarea class="input" rows={3} placeholder="Trả lời comment…" value={text} onInput={(e) => setText(e.currentTarget.value)} />
-            <div class="row">
+          <div class="reply-box">
+            <textarea class="input" rows={3} placeholder="Reply to this comment" value={text} onInput={(e) => setText(e.currentTarget.value)} style={{ fontFamily: "var(--font)", fontSize: "14px" }} />
+            <div class="acts">
+              <button class="btn ghost sm" onClick={() => setReplying(false)}>
+                Cancel
+              </button>
               <button
-                class="btn small"
+                class="btn sm"
                 disabled={busy || !text.trim()}
                 onClick={() =>
                   act(async () => {
                     await api.mrReply(mr.mr.projectId, mr.mr.iid, thread.id, text.trim());
                     setReplying(false);
                     setText("");
-                  }, "Đã gửi trả lời")
+                  }, "Reply posted")
                 }
               >
-                Gửi
-              </button>
-              <button class="btn small secondary" onClick={() => setReplying(false)}>
-                Hủy
+                Reply
               </button>
             </div>
           </div>
         ) : (
-          <div class="row thread-actions">
-            <button class="btn small secondary purple-outline" disabled={!canRun} onClick={onFix}>
-              AI sửa comment này
+          <div>
+            <button class="link-btn accent" disabled={!canRun} onClick={onFix}>
+              Fix this with AI
             </button>
-            <button class="btn small ghost" onClick={() => setReplying(true)}>
-              Trả lời…
+            <button class="link-btn" onClick={() => setReplying(true)}>
+              Reply…
             </button>
-            <button class="btn small ghost" disabled={busy} onClick={() => act(() => api.mrResolve(mr.mr.projectId, mr.mr.iid, thread.id), "Đã resolve comment")}>
-              Resolve, không sửa
+            <button class="link-btn" disabled={busy} onClick={() => act(() => api.mrResolve(mr.mr.projectId, mr.mr.iid, thread.id), "Comment resolved")}>
+              Resolve without fixing
             </button>
           </div>
         )}
       </div>
-    </article>
+    </div>
   );
 }
 
 // ---------- run ----------
 
 const STEPS: { id: Step; label: string }[] = [
-  { id: "pick", label: "Chọn comment" },
-  { id: "fix", label: "AI đã sửa" },
-  { id: "push", label: "Duyệt & push" },
+  { id: "pick", label: "Pick comments" },
+  { id: "fix", label: "AI fixed" },
+  { id: "push", label: "Review & push" },
 ];
 
-function Stepper({ run }: { run: ReviewRun }) {
-  const { step, done } = stepOf(run.status);
-  return (
-    <ol class="stepper" aria-label="Các bước">
-      {STEPS.map((s, i) => {
-        const isDone = done.includes(s.id);
-        return (
-          <li key={s.id} class={`${isDone ? "done" : ""} ${s.id === step && !isDone ? "current" : ""}`} aria-current={s.id === step ? "step" : undefined}>
-            {i > 0 && <span class="stepper-sep" aria-hidden="true" />}
-            {isDone && s.id === "pick" && <Icon name="check" size={13} />}
-            {s.label}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
 function RunView({ run, data, onBack }: { run: ReviewRun; data: LinearbData | undefined; onBack: () => void }) {
+  useTick();
   const cfg = settings.value?.config;
   const [pushOpen, setPushOpen] = useState(false);
   const [redoOpen, setRedoOpen] = useState(false);
@@ -383,6 +351,30 @@ function RunView({ run, data, onBack }: { run: ReviewRun; data: LinearbData | un
   const item = data?.items.find((i) => i.mr.projectId === run.projectId && i.mr.iid === run.mrIid);
   const threads = (item?.threads ?? []).filter((t) => run.discussionIds.includes(t.id));
   const n = run.discussionIds.length;
+  const { step, done } = stepOf(run.status);
+  const working = run.status === "preparing" || run.status === "coding" || run.status === "pushing";
+
+  const files: TreeFile[] = useMemo(
+    () =>
+      run.diff
+        ? parseUnifiedDiff(run.diff).map((f) => ({
+            path: diffPath(f),
+            additions: f.additions,
+            deletions: f.deletions,
+            isNew: f.status === "added",
+            deleted: f.status === "deleted",
+            renamedFrom: f.status === "renamed" ? f.oldPath : undefined,
+            diff: f,
+          }))
+        : [],
+    [run.diff],
+  );
+  const comments: InlineComment[] = threads
+    .filter((t) => t.path)
+    .map((t) => {
+      const k = threadKind(t.body);
+      return { id: t.id, path: t.path!, line: t.line, author: data?.bot ?? "LinearB", bot: true, kind: k ? { label: k.label, tone: KIND_PILL[k.tone] } : undefined, body: t.body, when: relativeTime(t.createdAt) };
+    });
 
   const act = async (f: () => Promise<unknown>, after?: () => void) => {
     setBusy(true);
@@ -398,137 +390,176 @@ function RunView({ run, data, onBack }: { run: ReviewRun; data: LinearbData | un
   const close = () => act(() => api.reviewDismiss(run.id), onBack);
 
   return (
-    <>
-      <header class="header">
-        <div class="header-top" data-tauri-drag-region>
-          <button class="icon-btn bordered" aria-label="Quay lại Review LinearB" title="Quay lại" onClick={onBack}>
-            <Icon name="chevronRight" size={15} class="flip" />
-          </button>
-          <div class="grow min0">
-            <h1>AI sửa {n} comment LinearB</h1>
-            <p class="header-sub ellipsis">
-              Review LinearB › !{run.mrIid} · {project}
-              {run.sourceBranch ? ` · ${run.sourceBranch}` : ""}
-            </p>
-          </div>
-          <Stepper run={run} />
+    <div class="scroll screen">
+      <div class="page-h">
+        <button class="iconbtn" aria-label="Back to Review LinearB" title="Back" onClick={onBack} style={{ alignSelf: "center" }}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <path d="M15 6l-6 6 6 6" />
+          </svg>
+        </button>
+        <div>
+          <h1>
+            AI fixes {n} LinearB {n === 1 ? "comment" : "comments"}
+          </h1>
+          <p>
+            Review LinearB › !{run.mrIid} · {project}
+            {run.sourceBranch ? ` · ${run.sourceBranch}` : ""}
+          </p>
         </div>
-      </header>
-      <div class="content run-content">
-        <div class="run-grid">
-          <aside class="run-side stack-12" aria-label="Lần chạy">
-            <div class="row">
-              <h2 class="section-title grow">Lần chạy</h2>
-              <span class={`pill ${STATUS_TONE[run.status]}`}>{STATUS_LABEL[run.status]}</span>
-            </div>
-            <ol class="run-log">
-              {logSteps(run).map((s, i) => (
-                <li key={i} class={`run-step ${s.state}`}>
-                  <Icon name={s.state === "active" ? "running" : s.state === "error" ? "cross" : "check"} size={14} class={s.state === "active" ? "spin accent-fg" : s.state === "error" ? "error-fg" : "ok-fg"} />
-                  <span class="min0">{s.message}</span>
-                </li>
-              ))}
-            </ol>
-            <p class="small muted">
-              {AGENT_LABEL[run.agent]}
-              {run.model ? ` · ${run.model}` : ""} · bắt đầu <Ago iso={run.createdAt} />
-            </p>
-            {run.error && (
-              <div class="alert run-error" role="alert">
-                <Icon name="cross" size={16} class="error-fg" />
-                <p class="grow small">{run.error}</p>
-              </div>
-            )}
-            {run.summary && (
-              <div class="card run-summary">
-                <p class="strong">Agent tóm tắt</p>
-                <Markdown class="small" text={run.summary} />
-              </div>
-            )}
-            {run.commitSha && (
-              <p class="small">
-                <Icon name="check" size={13} class="ok-fg" /> Đã push <code class="mono">{run.commitSha}</code> lên <code class="mono">{run.sourceBranch}</code>.
-                {run.resolvedIds.length > 0 && ` Đã resolve ${run.resolvedIds.length} comment.`}
-              </p>
-            )}
-            <div class="card run-rules small muted">
-              Agent không được commit, push hay đọc <code class="mono">.env</code>. Thời gian tối đa {cfg?.agent.timeoutMinutes ?? 20} phút.
-            </div>
-            {run.mrUrl && (
-              <button class="link-btn small row-inline" onClick={() => openExternal(run.mrUrl!)}>
-                <Icon name="gitlab" size={13} /> Mở MR trên GitLab
-              </button>
-            )}
-          </aside>
-          <section class="run-main" aria-labelledby="run-diff">
-            {run.diff ? (
-              <DiffView diff={run.diff} titleId="run-diff" notesFor={(path) => threads.filter((t) => t.path === path)} />
-            ) : (
-              <EmptyBox icon={isFinished(run.status) ? "inbox" : "bot"} title={run.status === "coding" || run.status === "preparing" ? "Agent đang sửa…" : "Chưa có thay đổi"}>
-                <p class="small muted">{run.status === "coding" || run.status === "preparing" ? "Diff sẽ hiện ở đây khi agent xong." : "Agent không để lại thay đổi nào trong worktree."}</p>
-              </EmptyBox>
-            )}
-          </section>
+        <div class="grow" />
+        <div class="right">
+          <div class="tabs" aria-label="Steps">
+            {STEPS.map((s, i) => (
+              <span key={s.id} class={`tab ${s.id === step ? "on" : ""}`} aria-current={s.id === step ? "step" : undefined}>
+                <span class="c">{done.includes(s.id) ? "✓" : i + 1}</span>
+                {s.label}
+              </span>
+            ))}
+          </div>
         </div>
       </div>
-      <div class="run-foot" role="region" aria-label="Thao tác với lần chạy">
+
+      <div class="split" style={{ gridTemplateColumns: "340px minmax(0, 1fr)" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+          <div class="card agent enter">
+            <div class="card-h">
+              <Glyph name="bot" size={20} />
+              <h2>{AGENT_LABEL[run.agent]}</h2>
+              <span class={`pill ${RUN_PILL[run.status]}`} style={{ marginLeft: "auto" }}>
+                {STATUS_LABEL[run.status]}
+              </span>
+            </div>
+            <div class="steps">
+              {["preparing", "coding", "awaiting_approval", "pushing"].map((s, i, all) => {
+                const at = all.indexOf(run.status === "paused" ? "coding" : run.status === "done" ? "end" : run.status);
+                const cur = run.status === "done" ? 4 : at;
+                return <i key={s} class={i < cur ? "done" : i === cur && working ? "now" : i === cur ? "done" : ""} />;
+              })}
+            </div>
+            <div class="log">
+              {logSteps(run).map((s, i) => (
+                <div key={i} style={s.state === "error" ? { color: "#b42318" } : undefined}>
+                  <span style={s.state === "active" ? { color: "var(--blue)" } : s.state === "error" ? { color: "#b42318" } : undefined}>{s.state === "active" ? "›" : s.state === "error" ? "✕" : "✓"}</span> {s.message}
+                </div>
+              ))}
+              {run.log.length === 0 && <div>Waiting to start…</div>}
+            </div>
+            <p class="time" style={{ margin: "10px 0 0" }}>
+              {run.model ? `${run.model} · ` : ""}started {relativeTime(run.createdAt)}
+            </p>
+          </div>
+          {run.error && (
+            <div class="state-box err" role="alert">
+              <h3>The run stopped</h3>
+              <p style={{ color: "inherit" }}>{run.error}</p>
+            </div>
+          )}
+          {run.summary && (
+            <div class="card enter">
+              <div class="card-h">
+                <h2>Agent summary</h2>
+              </div>
+              <Markdown text={run.summary} />
+            </div>
+          )}
+          {run.commitSha && (
+            <div class="card enter">
+              <ul class="todo">
+                <li class="ok">
+                  Pushed <span class="code">{run.commitSha.slice(0, 8)}</span> to <span class="code">{run.sourceBranch}</span>
+                </li>
+                {run.resolvedIds.length > 0 && <li class="ok">Resolved {run.resolvedIds.length} comments</li>}
+              </ul>
+            </div>
+          )}
+          <p class="time" style={{ margin: "0 4px" }}>
+            The agent may not commit, push or read <span class="code">.env</span>. Time limit {cfg?.agent.timeoutMinutes ?? 20} min.
+            {run.mrUrl && (
+              <>
+                {" "}
+                <button class="link-btn" onClick={() => openExternal(run.mrUrl!)}>
+                  Open MR on GitLab
+                </button>
+              </>
+            )}
+          </p>
+        </div>
+
+        <div class="card enter" style={{ padding: "8px 24px 24px" }}>
+          {run.diff ? (
+            <FileTree files={files} comments={comments} title="Agent's changes" viewedKey={`tg-dock.viewed.run.${run.id}`} />
+          ) : (
+            <EmptyBox icon={isFinished(run.status) ? "inbox" : "bot"} title={working ? "The agent is fixing…" : "No changes"}>
+              <p>{working ? "The diff shows here when the agent is done." : "The agent left no changes in the worktree."}</p>
+            </EmptyBox>
+          )}
+        </div>
+      </div>
+
+      <div class="bar-float" role="region" aria-label="Run actions">
         {run.status === "preparing" || run.status === "coding" ? (
           <>
-            <span class="grow small muted">Agent đang làm việc trong worktree riêng…</span>
-            <button class="btn secondary" disabled={busy} onClick={() => act(() => api.reviewPause(run.id))}>
-              Tạm dừng
+            <span class="time" style={{ flex: 1 }}>
+              The agent works in its own worktree…
+            </span>
+            <button class="btn ghost sm" disabled={busy} onClick={() => act(() => api.reviewPause(run.id))}>
+              Pause
             </button>
-            <button class="btn danger" disabled={busy} onClick={() => act(() => api.reviewCancel(run.id))}>
-              Hủy
+            <button class="btn danger sm" disabled={busy} onClick={() => act(() => api.reviewCancel(run.id))}>
+              Cancel
             </button>
           </>
         ) : run.status === "awaiting_approval" ? (
           <>
-            <button class="btn ghost danger-fg" disabled={busy} onClick={() => act(() => api.reviewCancel(run.id))}>
-              Hủy & xóa worktree
+            <button class="btn danger sm" disabled={busy} onClick={() => act(() => api.reviewCancel(run.id))}>
+              Discard and delete worktree
             </button>
-            <span class="grow" />
-            <button class="btn secondary" disabled={busy} onClick={() => setRedoOpen(true)}>
-              Yêu cầu sửa lại…
+            <span style={{ flex: 1 }} />
+            <button class="btn ghost sm" disabled={busy} onClick={() => setRedoOpen(true)}>
+              Ask for changes…
             </button>
-            <button class="btn" disabled={busy || !run.diff} onClick={() => setPushOpen(true)}>
-              Duyệt & push…
+            <button class="btn violet sm" disabled={busy || !run.diff} onClick={() => setPushOpen(true)}>
+              Review & push…
             </button>
           </>
         ) : run.status === "paused" ? (
           <>
-            <span class="grow small muted">Đã tạm dừng. Thay đổi đang làm dở vẫn giữ trong worktree.</span>
-            <button class="btn danger" disabled={busy} onClick={() => act(() => api.reviewCancel(run.id))}>
-              Hủy
+            <span class="time" style={{ flex: 1 }}>
+              Paused. Work in progress stays in the worktree.
+            </span>
+            <button class="btn danger sm" disabled={busy} onClick={() => act(() => api.reviewCancel(run.id))}>
+              Cancel
             </button>
-            <button class="btn" disabled={busy} onClick={() => act(() => api.reviewResume(run.id))}>
-              Tiếp tục
+            <button class="btn sm" disabled={busy} onClick={() => act(() => api.reviewResume(run.id))}>
+              Resume
             </button>
           </>
         ) : run.status === "failed" ? (
           <>
-            <span class="grow" />
-            <button class="btn secondary" disabled={busy} onClick={close}>
-              Đóng
+            <span style={{ flex: 1 }} />
+            <button class="btn ghost sm" disabled={busy} onClick={close}>
+              Close
             </button>
-            <button class="btn" disabled={busy} onClick={() => setRedoOpen(true)}>
-              Thử lại…
+            <button class="btn sm" disabled={busy} onClick={() => setRedoOpen(true)}>
+              Try again…
             </button>
           </>
         ) : run.status === "pushing" ? (
-          <span class="grow small muted">Đang kiểm tra lại nhánh trên GitLab và push…</span>
+          <span class="time">Checking the branch on GitLab again and pushing…</span>
         ) : (
           <>
-            <span class="grow small muted">{run.status === "done" ? "Xong. Danh sách comment đã được làm mới." : "Phiên đã hủy, worktree đã xóa."}</span>
-            <button class="btn" disabled={busy} onClick={close}>
-              Đóng
+            <span class="time" style={{ flex: 1 }}>
+              {run.status === "done" ? "Done. The comment list was refreshed." : "Cancelled, the worktree was deleted."}
+            </span>
+            <button class="btn sm" disabled={busy} onClick={close}>
+              Close
             </button>
           </>
         )}
       </div>
       {pushOpen && <PushDialog run={run} project={project} onClose={() => setPushOpen(false)} />}
       {redoOpen && <RedoDialog run={run} onClose={() => setRedoOpen(false)} />}
-    </>
+    </div>
   );
 }
 
@@ -544,8 +575,8 @@ function PushDialog({ run, project, onClose }: { run: ReviewRun; project: string
     setBusy(true);
     try {
       const pushed = await api.reviewApprove(run.id, reply, squash, message.trim() || null);
-      if (pushed) toast(`Đã push lên ${run.sourceBranch ?? "nhánh của MR"}`, "ok");
-      else toast("Chưa push. Bản sửa vẫn nằm trong worktree.", "info");
+      if (pushed) toast(`Pushed to ${run.sourceBranch ?? "the MR branch"}`, "ok");
+      else toast("Not pushed. The fix is still in the worktree.", "info");
       onClose();
     } catch (e) {
       // A refused lease puts the run back to awaiting_approval with the error shown in the log.
@@ -558,53 +589,53 @@ function PushDialog({ run, project, onClose }: { run: ReviewRun; project: string
 
   return (
     <Dialog
-      title={`Commit & push lên MR !${run.mrIid}`}
-      wide
+      title={`Commit & push to MR !${run.mrIid}?`}
       onClose={onClose}
       footer={
         <>
-          <button class="btn secondary" onClick={onClose}>
-            Quay lại diff
+          <span class="grow" />
+          <button class="btn ghost sm" onClick={onClose}>
+            Back to the diff
           </button>
-          <button class="btn" disabled={busy || !message.trim()} onClick={push}>
-            {busy ? "Đang push…" : "Commit & push"}
+          <button class="btn violet sm" disabled={busy || !message.trim()} onClick={push}>
+            {busy ? "Pushing…" : "Commit & push"}
           </button>
         </>
       }
     >
-      <div class="stack-12 push-dialog">
-        <p class="muted">App đọc lại nhánh trên GitLab ngay trước khi push. Có ai push thêm trong lúc chờ duyệt thì dừng, không ghi đè.</p>
-        <dl class="kv compact">
-          <dt>Repo</dt>
-          <dd class="mono">{project}</dd>
-          <dt>Nhánh</dt>
-          <dd class="mono">{run.sourceBranch}</dd>
-          <dt>Thay đổi</dt>
-          <dd>
-            {totals.files} file · <span class="ok-fg">+{totals.add}</span> <span class="error-fg">−{totals.del}</span>
-          </dd>
-        </dl>
-        <div class="field">
-          <label for="push-msg">Message commit</label>
-          <textarea id="push-msg" class="input mono" rows={3} value={message} onInput={(e) => setMessage(e.currentTarget.value)} />
-        </div>
-        <label class="option-card">
-          <input type="checkbox" checked={reply} onChange={() => setReply(!reply)} />
-          <span>
-            <strong>Trả lời và resolve {n} comment LinearB</strong>
-            <span class="small muted block">Trả lời "Đã sửa trong commit &lt;sha&gt;" rồi resolve từng thread. Cần token scope api.</span>
-          </span>
-        </label>
-        <label class="option-card">
-          <input type="checkbox" checked={squash} onChange={() => setSquash(!squash)} />
-          <span>
-            <strong>Gộp nhánh thành 1 commit · force push</strong>
-            <span class="small muted block">
-              Gộp các commit từ lúc tách khỏi <code class="mono">{run.targetBranch}</code>, giữ message commit đầu, rồi <code class="mono">--force-with-lease</code>. Nhớ cho lần sau.
-            </span>
-          </span>
-        </label>
+      <p style={{ margin: 0, color: "var(--ink-2)" }}>TG Dock reads the branch on GitLab again right before pushing. If someone pushed meanwhile, it stops instead of overwriting.</p>
+      <dl class="kv" style={{ gridTemplateColumns: "100px minmax(0, 1fr)", gap: "8px 16px" }}>
+        <dt>Repo</dt>
+        <dd class="code">{project}</dd>
+        <dt>Branch</dt>
+        <dd class="code">{run.sourceBranch}</dd>
+        <dt>Changes</dt>
+        <dd>
+          {totals.files} files · <span style={{ color: "#027a48" }}>+{totals.add}</span> <span style={{ color: "#b42318" }}>−{totals.del}</span>
+        </dd>
+      </dl>
+      <div class="field">
+        <label for="push-msg">Commit message</label>
+        <textarea id="push-msg" class="input" rows={3} value={message} onInput={(e) => setMessage(e.currentTarget.value)} />
       </div>
+      <label class="ob-opt" style={{ display: "flex", gap: "10px", alignItems: "flex-start", cursor: "pointer" }}>
+        <input type="checkbox" checked={reply} onChange={() => setReply(!reply)} style={{ marginTop: "3px" }} />
+        <span>
+          <b>
+            Reply to and resolve {n} LinearB {n === 1 ? "comment" : "comments"}
+          </b>
+          <small style={{ display: "block", color: "var(--muted)" }}>Replies "Fixed in commit &lt;sha&gt;" and resolves each thread. Needs a token with the api scope.</small>
+        </span>
+      </label>
+      <label class="ob-opt" style={{ display: "flex", gap: "10px", alignItems: "flex-start", cursor: "pointer" }}>
+        <input type="checkbox" checked={squash} onChange={() => setSquash(!squash)} style={{ marginTop: "3px" }} />
+        <span>
+          <b>Squash the branch into 1 commit and force push</b>
+          <small style={{ display: "block", color: "var(--muted)" }}>
+            Squashes the commits since <span class="code">{run.targetBranch}</span>, keeps the first message, then pushes with <span class="code">--force-with-lease</span>. Remembered for next time.
+          </small>
+        </span>
+      </label>
     </Dialog>
   );
 }
@@ -625,23 +656,24 @@ function RedoDialog({ run, onClose }: { run: ReviewRun; onClose: () => void }) {
   };
   return (
     <Dialog
-      title={run.status === "failed" ? "Thử lại" : "Yêu cầu sửa lại"}
+      title={run.status === "failed" ? "Try again" : "Ask for changes"}
       onClose={onClose}
       footer={
         <>
-          <button class="btn secondary" onClick={onClose}>
-            Hủy
+          <span class="grow" />
+          <button class="btn ghost sm" onClick={onClose}>
+            Cancel
           </button>
-          <button class="btn" disabled={busy || (run.status !== "failed" && !extra.trim())} onClick={send}>
-            {busy ? "Đang gửi…" : "Chạy lại"}
+          <button class="btn sm" disabled={busy || (run.status !== "failed" && !extra.trim())} onClick={send}>
+            {busy ? "Sending…" : "Run again"}
           </button>
         </>
       }
     >
       <div class="field">
-        <label for="redo-extra">Hướng dẫn thêm cho agent</label>
-        <textarea id="redo-extra" class="input" rows={4} placeholder="Ví dụ: giữ nguyên tên hàm cũ, chỉ thêm kiểm tra số âm." value={extra} onInput={(e) => setExtra(e.currentTarget.value)} />
-        <p class="field-hint">Agent làm tiếp trong cùng worktree, thấy bản sửa hiện tại và hướng dẫn này.</p>
+        <label for="redo-extra">More instructions for the agent</label>
+        <textarea id="redo-extra" class="input" rows={4} placeholder="e.g. Keep the old function name, only add the negative check." value={extra} onInput={(e) => setExtra(e.currentTarget.value)} style={{ fontFamily: "var(--font)", fontSize: "14px" }} />
+        <small>The agent continues in the same worktree, with the current fix and these instructions.</small>
       </div>
     </Dialog>
   );

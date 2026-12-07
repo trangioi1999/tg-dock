@@ -4,7 +4,7 @@ import type { Screen } from "../store";
 
 export type FocusKind = "task" | "mr" | "deploy" | "review";
 
-const SCREENS: Screen[] = ["tasks", "mr", "sprint", "deploy", "review", "settings"];
+const SCREENS: Screen[] = ["home", "tasks", "mr", "sprint", "deploy", "review", "settings"];
 const FOCUS: Partial<Record<Screen, FocusKind>> = { tasks: "task", mr: "mr", deploy: "deploy", review: "review" };
 
 /** The screen to open and the focus request to send, or null for an unknown screen. */

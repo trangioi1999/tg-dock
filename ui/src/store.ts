@@ -9,12 +9,14 @@ import type { SourceChange } from "./bindings/SourceChange";
 import type { SourceId } from "./bindings/SourceId";
 import type { Theme } from "./bindings/Theme";
 import { api, asUiError } from "./api";
+import { nextAction } from "./lib/deploy";
 
-export type Screen = "tasks" | "mr" | "sprint" | "deploy" | "review" | "settings" | "onboarding";
+export type Screen = "home" | "tasks" | "mr" | "sprint" | "deploy" | "review" | "settings" | "onboarding";
 
 export const SCREENS: { id: Exclude<Screen, "settings" | "onboarding">; label: string; sources: SourceId[] }[] = [
-  { id: "tasks", label: "Công việc", sources: ["jira", "gitlab", "sprint"] },
-  { id: "mr", label: "Merge Request", sources: ["mr"] },
+  { id: "home", label: "Home", sources: ["jira", "mr", "sprint", "linearb", "deploy"] },
+  { id: "tasks", label: "Tasks", sources: ["jira", "gitlab", "sprint"] },
+  { id: "mr", label: "Merge requests", sources: ["mr"] },
   { id: "sprint", label: "Sprint", sources: ["sprint"] },
   { id: "deploy", label: "Deploy", sources: ["deploy"] },
   { id: "review", label: "Review LinearB", sources: ["linearb"] },
@@ -24,7 +26,7 @@ const LAST_SCREEN = "tg-dock.lastScreen";
 
 function initialScreen(): Screen {
   const saved = typeof localStorage !== "undefined" ? localStorage.getItem(LAST_SCREEN) : null;
-  return SCREENS.some((s) => s.id === saved) || saved === "settings" ? (saved as Screen) : "tasks";
+  return SCREENS.some((s) => s.id === saved) || saved === "settings" ? (saved as Screen) : "home";
 }
 
 export const screen = signal<Screen>(initialScreen());
@@ -114,5 +116,6 @@ export const railCounts = computed<Partial<Record<Screen, number>>>(() => {
     tasks: b.jira.data?.mine.length,
     mr: b.mr.data ? b.mr.data.review.filter((m) => !m.approvedByMe).length : undefined,
     review: b.linearb.data?.items.reduce((n, i) => n + i.threads.length, 0),
+    deploy: b.deploy.data?.components.filter((c) => nextAction(c.stages)?.job.action === "play").length,
   };
 });

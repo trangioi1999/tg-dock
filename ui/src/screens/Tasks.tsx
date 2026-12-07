@@ -1,36 +1,42 @@
-// "Công việc": my Jira tasks as Epic → US → sub-task (or a flat list), the selected task's detail
-// (time logged, my logs, today's FTE, Git by Jira key, LinearB, newest pipeline), and my open MRs.
+// Tasks: my Jira tasks as Epic → US → sub-task (or a flat list) on the left, the selected task on
+// the right: breadcrumbs, time logged, my logs, today's FTE and the merge flow built from GitLab.
 
 import { useMemo } from "preact/hooks";
 import type { GitLabData } from "../bindings/GitLabData";
 import type { JiraData } from "../bindings/JiraData";
-import type { MergeRequestItem } from "../bindings/MergeRequestItem";
 import type { SourceId } from "../bindings/SourceId";
 import type { SprintReport } from "../bindings/SprintReport";
 import type { TaskItem } from "../bindings/TaskItem";
-import { Ago, EmptyBox, IconButton, PipelineBadge, SourceView, StatusBadge, copyText, openExternal, pipelineMeta, useFocusRequest, usePersistentState } from "../components/common";
-import { Icon } from "../components/icons";
-import { Header, Segmented, SyncPill, Tabs } from "../components/layout";
+import { Fragment } from "preact";
+import { api, asUiError } from "../api";
+import { EmptyBox, SourceView, copyText, openExternal, useFocusRequest, usePersistentState } from "../components/common";
+import { Page, Tabs } from "../components/layout";
 import { focusItem } from "../components/Palette";
+import { Glyph } from "../components/sprite";
 import { dueInfo, dueLabel, todayKey } from "../lib/due";
-import { clockTime, dateTime, formatFte, formatHours, shortDate, weekdayShort } from "../lib/format";
-import { pushesForKeyOn, type EpicFlow, type GitTone } from "../lib/gitLinks";
-import { flowPill, pipelineText, rowGitChip, taskGitView, type TaskGitView } from "../lib/taskGit";
-import { ancestorsOf, buildRows, myLogs, progressOf, tabCounts, timeOf, typeLabel, type Row, type TaskTab, type TaskView } from "../lib/taskTree";
+import { clockTime, formatFte, formatHours, relativeTime, shortDate, weekdayShort } from "../lib/format";
+import { pushesForKeyOn, type GitTone } from "../lib/gitLinks";
+import { rowGitChip, taskGitView, type TaskGitView } from "../lib/taskGit";
+import { ancestorsOf, buildRows, myLogs, progressOf, tabCounts, timeOf, typeLabel, type Row, type TaskTab } from "../lib/taskTree";
 import { board, navigate, refresh, toast } from "../store";
-import { asUiError } from "../api";
 
 const SOURCES: SourceId[] = ["jira", "gitlab", "sprint"];
-const TONE_PILL: Record<GitTone, string> = { ok: "ok", run: "accent", warn: "warn", err: "err", none: "" };
+const TONE_PILL: Record<GitTone, string> = { ok: "green", run: "blue", warn: "amber", err: "red", none: "grey" };
+const CAT_PILL = { todo: "grey", inprogress: "blue", done: "green", unknown: "grey" } as const;
 
 function reload(sources: SourceId[] = SOURCES) {
   refresh(sources).catch((e) => toast(asUiError(e).message, "error"));
 }
 
+const Chev = ({ size = 14, class: cls }: { size?: number; class?: string }) => (
+  <svg class={cls} width={size} height={size} aria-hidden="true">
+    <use href="#i-chev" />
+  </svg>
+);
+
 export function Tasks() {
   const b = board.value;
   const [tab, setTab] = usePersistentState<TaskTab>("tasks.tab", "mine");
-  const [view, setView] = usePersistentState<TaskView>("tasks.view", "tree");
   const [selected, setSelected] = usePersistentState<string | null>("tasks.selected", null);
   useFocusRequest("task", (key) => {
     setSelected(key);
@@ -41,61 +47,41 @@ export function Tasks() {
   const counts = jira ? tabCounts(jira, today) : undefined;
   const report = b?.sprint.data ?? null;
 
-  const subtitle = [
-    report ? `${report.sprint.name} · còn ${report.totals.remainingWorkDays} ngày làm việc` : undefined,
-    jira ? `${jira.mine.length} task giao cho bạn` : undefined,
+  const sub = [
+    report ? `${report.sprint.name}, ${report.totals.remainingWorkDays} working days left` : undefined,
+    jira ? `${jira.mine.length} tasks assigned to you` : undefined,
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
 
   return (
-    <>
-      <Header
-        title="Công việc"
-        subtitle={subtitle || "Task Jira, nhánh và MR theo mã task"}
-        right={<SyncPill sources={SOURCES} onRefresh={() => reload()} />}
-        tabs={
-          <Tabs<TaskTab>
-            label="Nhóm task"
-            value={tab}
-            onChange={setTab}
-            tabs={[
-              { id: "mine", label: "Task của tôi", count: counts?.mine, tone: "accent" },
-              { id: "due", label: "Đến hạn", count: counts?.due, tone: counts?.due ? "warn" : undefined },
-              { id: "sprint", label: "Cả sprint", count: counts?.sprint },
-            ]}
-          />
-        }
-        tabsRight={
-          <div class="row">
-            <span class="muted small">Hiển thị</span>
-            <Segmented<TaskView>
-              label="Kiểu hiển thị"
-              value={view}
-              onChange={setView}
-              options={[
-                { id: "tree", label: "Cây", icon: "tree" },
-                { id: "list", label: "Danh sách", icon: "list" },
-              ]}
-            />
-          </div>
-        }
-      />
-      <div class="content">
-        <SourceView state={b?.jira} title="task Jira" tokenTab="jira" onRetry={() => reload(["jira"])}>
-          {(data: JiraData) => (
-            <TasksBody data={data} tab={tab} view={view} selected={selected} onSelect={setSelected} report={report} gitlab={b?.gitlab.data} gitlabStatus={b?.gitlab.status} />
-          )}
-        </SourceView>
-      </div>
-    </>
+    <Page
+      pane
+      title="Tasks"
+      sub={sub || "Jira tasks with their branches and MRs"}
+      right={
+        <Tabs<TaskTab>
+          label="Task groups"
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            { id: "mine", label: "My tasks", count: counts?.mine },
+            { id: "due", label: "Due", count: counts?.due },
+            { id: "sprint", label: "Whole sprint", count: counts?.sprint },
+          ]}
+        />
+      }
+    >
+      <SourceView state={b?.jira} title="Jira tasks" tokenTab="jira" onRetry={() => reload(["jira"])}>
+        {(data: JiraData) => <TasksBody data={data} tab={tab} selected={selected} onSelect={setSelected} report={report} gitlab={b?.gitlab.data} gitlabStatus={b?.gitlab.status} />}
+      </SourceView>
+    </Page>
   );
 }
 
 function TasksBody(props: {
   data: JiraData;
   tab: TaskTab;
-  view: TaskView;
   selected: string | null;
   onSelect: (key: string | null) => void;
   report: SprintReport | null;
@@ -106,7 +92,7 @@ function TasksBody(props: {
   const [query, setQuery] = usePersistentState("tasks.query", "");
   const [collapsed, setCollapsed] = usePersistentState<Record<string, boolean>>("tasks.collapsed", {});
   const today = todayKey();
-  const rows = useMemo(() => buildRows(data, { tab: props.tab, view: props.view, query, collapsed, today }), [data, props.tab, props.view, query, collapsed, today]);
+  const rows = useMemo(() => buildRows(data, { tab: props.tab, view: "tree", query, collapsed, today }), [data, props.tab, query, collapsed, today]);
   const gitViews = useMemo(() => {
     const out = new Map<string, TaskGitView>();
     if (!gitlab) return out;
@@ -116,68 +102,74 @@ function TasksBody(props: {
 
   const selectedTask = (props.selected && data.issues[props.selected]) || data.issues[rows.find((r) => r.task && data.mine.includes(r.task.key))?.id ?? ""];
   const epics = data.tree.filter((n) => data.issues[n.key]?.level === "epic").length;
+  const stories = Object.values(data.issues).filter((t) => t && t.level === "standard").length;
   const toggle = (row: Row) => setCollapsed({ ...collapsed, [row.id]: row.expanded });
+  const parents = rows.filter((r) => r.hasChildren || r.group);
+  const setAll = (open: boolean) => setCollapsed(Object.fromEntries(parents.map((r) => [r.id, !open])));
 
   return (
-    <div class="split tasks">
-      <div class="pane tasks-left">
-        <div class="tasks-toolbar">
-          <div class="search-box">
-            <Icon name="search" size={14} class="muted" />
-            <input class="bare" type="search" placeholder="Tìm theo mã hoặc tiêu đề…" aria-label="Tìm task" value={query} onInput={(e) => setQuery(e.currentTarget.value)} />
-          </div>
-        </div>
-        <div class="tasks-caption small muted">
-          <span class="grow">
-            {props.report ? `${props.report.sprint.name} · ` : ""}
-            {epics} epic · {data.mine.length} task
+    <div class="split">
+      <div class="card tree enter" style={{ padding: "12px" }}>
+        <label class="search" style={{ width: "100%", marginBottom: "8px" }}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="M20 20l-3.5-3.5" />
+          </svg>
+          <input placeholder="Search by key or title" aria-label="Search tasks" value={query} onInput={(e) => setQuery(e.currentTarget.value)} />
+        </label>
+        <div class="tree-tools">
+          <span class="time">
+            {epics} epics, {stories} stories
           </span>
-          <span>Đã log / ước tính</span>
+          <span class="grow" />
+          <button class="link-btn" onClick={() => setAll(true)}>
+            Expand all
+          </button>
+          <button class="link-btn" onClick={() => setAll(false)}>
+            Collapse all
+          </button>
         </div>
-        <div class="tasks-list" role={props.view === "tree" ? "tree" : "list"} aria-label="Task Jira">
+        <div role="tree" aria-label="Jira tasks">
           {data.mine.length === 0 ? (
-            <EmptyBox title="Không có task nào khớp JQL">
-              <p class="small">Bạn đã xong việc, hoặc JQL đang lọc quá chặt.</p>
+            <EmptyBox title="No tasks match your JQL">
+              <p>You are done, or the JQL filters too much.</p>
             </EmptyBox>
           ) : rows.length === 0 ? (
-            <EmptyBox icon="search" title="Không có task nào khớp bộ lọc.">
+            <EmptyBox icon="search" title="No tasks match this filter">
               {query && (
-                <button class="btn secondary small" onClick={() => setQuery("")}>
-                  Xóa tìm kiếm
+                <button class="btn ghost sm" onClick={() => setQuery("")}>
+                  Clear search
                 </button>
               )}
             </EmptyBox>
           ) : (
             rows.map((row) =>
               row.group ? (
-                <div key={row.id} class="tree-row group-row" role="treeitem" aria-expanded={row.expanded} onClick={() => toggle(row)}>
-                  <Icon name={row.expanded ? "chevronDown" : "chevronRight"} size={14} class="muted" />
-                  <span class="strong">{row.group.label}</span>
-                  <span class="count">{row.group.count}</span>
+                <div key={row.id} class={`node ${row.expanded ? "" : "closed"}`}>
+                  <div class="item" role="treeitem" aria-expanded={row.expanded} onClick={() => toggle(row)}>
+                    <button class="chev" aria-label={`${row.expanded ? "Collapse" : "Expand"} ${row.group.label}`} aria-expanded={row.expanded}>
+                      <Chev />
+                    </button>
+                    <div class="txt">
+                      <b>{row.group.label}</b>
+                    </div>
+                    <span class="count">{row.group.count}</span>
+                  </div>
                 </div>
               ) : (
-                <TaskRow
-                  key={row.id}
-                  row={row}
-                  data={data}
-                  git={gitViews.get(row.id)}
-                  selected={selectedTask?.key === row.id}
-                  onSelect={() => props.onSelect(row.id)}
-                  onToggle={() => toggle(row)}
-                />
+                <TaskRow key={row.id} row={row} data={data} git={gitViews.get(row.id)} selected={selectedTask?.key === row.id} onSelect={() => props.onSelect(row.id)} onToggle={() => toggle(row)} />
               ),
             )
           )}
         </div>
-        <OpenMrs gitlab={gitlab} />
       </div>
-      <div class="pane">
-        {selectedTask ? (
-          <TaskDetail task={selectedTask} data={data} gitlab={gitlab} gitlabStatus={props.gitlabStatus} report={props.report} />
-        ) : (
-          <EmptyBox icon="list" title="Chọn một task để xem chi tiết" />
-        )}
-      </div>
+      {selectedTask ? (
+        <TaskDetail key={selectedTask.key} task={selectedTask} data={data} gitlab={gitlab} gitlabStatus={props.gitlabStatus} report={props.report} onSelect={props.onSelect} />
+      ) : (
+        <div class="card">
+          <EmptyBox icon="list" title="Pick a task to see it here" />
+        </div>
+      )}
     </div>
   );
 }
@@ -192,154 +184,129 @@ function TaskRow(props: { row: Row; data: JiraData; git?: TaskGitView; selected:
   const progress = !leaf && row.node ? progressOf(row.node, data.issues) : undefined;
   const chip = props.git ? rowGitChip(props.git) : undefined;
   const linearb = props.git?.linearb;
+  // As the prototype's nested .kids: 23px margin + 8px padding per level, the dashed line on the margin edge.
+  const indent = row.depth ? 23 + (Math.min(row.depth, 3) - 1) * 31 : 0;
+  const kids = row.node?.children.length ?? 0;
 
   return (
-    <div
-      class={`tree-row ${leaf ? "leaf" : "parent"} ${props.selected ? "selected" : ""} ${!mine && leaf ? "dim" : ""}`}
-      style={{ paddingLeft: `${10 + row.depth * 22}px` }}
-      role="treeitem"
-      aria-level={row.depth + 1}
-      aria-selected={props.selected}
-      aria-expanded={row.hasChildren ? row.expanded : undefined}
-      onClick={props.onSelect}
-    >
-      {row.hasChildren ? (
-        <button
-          class="tree-toggle"
-          aria-label={`${row.expanded ? "Thu gọn" : "Mở rộng"} ${task.key}`}
-          onClick={(e) => {
-            e.stopPropagation();
-            props.onToggle();
-          }}
-        >
-          <Icon name={row.expanded ? "chevronDown" : "chevronRight"} size={14} />
-        </button>
-      ) : (
-        <span class={`status-dot ${task.statusCategory}`} title={task.status} />
-      )}
-      <div class="grow min0">
-        <div class="tree-title">
-          {!leaf && <span class={`level level-${task.level === "epic" ? "epic" : "story"}`}>{typeLabel(task).toUpperCase()}</span>}
-          <span class="mono muted key">{task.key}</span>
-          <span class={`ellipsis ${leaf ? "" : "strong"}`}>{task.title}</span>
-        </div>
-        {leaf && (
-          <div class="list-meta">
-            <StatusBadge status={task.status} category={task.statusCategory} />
-            {due && <span class={`pill ${due.state === "overdue" ? "err" : due.state === "today" ? "warn" : ""}`}>{dueLabel(due, task.dueDate!)}</span>}
-            {linearb && <span class="pill purple">LinearB · {linearb.count}</span>}
-            {chip && !linearb && <span class={`pill ${TONE_PILL[chip.tone]}`}>{chip.text}</span>}
-            {!mine && task.assignee && <span class="small muted">{task.assignee}</span>}
-          </div>
+    <div class={`node ${row.hasChildren && !row.expanded ? "closed" : ""}`} style={{ position: "relative", marginLeft: `${indent}px`, borderLeft: row.depth ? "1px dashed var(--line-strong)" : undefined, paddingLeft: row.depth ? "8px" : undefined }}>
+      {Array.from({ length: Math.max(0, Math.min(row.depth, 3) - 1) }, (_, i) => (
+        <i key={i} class="tree-guide" style={{ left: `${-1 - 31 * (i + 1)}px` }} />
+      ))}
+      <div
+        class={`item ${props.selected ? "sel" : ""}`}
+        style={{ opacity: !mine && leaf ? 0.6 : 1 }}
+        role="treeitem"
+        aria-level={row.depth + 1}
+        aria-selected={props.selected}
+        aria-expanded={row.hasChildren ? row.expanded : undefined}
+        onClick={props.onSelect}
+      >
+        {row.hasChildren ? (
+          <button
+            class="chev"
+            aria-label={`${row.expanded ? "Collapse" : "Expand"} ${task.key}`}
+            aria-expanded={row.expanded}
+            onClick={(e) => {
+              e.stopPropagation();
+              props.onToggle();
+            }}
+          >
+            <Chev />
+          </button>
+        ) : (
+          <span
+            class="sdot"
+            title={task.status}
+            style={
+              task.statusCategory === "done" ? { background: "#12b76a" } : task.statusCategory === "inprogress" ? { background: "var(--blue)" } : { border: "2px solid #98a2b3", boxSizing: "border-box" }
+            }
+          />
         )}
-      </div>
-      {progress && progress.total > 0 && task.level === "epic" && (
-        <span class="small muted nowrap">
-          {progress.done}/{progress.total} xong
+        {!leaf && <span class={`lvl ${task.level === "epic" ? "epic" : "us"}`}>{task.level === "epic" ? "EPIC" : typeLabel(task) === "Story" ? "US" : typeLabel(task).toUpperCase()}</span>}
+        <div class="txt">
+          <b>{task.title}</b>
+          <small>
+            <span class="code">{task.key}</span>
+            {progress && progress.total > 0 && task.level === "epic" ? ` · ${progress.done}/${progress.total} done` : !leaf && kids ? ` · ${kids} ${kids === 1 ? "subtask" : "subtasks"}` : ""}
+            {row.path ? ` · ${row.path}` : ""}
+          </small>
+          {leaf && (
+            <div class="tags">
+              <span class={`pill ${CAT_PILL[task.statusCategory]}`}>{task.status}</span>
+              {due && <span class={`pill ${due.state === "overdue" ? "red" : due.state === "today" ? "amber" : "grey"}`}>{dueLabel(due, task.dueDate!)}</span>}
+              {linearb && <span class="pill violet">LinearB {linearb.count}</span>}
+              {chip && !linearb && <span class={`pill ${TONE_PILL[chip.tone]}`}>{chip.text}</span>}
+              {!mine && task.assignee && <span class="pill grey">{task.assignee}</span>}
+            </div>
+          )}
+        </div>
+        <span class="hrs" title="Logged / estimate (everyone)">
+          {spent || estimate ? `${formatHours(spent)} / ${formatHours(estimate)}` : "—"}
         </span>
-      )}
-      <span class="tree-time nowrap" title="Đã log / ước tính (mọi người)">
-        {spent || estimate ? `${formatHours(spent)} / ${formatHours(estimate)}` : "—"}
-      </span>
-    </div>
-  );
-}
-
-function OpenMrs({ gitlab }: { gitlab?: GitLabData }) {
-  if (!gitlab) return null;
-  const mrs = gitlab.mergeRequests;
-  return (
-    <div class="tasks-foot">
-      <div class="row">
-        <span class="strong grow">MR đang mở · {mrs.length}</span>
-        <button class="link-btn" onClick={() => navigate("mr")}>
-          Xem tất cả
-        </button>
       </div>
-      {mrs.length === 0 ? (
-        <p class="small muted">Không có MR nào đang mở mà bạn là tác giả hoặc được giao.</p>
-      ) : (
-        mrs.slice(0, 4).map((mr) => <OpenMrRow key={mr.id} mr={mr} />)
-      )}
     </div>
-  );
-}
-
-function OpenMrRow({ mr }: { mr: MergeRequestItem }) {
-  const status = mr.pipeline?.status ?? "none";
-  const meta = pipelineMeta(status);
-  const p = pipelineText(mr.pipeline?.status);
-  return (
-    <button
-      class="mr-mini"
-      onClick={() => {
-        navigate("mr");
-        focusItem("mr", `${mr.projectId}:${mr.iid}`);
-      }}
-      title={mr.reference}
-    >
-      <span class={`pipe-icon p-${status}`} title={meta.label}>
-        <Icon name={meta.icon} size={12} />
-      </span>
-      <span class="mono">!{mr.iid}</span>
-      <span class="ellipsis grow">{mr.title}</span>
-      {mr.linearbOpen > 0 ? <span class="small purple-fg nowrap">LinearB {mr.linearbOpen}</span> : <span class="small muted nowrap">{p?.text ?? meta.label}</span>}
-    </button>
   );
 }
 
 // ---------- detail ----------
 
-function TaskDetail(props: { task: TaskItem; data: JiraData; gitlab?: GitLabData; gitlabStatus?: string; report: SprintReport | null }) {
+function TaskDetail(props: { task: TaskItem; data: JiraData; gitlab?: GitLabData; gitlabStatus?: string; report: SprintReport | null; onSelect: (k: string) => void }) {
   const { task, data, gitlab, report } = props;
   const ancestors = ancestorsOf(task, data);
   const due = dueInfo(task, todayKey());
   const mine = data.mine.includes(task.key);
   const { spent, estimate } = timeOf(task);
   const git = gitlab ? taskGitView(task, data, gitlab) : undefined;
-  const assigned = mine ? "giao cho bạn" : task.assignee ? `giao cho ${task.assignee}` : "chưa giao";
+  const ideMr = git?.mrs.find((m) => m.mr.state === "opened")?.mr ?? git?.mrs[0]?.mr;
+  const assigned = mine ? `${typeLabel(task)} assigned to you` : task.assignee ? `Assigned to ${task.assignee}` : "Not assigned";
+  const crumbClass = (t: TaskItem) => (t.level === "epic" ? "epic" : t.level === "subtask" ? "sub" : "us");
+  const crumbTag = (t: TaskItem) => (t.level === "epic" ? "EPIC" : t.level === "subtask" ? "" : "US");
 
   return (
-    <div class="detail-pad stack-16" aria-live="polite">
-      <div class="stack-8">
-        <nav class="crumbs small" aria-label="Thuộc">
-          <Icon name="key" size={13} class="accent-fg" />
-          {ancestors.map((a) => (
-            <span key={a.key} class="mono muted">
-              {a.key} ›
-            </span>
+    <div class="card enter" style={{ padding: "24px" }} aria-live="polite">
+      <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+        <span class="crumbs">
+          {[...ancestors, task].map((a, i) => (
+            <Fragment key={a.key}>
+              {i > 0 && <span class="sep">›</span>}
+              <button class={`crumb ${crumbClass(a)}`} onClick={() => (a.key === task.key ? copyText(a.key) : props.onSelect(a.key))} title={a.key === task.key ? `Copy ${a.key}` : a.title}>
+                {crumbTag(a) && <i>{crumbTag(a)}</i>}
+                {a.key}
+              </button>
+            </Fragment>
           ))}
-          <span class="mono">{task.key}</span>
-        </nav>
-        <h2 class="detail-title">{task.title}</h2>
-        <div class="row wrap">
-          <StatusBadge status={task.status} category={task.statusCategory} />
-          {due && (
-            <span class={`pill ${due.state === "overdue" ? "err" : due.state === "today" ? "warn" : ""}`}>
-              Hạn {shortDate(task.dueDate!)}
-              {due.state === "overdue" ? " · quá hạn" : ""}
-            </span>
-          )}
-          <span class="muted small">
-            {typeLabel(task)} · {assigned}
-          </span>
-          <span class="grow" />
-          <button class="btn secondary" onClick={() => openExternal(task.url)}>
-            Mở trên Jira <Icon name="external" size={13} />
+        </span>
+        <div style={{ flex: 1 }} />
+        <button class="btn ghost sm" onClick={() => openExternal(task.url)}>
+          Open in Jira
+        </button>
+        {ideMr && (
+          <button class="btn sm" onClick={() => api.mrOpenInIde(ideMr.projectId, ideMr.iid).catch((e) => toast(asUiError(e).message, "error"))}>
+            Open in IDE
           </button>
-          <IconButton icon="copy" label={`Copy mã ${task.key}`} onClick={() => copyText(task.key)} />
-        </div>
+        )}
       </div>
-
-      <div class="stat-grid">
-        <div class="card stat">
-          <div class="stat-label">Đã log / ước tính</div>
-          <div class="stat-value">
+      <h2 class="detail-title">{task.title}</h2>
+      <div class="tags" style={{ margin: 0 }}>
+        <span class={`pill ${CAT_PILL[task.statusCategory]}`}>{task.status}</span>
+        {due && (
+          <span class={`pill ${due.state === "overdue" ? "red" : due.state === "today" ? "amber" : "grey"}`}>
+            Due {shortDate(task.dueDate!)}
+            {due.state === "overdue" ? ", overdue" : ""}
+          </span>
+        )}
+        <span class="pill grey">{assigned}</span>
+      </div>
+      <div class="tiles">
+        <div class="tile">
+          <span>Logged / estimate</span>
+          <strong>
             {formatHours(spent)} / {estimate ? formatHours(estimate) : "—"}
-          </div>
+          </strong>
           {estimate > 0 && (
-            <div class={`bar ${spent > estimate ? "over" : ""}`} style={{ marginTop: "10px" }}>
-              <span style={{ width: `${Math.min(100, (spent / estimate) * 100)}%` }} />
+            <div class="meter">
+              <i style={{ width: `${Math.min(100, (spent / estimate) * 100)}%`, background: spent > estimate ? "var(--red)" : undefined }} />
             </div>
           )}
         </div>
@@ -347,22 +314,10 @@ function TaskDetail(props: { task: TaskItem; data: JiraData; gitlab?: GitLabData
         <FteToday report={report} gitlab={gitlab} taskKey={task.key} />
       </div>
 
-      <GitCard task={task} git={git} gitlab={gitlab} gitlabStatus={props.gitlabStatus} />
-
-      {git?.pipeline && (
-        <section class="card card-pad stack-8">
-          <h3 class="card-title">Pipeline gần nhất · {git.pipeline.project}</h3>
-          <div class="row wrap">
-            <PipelineBadge pipeline={git.pipeline.item} />
-            <code class="mono small">{git.pipeline.item.ref}</code>
-            <button class="link-btn mono small" onClick={() => openExternal(git.pipeline!.item.url)}>
-              #{git.pipeline.item.id}
-            </button>
-            <span class="muted small" title={dateTime(git.pipeline.item.updatedAt)}>
-              <Ago iso={git.pipeline.item.updatedAt} /> · {clockTime(git.pipeline.item.updatedAt)}
-            </span>
-          </div>
-        </section>
+      {gitlab && git ? (
+        <MergeFlow task={task} git={git} gitlab={gitlab} />
+      ) : (
+        <p class="muted">{props.gitlabStatus === "unconfigured" ? "Connect GitLab to see the branch, MR and merge flow for this task." : "Waiting for GitLab…"}</p>
       )}
     </div>
   );
@@ -371,25 +326,21 @@ function TaskDetail(props: { task: TaskItem; data: JiraData; gitlab?: GitLabData
 function MyLogs({ report, taskKey }: { report: SprintReport | null; taskKey: string }) {
   const logs = myLogs(report, taskKey);
   return (
-    <div class="card stat">
-      <div class="stat-label">Bạn log</div>
+    <div class="tile">
+      <span>Your logs</span>
       {!report ? (
-        <p class="small muted" style={{ marginTop: "8px" }}>
-          Cần cấu hình Sprint để xem giờ bạn log theo ngày.
-        </p>
+        <small style={{ display: "block", marginTop: "8px" }}>Set up Sprint to see your hours by day</small>
       ) : logs.length === 0 ? (
-        <p class="small muted" style={{ marginTop: "8px" }}>
-          Chưa log trong sprint này.
-        </p>
+        <strong style={{ fontSize: "15px", fontWeight: 500, lineHeight: 1.7 }}>None this sprint</strong>
       ) : (
-        <ul class="plain stack-4" style={{ marginTop: "8px" }}>
+        <strong style={{ fontSize: "15px", fontWeight: 500, lineHeight: 1.7 }}>
           {logs.slice(-3).map((l) => (
-            <li key={l.date}>
-              {weekdayShort(l.weekday)} {shortDate(l.date)} · {formatHours(l.hours)}
-            </li>
+            <div key={l.date}>
+              {weekdayShort(l.weekday)} {shortDate(l.date)}: {formatHours(l.hours)}
+            </div>
           ))}
-          {logs.length > 3 && <li class="small muted">và {logs.length - 3} ngày khác</li>}
-        </ul>
+          {logs.length > 3 && <small>and {logs.length - 3} more days</small>}
+        </strong>
       )}
     </div>
   );
@@ -399,149 +350,281 @@ function FteToday({ report, gitlab, taskKey }: { report: SprintReport | null; gi
   const fte = report?.totals.fteToday;
   const today = todayKey();
   const pushes = gitlab ? pushesForKeyOn(gitlab.pushes, taskKey, today, (iso) => todayKey(new Date(iso))) : [];
-  const verdict = fte === null || fte === undefined ? { text: "Chưa rõ", cls: "muted" } : fte >= 1 ? { text: "Đạt", cls: "ok-fg" } : { text: formatFte(fte), cls: "warn-fg" };
+  const unknown = fte === null || fte === undefined || report?.fteAvailable === false;
+  const verdict = unknown ? { text: "Unknown", color: "var(--muted)" } : fte >= 1 ? { text: "Met", color: "#027a48" } : { text: formatFte(fte), color: "#b54708" };
   return (
-    <div class="card stat">
-      <div class="stat-label">FTE hôm nay</div>
-      <div class={`stat-value ${verdict.cls}`}>{report?.fteAvailable === false ? "Chưa rõ" : verdict.text}</div>
-      <p class="small muted" style={{ marginTop: "6px" }}>
-        {report?.fteAvailable === false
-          ? (report.fteNote ?? "Thiếu dữ liệu push GitLab.")
-          : pushes[0]
-            ? `có push nhánh ${pushes[0].branch} lúc ${clockTime(pushes[0].at)}`
-            : `hôm nay chưa có push nhắc ${taskKey}`}
-      </p>
+    <div class="tile">
+      <span>FTE today</span>
+      <strong style={{ color: verdict.color }}>{verdict.text}</strong>
+      <small>
+        {report?.fteAvailable === false ? (report.fteNote ?? "GitLab push data is missing") : pushes[0] ? `pushed ${pushes[0].branch} at ${clockTime(pushes[0].at)}` : `no push mentioning ${taskKey} today`}
+      </small>
     </div>
   );
 }
 
-function GitCard(props: { task: TaskItem; git?: TaskGitView; gitlab?: GitLabData; gitlabStatus?: string }) {
-  const { task, git, gitlab } = props;
-  return (
-    <section class="card">
-      <div class="card-head">
-        <Icon name="branch" size={16} />
-        <h3 class="card-title">Git theo mã Jira</h3>
-      </div>
-      <div class="card-pad">
-        {!gitlab || !git ? (
-          <p class="small muted">{props.gitlabStatus === "unconfigured" ? "Kết nối GitLab để xem nhánh và MR theo mã Jira." : "Đang chờ dữ liệu GitLab…"}</p>
-        ) : (
-          <dl class="kv git-kv">
-            {gitlab.linkScope === "none" && (
-              <dd class="span small muted">Chưa cấu hình GitLab group hay project nên chỉ thấy nhánh bạn đã push.</dd>
-            )}
-            {gitlab.linkError && <dd class="span small error-fg">{gitlab.linkError.message}</dd>}
-            {task.level !== "epic" && (
-              <>
-                <dt>Nhánh</dt>
-                <dd class="stack-8">
-                  {git.branches.length === 0 ? (
-                    <span class="small muted">Chưa thấy nhánh nào có mã {task.key} (60 ngày gần đây).</span>
-                  ) : (
-                    git.branches.slice(0, 3).map((b) => (
-                      <div key={`${b.project}:${b.name}`}>
-                        <code class="mono">{b.name}</code>
-                        <div class="small muted">
-                          bạn push {clockTime(b.lastPushAt)}
-                          {b.commits ? ` · ${b.commits} commit` : ""}
-                          {b.project ? ` · repo ${b.project}` : ""}
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </dd>
-                <dt>Merge Request</dt>
-                <dd class="stack-8">
-                  {git.mrs.length === 0 ? (
-                    <span class="small muted">Chưa có MR nào nhắc {task.key}.</span>
-                  ) : (
-                    git.mrs.slice(0, 4).map(({ mr, mine }) => (
-                      <div key={`${mr.projectId}:${mr.iid}`} class="row wrap">
-                        <button class="link-btn mono" onClick={() => openExternal(mr.url)} title={mr.title}>
-                          !{mr.iid}
-                        </button>
-                        <Icon name="arrowRight" size={12} class="muted" />
-                        <code class="mono">{mr.targetBranch}</code>
-                        {mr.state === "merged" ? (
-                          <span class="pill ok">Đã merge</span>
-                        ) : mr.state === "opened" ? (
-                          <>
-                            {mine?.pipeline && <PipelineBadge pipeline={mine.pipeline} />}
-                            <span class={`pill ${mr.hasConflicts ? "warn" : ""}`}>{mr.hasConflicts ? "Có conflict" : "Không conflict"}</span>
-                          </>
-                        ) : (
-                          <span class="pill">Đã đóng</span>
-                        )}
-                      </div>
-                    ))
-                  )}
-                  {git.linearb && <LinearbCallout count={git.linearb.count} mr={git.linearb.mr} />}
-                </dd>
-              </>
-            )}
-            {git.epic && <EpicRows epicKey={git.epic.key} flow={git.epic.flow} />}
-          </dl>
-        )}
-      </div>
-    </section>
-  );
+// ---------- merge flow ----------
+
+type StepState = "done" | "cur" | "pend" | "warn";
+interface Step {
+  state: StepState;
+  title: string;
+  code?: string;
+  status: string;
+  statusColor: string;
+  body: preact.ComponentChildren;
 }
 
-function LinearbCallout({ count, mr }: { count: number; mr: MergeRequestItem }) {
+function MergeFlow({ task, git, gitlab }: { task: TaskItem; git: TaskGitView; gitlab: GitLabData }) {
+  const steps: Step[] = [];
+  const branch = git.branches[0];
+  const openMr = git.mrs.find((m) => m.mr.state === "opened");
+  const merged = git.mrs.find((m) => m.mr.state === "merged");
+  const mrRef = openMr ?? merged;
+  const epic = git.epic;
+  const viaEpic = !!epic?.flow.crBranch && mrRef?.mr.targetBranch === epic.flow.crBranch;
+
+  if (task.level !== "epic") {
+    const lastPush = branch ? gitlab.pushes.find((p) => p.branch === branch.name) : undefined;
+    steps.push({
+      state: branch || mrRef ? "done" : "cur",
+      title: "Code on branch",
+      code: branch?.name ?? mrRef?.mr.sourceBranch,
+      status: branch ? `${branch.commits ? `${branch.commits} commits pushed, ` : "pushed "}${clockTime(branch.lastPushAt)}` : mrRef ? "On GitLab" : "No branch yet",
+      statusColor: branch || mrRef ? "#027a48" : "var(--blue-2)",
+      body: (
+        <>
+          {branch ? (
+            <dl class="kv">
+              {branch.project && (
+                <>
+                  <dt>Repo</dt>
+                  <dd>
+                    <span class="code">{branch.project}</span>
+                  </dd>
+                </>
+              )}
+              {lastPush?.commitTitle && (
+                <>
+                  <dt>Last commit</dt>
+                  <dd>{lastPush.commitTitle}</dd>
+                </>
+              )}
+              <dt>Last push</dt>
+              <dd>{relativeTime(branch.lastPushAt)}</dd>
+            </dl>
+          ) : (
+            <p style={{ margin: 0, color: "var(--ink-2)" }}>
+              Create a branch whose name contains <span class="code">{task.key}</span> and push it. TG Dock finds it in the last 60 days.
+            </p>
+          )}
+          <div class="row-act">
+            <button class="btn ghost sm" onClick={() => copyText(task.key)}>
+              Copy {task.key}
+            </button>
+          </div>
+        </>
+      ),
+    });
+
+    if (mrRef) {
+      const { mr, mine } = mrRef;
+      const isMerged = mr.state === "merged";
+      const approvals = mine?.approvals;
+      const lb = mine?.linearbOpen ?? 0;
+      const left = [
+        mine?.pipeline && mine.pipeline.status !== "success",
+        mr.hasConflicts,
+        lb > 0,
+        approvals && (approvals.left ?? 0) > 0,
+      ].filter(Boolean).length;
+      steps.push({
+        state: isMerged ? "done" : mr.hasConflicts ? "warn" : "cur",
+        title: `MR !${mr.iid} into ${viaEpic ? "the epic branch" : mr.targetBranch}`,
+        code: `!${mr.iid} → ${mr.targetBranch}`,
+        status: isMerged
+          ? `Merged ${mr.mergedAt ? relativeTime(mr.mergedAt) : ""}`.trim()
+          : [approvals?.required ? `${approvals.approvedBy.length}/${approvals.required} approved` : "", lb ? `${lb} LinearB comments` : "", mr.hasConflicts ? "has conflicts" : ""].filter(Boolean).join(", ") || "Open",
+        statusColor: isMerged ? "#027a48" : mr.hasConflicts ? "#b54708" : "var(--blue-2)",
+        body: isMerged ? (
+          <p style={{ margin: 0, color: "var(--ink-2)" }}>
+            Merged into <span class="code">{mr.targetBranch}</span>.
+          </p>
+        ) : (
+          <>
+            <h3>{left ? `${left} ${left === 1 ? "thing" : "things"} left on this step` : "Ready to merge"}</h3>
+            <ul class="todo">
+              {mine?.pipeline && (
+                <li class={mine.pipeline.status === "success" ? "ok" : mine.pipeline.status === "failed" ? "bad" : "no"}>
+                  Pipeline {mine.pipeline.status === "success" ? "passed" : mine.pipeline.status === "failed" ? "failed" : mine.pipeline.status}
+                </li>
+              )}
+              <li class={mr.hasConflicts ? "bad" : "ok"}>{mr.hasConflicts ? `Conflicts with ${mr.targetBranch}` : `No conflicts with ${mr.targetBranch}`}</li>
+              {mine && <li class={lb ? "bad" : "ok"}>{lb ? `${lb} unresolved LinearB comments` : "No open LinearB comments"}</li>}
+              {approvals && (approvals.required ?? 0) > 0 && (
+                <li class={approvals.left ? "no" : "ok"}>
+                  Approve {approvals.approvedBy.length} / {approvals.required}
+                  {(approvals.left ?? 0) > 0 && mine?.reviewers.length ? <small> waiting on {mine.reviewers.map((r) => r.name).join(", ")}</small> : null}
+                </li>
+              )}
+            </ul>
+            <div class="row-act">
+              {lb > 0 && mine && (
+                <button
+                  class="btn violet sm"
+                  onClick={() => {
+                    navigate("review");
+                    focusItem("review", `${mine.projectId}:${mine.iid}`);
+                  }}
+                >
+                  <Glyph name="bot" size={16} />
+                  Review and fix {lb} comments with AI
+                </button>
+              )}
+              <button
+                class="btn ghost sm"
+                onClick={() => {
+                  if (mine) {
+                    navigate("mr");
+                    focusItem("mr", `${mine.projectId}:${mine.iid}`);
+                  } else void openExternal(mr.url);
+                }}
+              >
+                Open MR !{mr.iid}
+              </button>
+            </div>
+          </>
+        ),
+      });
+    } else {
+      steps.push({
+        state: "pend",
+        title: "Merge request",
+        status: "No MR yet",
+        statusColor: "var(--muted)",
+        body: <p style={{ margin: 0, color: "var(--ink-2)" }}>No MR mentions {task.key} yet.</p>,
+      });
+    }
+  }
+
+  if (epic?.flow.crBranch) {
+    const f = epic.flow;
+    const done = f.state === "merged";
+    steps.push({
+      state: done ? "done" : f.hasConflict ? "warn" : f.state === "open" || f.state === "resolving" ? "cur" : "pend",
+      title: `Epic into ${f.target ?? "develop"}`,
+      code: `${f.mr ? `!${f.mr.iid} ` : ""}${f.crBranch} → ${f.target ?? "develop"}`,
+      status: done ? "Merged" : f.hasConflict ? "Has conflicts" : f.state === "resolving" ? "Resolving conflicts" : f.state === "open" ? "MR open" : "No MR yet",
+      statusColor: done ? "#027a48" : f.hasConflict ? "#b54708" : "var(--muted)",
+      body: (
+        <>
+          {f.childMrs.length > 0 ? (
+            <>
+              <p style={{ margin: 0, color: "var(--ink-2)" }}>MRs into the epic branch:</p>
+              <ul class="todo" style={{ marginTop: "8px" }}>
+                {f.childMrs.slice(0, 6).map((m) => (
+                  <li key={m.iid} class={m.state === "merged" ? "ok" : "no"}>
+                    !{m.iid} {m.title} <small>{m.state === "merged" ? "merged" : "open"}</small>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p style={{ margin: 0, color: "var(--ink-2)" }}>No MRs into {f.crBranch} yet.</p>
+          )}
+          {f.resolveMr && (
+            <p style={{ margin: "8px 0 0", color: "var(--ink-2)" }}>
+              Conflict fix in <span class="code">{f.resolveMr.sourceBranch}</span>, MR !{f.resolveMr.iid} {f.resolveMr.state === "merged" ? "merged" : "open"}.
+            </p>
+          )}
+          {f.mr && (
+            <div class="row-act">
+              <button class="btn ghost sm" onClick={() => openExternal(f.mr!.url)}>
+                Open MR !{f.mr.iid}
+              </button>
+            </div>
+          )}
+        </>
+      ),
+    });
+  }
+
+  const target = epic?.flow.target ?? mrRef?.mr.targetBranch ?? "develop";
+  steps.push({
+    state: "pend",
+    title: "Deploy",
+    code: "dev → uat → prod",
+    status: `New tag from ${target}`,
+    statusColor: "var(--muted)",
+    body: (
+      <>
+        <p style={{ margin: 0, color: "var(--ink-2)" }}>
+          Once merged, create a tag from <span class="code">{target}</span> on the Deploy screen.
+        </p>
+        <div class="row-act">
+          <button class="btn ghost sm" onClick={() => navigate("deploy")}>
+            <Glyph name="rocket" size={16} />
+            Open Deploy
+          </button>
+        </div>
+      </>
+    ),
+  });
+
+  const curIdx = Math.max(
+    0,
+    steps.findIndex((s) => s.state !== "done"),
+  );
+  if (steps[curIdx] && steps[curIdx].state === "pend") steps[curIdx].state = "cur";
+  const [open, setOpen] = usePersistentState<number | null>(`tasks.flow.${task.key}`, null);
+  const picked = open ?? curIdx;
+  const cur = steps[curIdx];
+
   return (
-    <div class="callout">
-      <Icon name="bot" size={20} class="purple-fg" />
-      <div class="grow min0">
-        <div class="strong">{count} comment LinearB chưa resolve</div>
-        <div class="small muted ellipsis">
-          !{mr.iid} · {mr.title}
+    <details class="desc flowbox" open>
+      <summary>
+        <Chev size={16} class="chev-i" />
+        Merge flow{" "}
+        <small>
+          step {curIdx + 1} of {steps.length}: {cur.title.toLowerCase()}
+        </small>
+      </summary>
+      <div style={{ padding: "4px 16px 16px" }}>
+        <div class="flow">
+          {steps.map((s, i) => (
+            <div key={i} class={`fstep ${s.state === "warn" ? "pend warn" : s.state} ${i === picked ? "picked" : ""}`}>
+              <span class="fnode">
+                {s.state === "done" ? (
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">
+                    <path d="M5 12.5l4.5 4.5L19 7.5" />
+                  </svg>
+                ) : (
+                  i + 1
+                )}
+              </span>
+              <div class="fcard">
+                {i === curIdx && s.state === "cur" && (
+                  <svg class="ants" aria-hidden="true">
+                    <rect />
+                  </svg>
+                )}
+                <button class="fhead" aria-expanded={i === picked} onClick={() => setOpen(i === picked ? -1 : i)}>
+                  <span class="ft">
+                    {i === curIdx && <span class="here">You are here</span>}
+                    <b>{s.title}</b>
+                    {s.code && <span class="code">{s.code}</span>}
+                  </span>
+                  <span class="st" style={{ color: s.statusColor }}>
+                    {s.status}
+                  </span>
+                  <Chev class="chev-i" />
+                </button>
+                <div class="fdetail">{s.body}</div>
+              </div>
+            </div>
+          ))}
         </div>
       </div>
-      <button
-        class="btn purple"
-        onClick={() => {
-          navigate("review");
-          focusItem("review", `${mr.projectId}:${mr.iid}`);
-        }}
-      >
-        Xem &amp; AI sửa
-      </button>
-    </div>
-  );
-}
-
-function EpicRows({ epicKey, flow }: { epicKey: string; flow: EpicFlow }) {
-  const pill = flowPill(flow);
-  return (
-    <>
-      <dt>Epic {epicKey}</dt>
-      <dd class="stack-8">
-        {flow.crBranch ? (
-          <div class="row wrap">
-            <code class="mono">{flow.crBranch}</code>
-            <Icon name="arrowRight" size={12} class="muted" />
-            <code class="mono">{flow.target ?? "develop"}</code>
-            <span class={`pill ${TONE_PILL[pill.tone]}`}>{pill.text}</span>
-            {flow.mr && <IconButton icon="external" label={`Mở MR !${flow.mr.iid}`} onClick={() => openExternal(flow.mr!.url)} />}
-          </div>
-        ) : (
-          <span class="small muted">Chưa thấy nhánh cr/… có mã {epicKey}.</span>
-        )}
-        {flow.resolveMr && (
-          <div class="row wrap">
-            <code class="mono">{flow.resolveMr.sourceBranch}</code>
-            <span class="small muted">
-              nhánh resolve conflict · MR !{flow.resolveMr.iid} {flow.resolveMr.state === "merged" ? "đã merge" : "đang mở"}
-            </span>
-          </div>
-        )}
-        {flow.childMrs.length > 0 && (
-          <span class="small muted">
-            {flow.childMrs.length} MR vào {flow.crBranch} ({flow.childMrs.filter((m) => m.state === "merged").length} đã merge)
-          </span>
-        )}
-      </dd>
-    </>
+    </details>
   );
 }

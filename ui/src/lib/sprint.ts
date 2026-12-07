@@ -46,10 +46,10 @@ export function defaultDay(report: SprintReport): string | undefined {
 
 /** Why a task counts (or does not) toward the day's FTE. */
 export function taskReason(t: DayTask): string {
-  if (t.counted) return t.branches.length ? `Đạt: thuộc sprint, có push ${t.branches.join(", ")}` : "Đạt: thuộc sprint, có push trong ngày";
-  if (!t.inSprint) return "Không đạt: task không thuộc sprint đang chạy (cả task cha)";
-  if (!t.pushed) return `Không đạt: trong ngày không có push nào mà tên nhánh hoặc message commit chứa ${t.issueKey}`;
-  return "Không đạt";
+  if (t.counted) return t.branches.length ? `Met: in sprint, pushed ${t.branches.join(", ")}` : "Met: in sprint, pushed that day";
+  if (!t.inSprint) return "Not met: not in the active sprint (nor its parent)";
+  if (!t.pushed) return `Not met: no push that day with ${t.issueKey} in the branch name or commit message`;
+  return "Not met";
 }
 
 export const countedOf = (day: SprintDay) => day.tasks.filter((t) => t.counted).length;

@@ -30,14 +30,14 @@ describe("gitForKey / taskGitSummary", () => {
     const git = gitForKey("BB-142", data);
     expect(git.mrs).toHaveLength(1);
     expect(git.branches).toEqual([{ name: "feature/BB-142-api", projectId: 1, lastPushAt: "2026-10-28T03:00:00Z" }]);
-    expect(taskGitSummary(git)).toEqual({ text: `MR !${git.mrs[0].iid} → cr/BB-10 · có comment chưa resolve`, tone: "warn" });
-    expect(taskGitSummary(gitForKey("BB-150", data))).toEqual({ text: "feature/BB-150 · chưa có MR", tone: "warn" });
+    expect(taskGitSummary(git)).toEqual({ text: `MR !${git.mrs[0].iid} → cr/BB-10 · unresolved comments`, tone: "warn" });
+    expect(taskGitSummary(gitForKey("BB-150", data))).toEqual({ text: "feature/BB-150, no MR yet", tone: "warn" });
     expect(taskGitSummary(gitForKey("BB-999", data))).toBeUndefined();
   });
 
   it("reports merged MRs", () => {
     const git = gitForKey("BB-145", { mrIndex: [mr("feature/BB-145", "cr/BB-10", "merged")], pushes: [] });
-    expect(taskGitSummary(git)).toEqual({ text: "Đã merge vào cr/BB-10", tone: "ok" });
+    expect(taskGitSummary(git)).toEqual({ text: "Merged into cr/BB-10", tone: "ok" });
   });
 });
 

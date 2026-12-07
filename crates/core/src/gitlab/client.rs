@@ -426,6 +426,25 @@ impl GitLabClient {
         self.write(Method::Post, &path, &[], None).await
     }
 
+    /// Merges now. `sha` must still be the MR head, so GitLab refuses (409) if commits came in
+    /// after the user looked at it.
+    pub async fn merge(
+        &self,
+        project_id: u64,
+        iid: u64,
+        sha: &str,
+        squash: bool,
+        remove_source_branch: bool,
+    ) -> Result<Value, RequestError> {
+        let path = format!("/projects/{project_id}/merge_requests/{iid}/merge");
+        let body = json!({
+            "sha": sha,
+            "squash": squash,
+            "should_remove_source_branch": remove_source_branch,
+        });
+        self.write(Method::Put, &path, &[], Some(&body)).await
+    }
+
     // --- deploy ---
 
     /// Tags starting with `prefix` (GitLab's "^" search anchors at the start), up to 300.

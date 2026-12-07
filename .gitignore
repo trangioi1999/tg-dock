@@ -4,3 +4,6 @@ ui/dist/
 
 # Tauri generated schemas
 src-tauri/gen/
+
+# Playwright MCP session logs
+.playwright-mcp/

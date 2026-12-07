@@ -1,6 +1,6 @@
 // ⌘K palette: items from the board plus screens and commands, filtered by a query.
 
-export type PaletteGroup = "Màn hình" | "Lệnh" | "Task" | "Merge Request" | "Deploy";
+export type PaletteGroup = "Screens" | "Commands" | "Tasks" | "Merge requests" | "Deploy";
 
 export interface PaletteItem {
   id: string;
@@ -13,7 +13,7 @@ export interface PaletteItem {
   keywords?: string;
 }
 
-const GROUP_ORDER: PaletteGroup[] = ["Màn hình", "Lệnh", "Task", "Merge Request", "Deploy"];
+const GROUP_ORDER: PaletteGroup[] = ["Tasks", "Merge requests", "Deploy", "Commands", "Screens"];
 
 /** Lowercase, without Vietnamese accents (đ → d), so "cong viec" finds "Công việc". */
 export function fold(s: string): string {
@@ -48,7 +48,7 @@ function score(item: PaletteItem, words: string[]): number {
 export function filterPalette(items: PaletteItem[], query: string, limit = 8): PaletteItem[] {
   const words = fold(query).split(/\s+/).filter(Boolean);
   const scored = items
-    .map((item, index) => ({ item, index, s: words.length ? score(item, words) : item.group === "Màn hình" || item.group === "Lệnh" ? 0 : -1 }))
+    .map((item, index) => ({ item, index, s: words.length ? score(item, words) : item.group === "Screens" || item.group === "Commands" ? 0 : -1 }))
     .filter((x) => x.s >= 0);
   const out: PaletteItem[] = [];
   for (const group of GROUP_ORDER) {

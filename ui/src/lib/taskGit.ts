@@ -97,11 +97,11 @@ function fromItem(m: MergeRequestItem): IndexedMr {
 }
 
 const PIPELINE_TEXT: Partial<Record<PipelineStatus, { text: string; tone: GitTone }>> = {
-  success: { text: "pipeline đạt", tone: "ok" },
-  failed: { text: "pipeline lỗi", tone: "err" },
-  running: { text: "pipeline đang chạy", tone: "run" },
-  pending: { text: "pipeline đang chờ", tone: "run" },
-  manual: { text: "chờ chạy tay", tone: "warn" },
+  success: { text: "pipeline passed", tone: "ok" },
+  failed: { text: "pipeline failed", tone: "err" },
+  running: { text: "pipeline running", tone: "run" },
+  pending: { text: "pipeline pending", tone: "run" },
+  manual: { text: "waiting for manual run", tone: "warn" },
 };
 
 export function pipelineText(status: PipelineStatus | undefined): { text: string; tone: GitTone } | undefined {
@@ -114,11 +114,11 @@ export function rowGitChip(view: TaskGitView): { text: string; tone: GitTone } |
   if (open) {
     if (open.mr.hasConflicts) return { text: `MR !${open.mr.iid} · conflict`, tone: "warn" };
     const p = pipelineText(open.mine?.pipeline?.status);
-    return { text: `MR !${open.mr.iid}${p ? ` · ${p.text}` : " đang mở"}`, tone: p?.tone === "err" ? "err" : "none" };
+    return { text: `MR !${open.mr.iid}${p ? ` · ${p.text}` : " open"}`, tone: p?.tone === "err" ? "err" : "none" };
   }
   const merged = view.mrs.find((x) => x.mr.state === "merged");
-  if (merged) return { text: `Đã merge vào ${merged.mr.targetBranch}`, tone: "ok" };
-  if (view.branches[0]) return { text: "Có nhánh · chưa có MR", tone: "warn" };
+  if (merged) return { text: `Merged into ${merged.mr.targetBranch}`, tone: "ok" };
+  if (view.branches[0]) return { text: "Branch, no MR yet", tone: "warn" };
   return undefined;
 }
 
@@ -127,14 +127,14 @@ export function flowPill(flow: EpicFlow): { text: string; tone: GitTone } {
   const ref = flow.mr ? `MR !${flow.mr.iid}` : "MR";
   switch (flow.state) {
     case "merged":
-      return { text: `đã merge${flow.resolveMr ? ` qua ${flow.resolveMr.sourceBranch}` : ""}`, tone: "ok" };
+      return { text: `merged${flow.resolveMr ? ` via ${flow.resolveMr.sourceBranch}` : ""}`, tone: "ok" };
     case "open":
-      return { text: `${ref} đang mở`, tone: "run" };
+      return { text: `${ref} open`, tone: "run" };
     case "conflict":
-      return { text: `${ref} mở · có conflict`, tone: "warn" };
+      return { text: `${ref} open, has conflicts`, tone: "warn" };
     case "resolving":
-      return { text: `${ref} có conflict · đang resolve`, tone: "warn" };
+      return { text: `${ref} has conflicts, resolving`, tone: "warn" };
     case "none":
-      return { text: "chưa có MR", tone: "none" };
+      return { text: "no MR yet", tone: "none" };
   }
 }

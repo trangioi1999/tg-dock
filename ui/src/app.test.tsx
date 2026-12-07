@@ -10,9 +10,10 @@ beforeEach(() => {
   navigate("tasks");
 });
 
-it("shows the rail and loads the board", async () => {
-  render(<App />);
-  expect(screen.getByText("TG Dock")).toBeTruthy();
-  expect(screen.getByRole("button", { name: /Merge Request/ })).toBeTruthy();
-  await waitFor(() => expect(screen.getByText(/Đồng bộ/)).toBeTruthy());
+it("shows the side nav and loads the board", async () => {
+  const { container } = render(<App />);
+  expect(container.querySelector(".brand b")?.textContent).toBe("TG Dock");
+  expect(screen.getAllByRole("button", { name: /Merge requests/ }).length).toBeGreaterThan(0);
+  expect(container.querySelector('.side .nav[aria-current="page"]')?.textContent).toContain("Tasks");
+  await waitFor(() => expect(screen.getByText(/^Synced /)).toBeTruthy());
 });

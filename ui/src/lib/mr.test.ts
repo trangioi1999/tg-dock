@@ -8,12 +8,12 @@ describe("mr helpers", () => {
     const mr = lists.review[0];
     expect(jiraKeyOf(mr)).toBe("BB-140");
     expect(jiraKeyOf({ title: "no key", sourceBranch: "feature/PAY-9-x" })).toBe("PAY-9");
-    expect(approvalText(mr)).toBe("1/2 approve");
-    expect(waitingFor(mr, "review")).toEqual({ text: "Chờ bạn", tone: "warn" });
-    expect(waitingFor(lists.review[2], "review").text).toBe("Bạn đã approve");
-    expect(waitingFor(lists.assigned[0], "assigned").text).toBe("Chờ Quang Huy review");
-    expect(waitingFor(lists.created[0], "created").text).toBe("Cần thêm 1 approve");
-    expect(roleText(lists.created[0], "created")).toBe("Bạn tạo · reviewer: Quang Huy");
+    expect(approvalText(mr)).toBe("1/2 approved");
+    expect(waitingFor(mr, "review")).toEqual({ text: "Waiting on you", tone: "warn" });
+    expect(waitingFor(lists.review[2], "review").text).toBe("You approved");
+    expect(waitingFor(lists.assigned[0], "assigned").text).toBe("Waiting on Quang Huy");
+    expect(waitingFor(lists.created[0], "created").text).toBe("Needs 1 more approval");
+    expect(roleText(lists.created[0], "created")).toBe("Created by you, reviewers: Quang Huy");
   });
 
   it("turns GitLab hunks into a parsed file", () => {

@@ -486,7 +486,8 @@ async fn batch_skips_with_reasons_and_one_failure_does_not_block_the_others() {
 }
 
 #[tokio::test]
-async fn batch_skips_components_with_nothing_new() {
+async fn batch_still_tags_components_with_nothing_new() {
+    // A redeploy for changed dependencies: same commit, next version.
     let t = Arc::new(
         FakeTransport::new()
             .on(
@@ -503,11 +504,8 @@ async fn batch_skips_components_with_nothing_new() {
     let plan = plan_batch(&client(&t), &[host()], "develop", Bump::Patch, &none())
         .await
         .unwrap();
-    assert!(plan.items.is_empty());
-    assert_eq!(
-        plan.skipped[0].reason,
-        "Không có commit mới so với tag mới nhất."
-    );
+    assert!(plan.skipped.is_empty());
+    assert_eq!(plan.items[0].tag_name, "host-v1.0.1");
 }
 
 fn job_gitlab(job_status: &'static str, job_pipeline: u64) -> Arc<FakeTransport> {

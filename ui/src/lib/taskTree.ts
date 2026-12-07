@@ -1,4 +1,4 @@
-// Rows of the "Công việc" list: Epic → US → sub-task (or a flat list), filtered by tab and search.
+// Rows of the Tasks list: Epic → US → sub-task (or a flat list), filtered by tab and search.
 
 import type { JiraData } from "../bindings/JiraData";
 import type { SprintReport } from "../bindings/SprintReport";
@@ -97,7 +97,7 @@ export function buildRows(data: JiraData, opts: RowOptions): Row[] {
       walk(visibleOthers, 0);
     } else {
       const expanded = !opts.collapsed[NO_EPIC];
-      rows.push({ id: NO_EPIC, depth: 0, group: { label: "Không thuộc Epic", count: visibleOthers.length }, hasChildren: true, expanded });
+      rows.push({ id: NO_EPIC, depth: 0, group: { label: "No epic", count: visibleOthers.length }, hasChildren: true, expanded });
       if (expanded) walk(visibleOthers, 1);
     }
   }

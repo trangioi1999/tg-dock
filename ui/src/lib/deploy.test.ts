@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { deployComponents } from "../mock/fixtures";
-import { actionLabel, applyFilter, canTag, filterCounts, groupsOf, keepSelectable, nextAction, nextTag, pipelineLine, quickPicks } from "./deploy";
+import { actionLabel, applyFilter, canTag, hasNew, filterCounts, groupsOf, keepSelectable, nextAction, nextTag, pipelineLine, quickPicks, tagVersion, stageLabel, flowStages } from "./deploy";
 
 describe("deploy helpers", () => {
   const list = deployComponents();
@@ -13,11 +13,14 @@ describe("deploy helpers", () => {
     expect(nextTag({ tagPrefix: "x-v", latestVersion: undefined }, "patch")).toBe("x-v0.0.1");
   });
 
-  it("allows tags only where the branch has new commits", () => {
+  it("allows a tag on any existing branch, new commits or not (a redeploy for dependencies)", () => {
+    const worker = list.find((c) => c.name === "refund-worker")!;
     expect(canTag(payment, "develop")).toBe(true);
-    expect(canTag(payment, "master")).toBe(false);
-    expect(canTag(list.find((c) => c.name === "refund-worker")!, "develop")).toBe(false);
-    expect(keepSelectable(list, ["payment", "refund-worker"], "develop")).toEqual(["payment"]);
+    expect(canTag(worker, "develop")).toBe(true);
+    expect(hasNew(payment, "develop")).toBe(true);
+    expect(hasNew(worker, "develop")).toBe(false);
+    expect(canTag({ ...payment, branches: [{ name: "develop", missing: true }] } as typeof payment, "develop")).toBe(false);
+    expect(keepSelectable(list, ["payment", "refund-worker"], "develop")).toEqual(["payment", "refund-worker"]);
   });
 
   it("filters, counts and groups", () => {
@@ -29,18 +32,52 @@ describe("deploy helpers", () => {
     expect(groupsOf(list).map((g) => g.label)).toEqual(["Payment", "Core", "Web", "Ops"]);
   });
 
-  it("offers quick picks with taggable names only", () => {
-    const picks = quickPicks(list, [{ name: "Thanh toán", components: ["payment", "refund-worker"] }], "develop");
-    expect(picks[0]).toMatchObject({ label: "Thanh toán", names: ["payment"] });
-    expect(picks.at(-1)?.label).toBe("Mọi thứ có commit mới");
+  it("offers quick picks with known component names", () => {
+    const picks = quickPicks(list, [{ name: "Thanh toán", components: ["payment", "refund-worker", "gone"] }], "develop");
+    expect(picks[0]).toMatchObject({ label: "Thanh toán", names: ["payment", "refund-worker"] });
+    expect(picks.at(-1)?.label).toBe("Everything with new commits");
   });
 
   it("finds the next pipeline action", () => {
     expect(nextAction(payment.stages)).toBeUndefined();
     const host = list.find((c) => c.name === "host")!;
-    expect(pipelineLine(host)).toBe("Chờ bạn chạy tay uat");
-    expect(actionLabel(nextAction(host.stages)!)).toBe("Chạy uat");
+    expect(pipelineLine(host)).toBe("Waiting for you to run uat");
+    expect(actionLabel(nextAction(host.stages)!)).toBe("Run uat");
     const gw = list.find((c) => c.name === "gateway")!;
-    expect(actionLabel(nextAction(gw.stages)!)).toBe("Chạy lại dev");
+    expect(actionLabel(nextAction(gw.stages)!)).toBe("Retry dev");
+  });
+});
+
+describe("tagVersion", () => {
+  it("keeps only the version, with a v", () => {
+    expect(tagVersion("payment-v0.2.11")).toBe("v0.2.11");
+    expect(tagVersion("gateway-1.4.3")).toBe("v1.4.3");
+    expect(tagVersion("v2.0.0-rc.1")).toBe("v2.0.0-rc.1");
+    expect(tagVersion("latest")).toBe("latest");
+  });
+});
+
+describe("stage chips", () => {
+  const s = (name: string, status: string) => ({ name, status, jobs: [] }) as unknown as import("../bindings/DeployStage").DeployStage;
+  it("names stages by environment", () => {
+    expect(stageLabel("deploy dev")).toBe("dev");
+    expect(stageLabel("deploy-UAT")).toBe("uat");
+    expect(stageLabel("production")).toBe("prod");
+    expect(stageLabel("smoke test")).toBe("smoke test");
+    expect(stageLabel("devtools")).toBe("devtools");
+  });
+  it("keeps build and one chip per environment, with the worse status; gates after a failure are plain", () => {
+    expect(flowStages([s("build", "success"), s("deploy dev", "success"), s("smoke dev", "failed"), s("smoke test", "skipped"), s("deploy uat", "pending"), s("deploy prod", "manual")])).toEqual([
+      { label: "build", status: "success" },
+      { label: "dev", status: "failed" },
+      { label: "uat", status: "pending" },
+      { label: "prod", status: "unknown" },
+    ]);
+  });
+  it("keeps a manual gate runnable when nothing before it failed", () => {
+    expect(flowStages([s("build", "success"), s("deploy uat", "success"), s("deploy prod", "manual")]).pop()?.status).toBe("manual");
+  });
+  it("shows every stage when none is an environment", () => {
+    expect(flowStages([s("build", "success"), s("test", "running")]).map((x) => x.label)).toEqual(["build", "test"]);
   });
 });

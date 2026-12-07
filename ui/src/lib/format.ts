@@ -1,6 +1,6 @@
-// Vietnamese display formatting shared by the webview (and unit-tested).
+// Display formatting shared by the webview (and unit-tested).
 
-const numberFormat = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
+const numberFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 
 export function formatNumber(n: number): string {
   return numberFormat.format(n);
@@ -27,20 +27,20 @@ export function dateTime(iso: string | undefined): string {
   return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-/** "5 phút trước", "hôm qua", "3 ngày trước"… */
+/** "5 min ago", "yesterday", "3 days ago"… */
 export function relativeTime(iso: string | undefined, now: number = Date.now()): string {
   if (!iso) return "";
   const then = new Date(iso).getTime();
   if (Number.isNaN(then)) return "";
   const seconds = Math.max(0, Math.round((now - then) / 1000));
-  if (seconds < 60) return "vừa xong";
+  if (seconds < 60) return "just now";
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes} phút trước`;
+  if (minutes < 60) return `${minutes} min ago`;
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} giờ trước`;
+  if (hours < 24) return `${hours} h ago`;
   const days = Math.floor(hours / 24);
-  if (days === 1) return "hôm qua";
-  if (days < 30) return `${days} ngày trước`;
+  if (days === 1) return "yesterday";
+  if (days < 30) return `${days} days ago`;
   return dateTime(iso).slice(0, 10);
 }
 
@@ -50,8 +50,8 @@ export function shortDate(dateKey: string): string {
   return m && d ? `${d}/${m}` : dateKey;
 }
 
-const WEEKDAY_SHORT = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
-const WEEKDAY_LONG = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật"];
+const WEEKDAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const WEEKDAY_LONG = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 /** 1 = Monday … 7 = Sunday. */
 export function weekdayShort(weekday: number): string {
@@ -62,9 +62,9 @@ export function weekdayLong(weekday: number): string {
   return WEEKDAY_LONG[weekday - 1] ?? "";
 }
 
-const fteFormat = new Intl.NumberFormat("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fteFormat = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/** FTE with two decimals ("0,78"); "—" when unknown. */
+/** FTE with two decimals ("0.78"); "—" when unknown. */
 export function formatFte(v: number | null | undefined): string {
   return v === null || v === undefined ? "—" : fteFormat.format(v);
 }

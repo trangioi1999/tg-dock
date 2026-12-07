@@ -3,10 +3,11 @@ import "@fontsource/inter/500.css";
 import "@fontsource/inter/600.css";
 import "@fontsource/inter/700.css";
 import "@fontsource/jetbrains-mono/400.css";
-import "./styles/tokens.css";
+import "./styles/proto.css";
 import "./styles/app.css";
 import { render } from "preact";
 import { isTauri, setHandler } from "./api";
+import { isMacPlatform } from "./lib/keys";
 import { App } from "./app";
 import { Gallery } from "./screens/Gallery";
 import "./screens";
@@ -18,6 +19,8 @@ async function boot() {
     const mode = new URLSearchParams(location.search).get("mock");
     setHandler(createMock({ empty: mode === "empty", delayMs: mode === "slow" ? 2000 : 250 }));
   }
+  // macOS draws the window buttons over the sidebar (titleBarStyle "Overlay"): leave them room.
+  if (isTauri() && isMacPlatform(navigator.platform || navigator.userAgent)) document.documentElement.classList.add("mac-overlay");
   const gallery = new URLSearchParams(location.search).has("gallery");
   if (gallery) document.documentElement.dataset.theme = new URLSearchParams(location.search).get("theme") ?? "light";
   render(gallery ? <Gallery /> : <App />, document.getElementById("app")!);

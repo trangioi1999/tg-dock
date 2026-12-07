@@ -1,6 +1,9 @@
 // Registers every screen with the app shell.
 import { registerScreen } from "../app";
+import { Home } from "./Home";
 import { Tasks } from "./Tasks";
+
+registerScreen("home", Home);
 
 registerScreen("tasks", Tasks);
 import { Sprint } from "./Sprint";

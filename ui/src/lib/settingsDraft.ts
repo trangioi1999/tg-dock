@@ -40,14 +40,17 @@ export const DRAFT_KEYS = [
 export type DraftKey = (typeof DRAFT_KEYS)[number];
 export type Draft = Record<DraftKey, unknown>;
 
-export type SettingsTab = "connect" | "repos" | "sprint" | "deploy" | "agent" | "system";
+export type SettingsTab = "jira" | "gitlab" | "linearb" | "repos" | "sprint" | "deploy" | "agent" | "quick" | "notify" | "system";
 
 export function tabOf(key: string): SettingsTab {
-  if (key.startsWith("jira.") || key.startsWith("gitlab.")) return "connect";
-  if (key === "repos") return "repos";
+  if (key.startsWith("jira.")) return "jira";
+  if (key.startsWith("gitlab.")) return "gitlab";
+  if (key === "review.linearbBot") return "linearb";
+  if (key === "repos" || key.startsWith("review.")) return "repos";
   if (key.startsWith("sprint.")) return "sprint";
   if (key.startsWith("deploy.")) return "deploy";
-  if (key.startsWith("review.") || key.startsWith("agent.")) return "agent";
+  if (key.startsWith("agent.")) return "agent";
+  if (key.startsWith("notify.")) return "notify";
   return "system";
 }
 

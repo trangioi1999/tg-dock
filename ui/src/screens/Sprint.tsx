@@ -1,18 +1,18 @@
-// "Sprint": FTE and the hours I logged per day of the active sprint, with each day's tasks and why
+// Sprint: FTE and the hours I logged per day of the active sprint, with each day's tasks and why
 // they count (or not) toward FTE.
 
 import { asUiError } from "../api";
 import type { SprintDay } from "../bindings/SprintDay";
 import type { SprintReport } from "../bindings/SprintReport";
-import { EmptyBox, IconButton, SourceView, goSettings, openExternal, usePersistentState } from "../components/common";
-import { Icon } from "../components/icons";
-import { Header, SyncPill } from "../components/layout";
+import { EmptyBox, SourceView, goSettings, openExternal, usePersistentState } from "../components/common";
+import { Page } from "../components/layout";
 import { formatFte, formatHours, formatNumber, shortDate, weekdayShort } from "../lib/format";
 import { LOW_FTE, barTone, countedOf, dayNumber, defaultDay, lowestFteDay, tableDays, taskReason, workDays } from "../lib/sprint";
 import { board, refresh, toast } from "../store";
 
 const fteText = formatFte;
 const dayLabel = (d: SprintDay) => `${weekdayShort(d.weekday)} ${shortDate(d.date)}`;
+const lowColor = (d: SprintDay) => (d.fte !== null && d.fte < LOW_FTE && !d.isToday ? "#c27803" : undefined);
 
 function reload() {
   refresh(["sprint"]).catch((e) => toast(asUiError(e).message, "error"));
@@ -21,28 +21,45 @@ function reload() {
 export function Sprint() {
   const b = board.value;
   const report = b?.sprint.data ?? undefined;
-  const subtitle = report
-    ? `${shortDate(report.sprint.startDate)} – ${shortDate(report.sprint.endDate)} · ngày ${dayNumber(report)} / ${report.totals.totalWorkDays} · board ${report.sprint.boardId}`
-    : "FTE và giờ log của bạn trong sprint đang chạy";
+  const t = report?.totals;
+  const n = report ? dayNumber(report) : 0;
+  const sub = report
+    ? `${shortDate(report.sprint.startDate)} – ${shortDate(report.sprint.endDate)} · day ${n} of ${t!.totalWorkDays}${report.sprint.goal ? ` · Goal: ${report.sprint.goal}` : ""}`
+    : "Your FTE and logged hours in the running sprint";
   return (
-    <>
-      <Header title={report?.sprint.name ?? "Sprint"} subtitle={subtitle} right={<SyncPill sources={["sprint"]} onRefresh={reload} />} />
-      <div class="content">
-        <SourceView state={b?.sprint} title="dữ liệu sprint" tokenTab="jira" onRetry={reload}>
-          {(data: SprintReport | null) =>
-            data ? (
-              <SprintBody report={data} />
-            ) : (
-              <EmptyBox title="Board này hiện không có sprint nào đang chạy.">
-                <button class="btn secondary" onClick={() => goSettings("sprint")}>
-                  Đổi board trong Cài đặt
+    <Page
+      title={report?.sprint.name ?? "Sprint"}
+      sub={sub}
+      right={
+        report && (
+          <div style={{ width: "260px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12px", color: "var(--muted)" }}>
+              <span>Sprint progress</span>
+              <span>{t!.remainingWorkDays} days left</span>
+            </div>
+            <div class="meter" role="meter" aria-label="Sprint progress" aria-valuemin={0} aria-valuemax={t!.totalWorkDays} aria-valuenow={n}>
+              <i style={{ width: `${t!.totalWorkDays ? (n / t!.totalWorkDays) * 100 : 0}%` }} />
+            </div>
+          </div>
+        )
+      }
+    >
+      <SourceView state={b?.sprint} title="sprint data" tokenTab="jira" onRetry={reload}>
+        {(data: SprintReport | null) =>
+          data ? (
+            <SprintBody report={data} />
+          ) : (
+            <div class="card">
+              <EmptyBox title="This board has no running sprint">
+                <button class="btn ghost sm" onClick={() => goSettings("sprint")}>
+                  Change the board in Settings
                 </button>
               </EmptyBox>
-            )
-          }
-        </SourceView>
-      </div>
-    </>
+            </div>
+          )
+        }
+      </SourceView>
+    </Page>
   );
 }
 
@@ -50,198 +67,186 @@ function SprintBody({ report }: { report: SprintReport }) {
   const { totals, hoursPerDay } = report;
   const [picked, setPicked] = usePersistentState<string | null>(`sprint.${report.sprint.id}.day`, null);
   const selected = report.days.find((d) => d.date === picked) ?? report.days.find((d) => d.date === defaultDay(report));
-  const n = dayNumber(report);
   const today = report.days.find((d) => d.isToday && d.isWorkDay);
   const low = lowestFteDay(report);
   const expected = totals.expectedHoursToDate + (today ? hoursPerDay : 0);
   const missing = Math.max(0, expected - totals.loggedHours);
+  const days = workDays(report);
+  const max = Math.max(hoursPerDay * 1.25, ...days.map((d) => d.hours));
+  const cols = { gridTemplateColumns: `repeat(${Math.max(days.length, 1)}, minmax(0, 1fr))` };
 
   return (
-    <div class="page stack-16">
-      <div class="stack-8">
-        <div class="row small">
-          <span class="grow">
-            Ngày làm việc thứ {n} / {totals.totalWorkDays}
-          </span>
-          <span class="muted">còn {totals.remainingWorkDays} ngày làm việc</span>
-        </div>
-        <div class="bar thick" role="meter" aria-label="Tiến độ sprint" aria-valuemin={0} aria-valuemax={totals.totalWorkDays} aria-valuenow={n}>
-          <span style={{ width: `${totals.totalWorkDays ? (n / totals.totalWorkDays) * 100 : 0}%` }} />
-        </div>
-        {report.sprint.goal && <p class="small muted">Mục tiêu: {report.sprint.goal}</p>}
-      </div>
-
+    <>
       {!report.fteAvailable && (
-        <div class="banner" role="note">
-          <Icon name="warning" size={15} class="warn-fg" />
-          <span class="grow">{report.fteNote ?? "Chưa tính được FTE vì thiếu dữ liệu push GitLab."}</span>
-          <button class="btn secondary small" onClick={() => goSettings("gitlab")}>
-            Mở Cài đặt
+        <div class="state-box" role="note" style={{ marginBottom: "16px", flexDirection: "row", alignItems: "center", background: "var(--amber-soft)" }}>
+          <span style={{ flex: 1 }}>{report.fteNote ?? "FTE needs your GitLab pushes, which are missing."}</span>
+          <button class="btn ghost sm" onClick={() => goSettings("gitlab")}>
+            Open settings
           </button>
         </div>
       )}
-
-      <div class="stat-grid four">
-        <Stat label="FTE sprint (tới hôm qua)" value={fteText(totals.fteToDate)} sub={`trung bình ${totals.pastWorkDays} ngày`} />
-        <Stat label="FTE hôm nay (tạm tính)" value={fteText(totals.fteToday)} sub={today ? `${countedOf(today)} / ${today.tasks.length} task đạt` : "Hôm nay không phải ngày làm việc"} />
-        <Stat
-          label="Giờ đã log"
-          value={
-            <>
-              {formatHours(totals.loggedHours)} <span class="stat-of">/ {formatHours(expected)}</span>
-            </>
-          }
-          sub={missing > 0 ? `thiếu ${formatHours(missing)} so với chuẩn ${formatHours(hoursPerDay)}/ngày` : `đủ chuẩn ${formatHours(hoursPerDay)}/ngày`}
-        />
-        <Stat
-          label="Ngày FTE thấp nhất"
-          value={low ? fteText(low.fte) : "—"}
-          tone={low && low.fte !== null && low.fte < LOW_FTE ? "warn" : undefined}
-          sub={low ? `${dayLabel(low)} · ${low.tasks.length - countedOf(low)} task chưa đạt` : "Chưa có ngày nào qua"}
-        />
+      <div class="tiles four enter" style={{ marginTop: 0 }}>
+        <div class="tile" title={report.fteFormula}>
+          <span>Sprint FTE (to yesterday)</span>
+          <strong>{fteText(totals.fteToDate)}</strong>
+          <small>{totals.pastWorkDays}-day average</small>
+        </div>
+        <div class="tile">
+          <span>FTE today (so far)</span>
+          <strong>{fteText(totals.fteToday)}</strong>
+          <small>{today ? `${countedOf(today)} of ${today.tasks.length} tasks met` : "Not a working day"}</small>
+        </div>
+        <div class="tile">
+          <span>Hours logged</span>
+          <strong>
+            {formatHours(totals.loggedHours)} <small style={{ fontSize: "14px" }}>/ {formatHours(expected)}</small>
+          </strong>
+          <small>{missing > 0 ? `${formatHours(missing)} short of the ${formatHours(hoursPerDay)}/day standard` : `On the ${formatHours(hoursPerDay)}/day standard`}</small>
+        </div>
+        <div class="tile">
+          <span>Lowest FTE day</span>
+          <strong style={{ color: low && low.fte !== null && low.fte < LOW_FTE ? "#c27803" : undefined }}>{low ? fteText(low.fte) : "—"}</strong>
+          <small>{low ? `${dayLabel(low)} · ${low.tasks.length - countedOf(low)} ${low.tasks.length - countedOf(low) === 1 ? "task" : "tasks"} not met` : "No past days yet"}</small>
+        </div>
       </div>
 
-      <section class="card card-pad stack-12" aria-labelledby="chart-h">
-        <div class="row wrap">
-          <h3 id="chart-h" class="card-title">
-            Giờ log theo ngày
-          </h3>
-          <span class="legend small">
-            <span class="sw ok" /> đủ / gần đủ
-            <span class="sw low" /> FTE dưới {formatNumber(LOW_FTE)}
-            <span class="sw today" /> hôm nay
-            <span class="sw-line" /> {formatHours(hoursPerDay)} chuẩn
+      <div class="card enter">
+        <div class="card-h">
+          <h2>Hours logged per day</h2>
+          <div class="legend" style={{ marginLeft: "16px" }}>
+            <span>
+              <i style={{ background: "var(--blue)" }} />
+              full day
+            </span>
+            <span>
+              <i style={{ background: "#dc6803" }} />
+              FTE below {formatNumber(LOW_FTE)}
+            </span>
+            <span>
+              <i style={{ background: "#84adff" }} />
+              today
+            </span>
+          </div>
+          <span class="time" style={{ marginLeft: "auto" }}>
+            Click a bar to see that day
           </span>
-          <span class="grow" />
-          <span class="small muted">Bấm một cột để xem chi tiết ngày</span>
         </div>
-        <HoursChart report={report} selected={selected?.date} onSelect={setPicked} />
-      </section>
+        <div class="chart" role="group" aria-label="Hours logged per day" style={cols}>
+          <span class="line" style={{ bottom: `calc(${hoursPerDay / max} * 216px)` }} aria-hidden="true" />
+          {days.map((d) => {
+            const tone = barTone(d);
+            return (
+              <button
+                key={d.date}
+                class={`col-bar ${selected?.date === d.date ? "sel" : ""}`}
+                style={{ border: 0, background: selected?.date === d.date ? undefined : "transparent", font: "inherit" }}
+                aria-pressed={selected?.date === d.date}
+                aria-label={`${dayLabel(d)}: ${d.isFuture ? "not yet" : `${formatHours(d.hours)}, FTE ${fteText(d.fte)}`}`}
+                disabled={d.isFuture}
+                onClick={() => setPicked(d.date)}
+              >
+                {!d.isFuture && <b>{formatHours(d.hours)}</b>}
+                <i class={tone === "ok" ? "" : tone} style={{ height: d.isFuture ? "12px" : `${Math.max(2, (d.hours / max) * 100)}%` }} />
+              </button>
+            );
+          })}
+        </div>
+        <div class="xlab" style={cols}>
+          {days.map((d) => (
+            <span key={d.date}>
+              {dayLabel(d)}
+              {!d.isFuture && <b style={{ color: lowColor(d) }}>{fteText(d.fte)}</b>}
+            </span>
+          ))}
+        </div>
+      </div>
 
-      <div class="sprint-cols">
-        <section class="card card-pad" aria-labelledby="days-h">
-          <h3 id="days-h" class="card-title">
-            Theo ngày
-          </h3>
-          <table class="table">
+      <div class="grid-mid" style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gridTemplateRows: "auto" }}>
+        <div class="card enter" style={{ gridColumn: "auto", gridRow: "auto" }}>
+          <div class="card-h">
+            <h2>By day</h2>
+          </div>
+          <table class="t">
             <thead>
               <tr>
-                <th>Ngày</th>
-                <th class="right">Giờ log</th>
-                <th class="right">Task có log</th>
-                <th class="right">Đạt</th>
-                <th class="right">FTE</th>
+                <th>Day</th>
+                <th class="r">Logged</th>
+                <th class="r">Tasks logged</th>
+                <th class="r">Met</th>
+                <th class="r">FTE</th>
               </tr>
             </thead>
             <tbody>
               {tableDays(report).map((d) => (
-                <tr key={d.date} class={selected?.date === d.date ? "on" : ""} onClick={() => setPicked(d.date)}>
+                <tr key={d.date} style={{ cursor: "pointer", background: selected?.date === d.date ? "var(--blue-soft)" : undefined }} onClick={() => setPicked(d.date)}>
                   <td>
-                    <button class="link-plain" aria-pressed={selected?.date === d.date} onClick={() => setPicked(d.date)}>
-                      {dayLabel(d)}
-                    </button>
-                    {d.isToday && <span class="pill accent tiny-pill">tạm tính</span>}
-                    {!d.isWorkDay && <span class="pill tiny-pill">ngày nghỉ</span>}
+                    {dayLabel(d)}
+                    {d.isToday && <span class="pill blue" style={{ height: "20px", marginLeft: "6px" }}>so far</span>}
+                    {!d.isWorkDay && <span class="pill grey" style={{ height: "20px", marginLeft: "6px" }}>day off</span>}
                   </td>
-                  <td class="right">{formatHours(d.hours)}</td>
-                  <td class="right">{d.tasks.length}</td>
-                  <td class="right">{countedOf(d)}</td>
-                  <td class={`right strong ${d.fte !== null && d.fte < LOW_FTE && !d.isToday ? "warn-fg" : ""}`}>{fteText(d.fte)}</td>
+                  <td class="r">{formatHours(d.hours)}</td>
+                  <td class="r">{d.tasks.length}</td>
+                  <td class="r">{countedOf(d)}</td>
+                  <td class="r">
+                    <b style={{ color: lowColor(d) }}>{fteText(d.fte)}</b>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </section>
+        </div>
         {selected && <DayDetail day={selected} report={report} />}
       </div>
-    </div>
-  );
-}
-
-function Stat(props: { label: string; value: preact.ComponentChildren; sub: string; tone?: "warn" }) {
-  return (
-    <div class="card stat">
-      <div class="stat-label">{props.label}</div>
-      <div class={`stat-value big ${props.tone === "warn" ? "warn-fg" : ""}`}>{props.value}</div>
-      <div class="small muted">{props.sub}</div>
-    </div>
-  );
-}
-
-function HoursChart({ report, selected, onSelect }: { report: SprintReport; selected?: string; onSelect: (date: string) => void }) {
-  const days = workDays(report);
-  const height = 220;
-  const max = Math.max(report.hoursPerDay * 1.4, ...days.map((d) => d.hours));
-  const y = (v: number) => Math.round((Math.min(v, max) / max) * height);
-  return (
-    <div class="chart" role="group" aria-label="Giờ log theo ngày">
-      <div class="chart-plot" style={{ height: `${height}px` }}>
-        <div class="chart-target" style={{ bottom: `${y(report.hoursPerDay)}px` }} aria-hidden="true" />
-        {days.map((d) => {
-          const tone = barTone(d);
-          const h = d.isFuture ? 0 : y(d.hours);
-          const on = selected === d.date;
-          return (
-            <button
-              key={d.date}
-              class={`chart-col ${on ? "on" : ""}`}
-              aria-pressed={on}
-              aria-label={`${dayLabel(d)}: ${d.isFuture ? "chưa tới" : `${formatHours(d.hours)}, FTE ${fteText(d.fte)}`}`}
-              onClick={() => onSelect(d.date)}
-              disabled={d.isFuture}
-            >
-              {!d.isFuture && d.hours > 0 && (
-                <span class="chart-cap" style={{ bottom: `${h + 6}px` }}>
-                  {formatHours(d.hours)}
-                </span>
-              )}
-              <span class={`chart-bar ${tone}`} style={{ height: `${d.isFuture ? 3 : Math.max(h, 3)}px` }} />
-            </button>
-          );
-        })}
-      </div>
-      <div class="chart-x">
-        {days.map((d) => (
-          <div key={d.date} class={`chart-xl ${selected === d.date ? "on" : ""}`}>
-            <div class={selected === d.date ? "strong" : "muted"}>{dayLabel(d)}</div>
-            <div class={`strong ${d.fte !== null && d.fte < LOW_FTE && !d.isToday ? "warn-fg" : ""}`}>{d.isFuture ? <span class="muted">·</span> : fteText(d.fte)}</div>
-          </div>
-        ))}
-      </div>
-    </div>
+    </>
   );
 }
 
 function DayDetail({ day, report }: { day: SprintDay; report: SprintReport }) {
   const counted = countedOf(day);
   return (
-    <section class="card card-pad stack-12" aria-labelledby="day-h">
-      <div class="row">
-        <h3 id="day-h" class="card-title grow">
+    <div class="card enter" style={{ gridColumn: "auto", gridRow: "auto" }}>
+      <div class="card-h">
+        <h2>
           {dayLabel(day)} · FTE {fteText(day.fte)}
-          {day.isToday ? " (tạm tính)" : ""}
-        </h3>
-        <span class="small muted">
-          {counted} / {day.tasks.length} task đạt
+          {day.isToday ? " (so far)" : ""}
+        </h2>
+        <span class="time" style={{ marginLeft: "auto" }}>
+          {counted} of {day.tasks.length} tasks met
         </span>
       </div>
       {day.tasks.length === 0 ? (
-        <p class="muted small">Không log giờ ngày này{report.fteAvailable && day.isWorkDay ? " → FTE = 0" : ""}.</p>
+        <p class="muted">No hours logged this day{report.fteAvailable && day.isWorkDay ? ", so FTE is 0" : ""}</p>
       ) : (
         day.tasks.map((t) => (
-          <div key={t.issueKey} class={`reason ${t.counted ? "ok" : "warn"}`}>
-            <Icon name={t.counted ? "check" : "warning"} size={16} class={t.counted ? "ok-fg" : "warn-fg"} />
-            <div class="grow min0">
-              <div>
-                <strong class="mono">{t.issueKey}</strong> {t.issueTitle} · {formatHours(t.hours)}
-              </div>
-              <div class="small">{taskReason(t)}</div>
+          <button
+            key={t.issueKey}
+            class="reason"
+            style={{ background: t.counted ? "var(--green-soft)" : "var(--amber-soft)", border: 0, width: "100%", textAlign: "left", font: "inherit", color: "inherit", cursor: "pointer" }}
+            title={`Open ${t.issueKey} in Jira`}
+            onClick={() => openExternal(t.url)}
+          >
+            {t.counted ? (
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#12b76a" stroke-width="2.4" aria-hidden="true">
+                <path d="M5 12.5l4.5 4.5L19 7.5" />
+              </svg>
+            ) : (
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#c27803" stroke-width="2.2" aria-hidden="true">
+                <path d="M12 8v5M12 17h.01M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
+              </svg>
+            )}
+            <div>
+              <b>
+                <span class="code" style={{ color: "inherit" }}>
+                  {t.issueKey}
+                </span>{" "}
+                {t.issueTitle} · {formatHours(t.hours)}
+              </b>
+              <br />
+              <small style={{ color: t.counted ? "#05603a" : "#93370d" }}>{taskReason(t)}</small>
             </div>
-            <IconButton icon="external" label={`Mở ${t.issueKey} trên Jira`} onClick={() => openExternal(t.url)} />
-          </div>
+          </button>
         ))
       )}
-      <p class="small muted">{report.fteFormula}</p>
-    </section>
+    </div>
   );
 }

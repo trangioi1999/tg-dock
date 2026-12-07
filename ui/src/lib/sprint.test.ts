@@ -24,8 +24,8 @@ describe("sprint helpers", () => {
 
   it("explains each task", () => {
     const t = { issueKey: "A-1", issueTitle: "x", hours: 1, inSprint: true, pushed: false, branches: [], counted: false, url: "" };
-    expect(taskReason(t)).toContain("chứa A-1");
-    expect(taskReason({ ...t, inSprint: false })).toContain("không thuộc sprint");
-    expect(taskReason({ ...t, pushed: true, counted: true, branches: ["feature/A-1"] })).toBe("Đạt: thuộc sprint, có push feature/A-1");
+    expect(taskReason(t)).toContain("with A-1 in the branch");
+    expect(taskReason({ ...t, inSprint: false })).toContain("not in the active sprint");
+    expect(taskReason({ ...t, pushed: true, counted: true, branches: ["feature/A-1"] })).toBe("Met: in sprint, pushed feature/A-1");
   });
 });

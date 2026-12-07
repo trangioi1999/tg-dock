@@ -32,9 +32,9 @@ describe("review helpers", () => {
 
 describe("thread kinds and log steps", () => {
   it("labels comments", () => {
-    expect(threadKind("**Possible bug:** `amount` can be negative")?.label).toBe("Lỗi tiềm ẩn");
-    expect(threadKind("Consider renaming `tmp` to `remaining`")?.label).toBe("Đặt tên");
-    expect(threadKind("This loop runs a query per item (N+1).")?.label).toBe("Hiệu năng");
+    expect(threadKind("**Possible bug:** `amount` can be negative")?.label).toBe("Potential bug");
+    expect(threadKind("Consider renaming `tmp` to `remaining`")?.label).toBe("Naming");
+    expect(threadKind("This loop runs a query per item (N+1).")?.label).toBe("Performance");
     expect(threadKind("Looks fine")).toBeUndefined();
   });
 

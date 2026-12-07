@@ -5,19 +5,19 @@ import type { DeployStage } from "../bindings/DeployStage";
 /** What a tag pipeline is waiting for, in one line: the first stage that is not done. */
 export function pipelineSummary(stages: DeployStage[]): string {
   const stage = stages.find((st) => st.status !== "success" && st.status !== "skipped");
-  if (!stage) return "Đã chạy xong tất cả stage";
+  if (!stage) return "All stages done";
   switch (stage.status) {
     case "running":
-      return `Đang chạy ${stage.name}`;
+      return `Running ${stage.name}`;
     case "manual":
-      return `Chờ bấm chạy ${stage.name}`;
+      return `Waiting to run ${stage.name}`;
     case "failed":
-      return `${stage.name} thất bại`;
+      return `${stage.name} failed`;
     case "canceled":
-      return `${stage.name} đã hủy`;
+      return `${stage.name} cancelled`;
     case "pending":
-      return `Chờ ${stage.name}`;
+      return `Waiting for ${stage.name}`;
     default:
-      return `${stage.name}: không rõ trạng thái`;
+      return `${stage.name}: unknown status`;
   }
 }

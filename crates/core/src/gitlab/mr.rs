@@ -324,6 +324,24 @@ pub async fn approve(
     Ok(())
 }
 
+/// UI error for a merge: GitLab answers 405 when the MR isn't mergeable yet (draft, pipeline,
+/// approvals, open threads), 406 when it has conflicts and 409 when the head moved.
+pub fn merge_ui_error(error: &RequestError, client: &GitLabClient) -> UiError {
+    let mut ui = mr_ui_error(error, client);
+    match error.status() {
+        Some(405 | 422) => {
+            ui.kind = UiErrorKind::Conflict;
+            ui.message = "GitLab won't merge it yet: a required check (approvals, pipeline or threads) isn't met.".to_string();
+        }
+        Some(406) => {
+            ui.kind = UiErrorKind::Conflict;
+            ui.message = "The branch has conflicts with the target. Resolve them first.".to_string();
+        }
+        _ => {}
+    }
+    ui
+}
+
 /// UI error for MR write actions: 409 means new commits, 401/403 means no right to approve.
 pub fn mr_ui_error(error: &RequestError, client: &GitLabClient) -> UiError {
     let mut ui = to_ui_error(error, "GitLab", client.http().timeout());

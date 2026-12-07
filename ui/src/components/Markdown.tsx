@@ -1,5 +1,5 @@
 // Renders the Markdown tree of src/shared/markdown.ts as elements (no innerHTML).
-// A GitLab ```suggestion block is shown as "Đề xuất sửa" with added lines, like on GitLab.
+// A GitLab ```suggestion block is shown as "Suggested change" with added lines, like on GitLab.
 
 import { useMemo } from "preact/hooks";
 import { parseMarkdown, type Block, type Inline } from "../lib/markdown";
@@ -26,18 +26,13 @@ function BlockView({ block }: { block: Block }) {
       );
     case "code":
       return block.lang.startsWith("suggestion") ? (
-        <div class="md-suggestion">
-          <div class="md-suggestion-head">Đề xuất sửa</div>
-          <pre>
-            {block.text.split("\n").map((line, i) => (
-              <span key={i} class="md-sug-line">
-                <span class="sign" aria-hidden="true">
-                  +
-                </span>
-                {line || " "}
-              </span>
-            ))}
-          </pre>
+        <div class="suggest">
+          <div class="h">Suggested change</div>
+          {block.text.split("\n").map((line, i) => (
+            <div key={i} class="plus">
+              + {line}
+            </div>
+          ))}
         </div>
       ) : (
         <pre class="md-code" data-lang={block.lang || undefined}>

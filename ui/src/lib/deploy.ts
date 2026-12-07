@@ -26,8 +26,15 @@ export function aheadOf(c: DeployComponent, branch: string): number | undefined 
   return c.ahead.find((a) => a.branch === branch)?.commits;
 }
 
+/** Any component whose branch exists can get a tag: with nothing new it is a redeploy of the same
+ * commit, which is what a dependency change needs. */
 export function canTag(c: DeployComponent, branch: string): boolean {
-  return !c.error && (aheadOf(c, branch) ?? 0) > 0 && c.branches.some((b) => b.name === branch && !b.missing);
+  return !c.error && c.branches.some((b) => b.name === branch && !b.missing);
+}
+
+/** The branch has commits the latest tag doesn't. */
+export function hasNew(c: DeployComponent, branch: string): boolean {
+  return canTag(c, branch) && (aheadOf(c, branch) ?? 0) > 0;
 }
 
 export const isFailed = (c: DeployComponent) => c.pipeline?.status === "failed" || !!c.stages?.some((s) => s.status === "failed");
@@ -40,7 +47,7 @@ export function matches(c: DeployComponent, query: string): boolean {
 export function applyFilter(list: DeployComponent[], filter: DeployFilter, selected: string[], branch: string, query: string): DeployComponent[] {
   return list.filter((c) => {
     if (!matches(c, query)) return false;
-    if (filter === "ahead") return canTag(c, branch);
+    if (filter === "ahead") return hasNew(c, branch);
     if (filter === "selected") return selected.includes(c.name);
     if (filter === "failed") return isFailed(c);
     return true;
@@ -50,7 +57,7 @@ export function applyFilter(list: DeployComponent[], filter: DeployFilter, selec
 export function filterCounts(list: DeployComponent[], selected: string[], branch: string): Record<DeployFilter, number> {
   return {
     all: list.length,
-    ahead: list.filter((c) => canTag(c, branch)).length,
+    ahead: list.filter((c) => hasNew(c, branch)).length,
     selected: selected.length,
     failed: list.filter(isFailed).length,
   };
@@ -68,7 +75,7 @@ export function groupsOf(list: DeployComponent[]): DeployGroup[] {
   for (const c of list) {
     let g = out.find((x) => x.id === c.group);
     if (!g) {
-      const last = c.group.split("/").pop() || "Khác";
+      const last = c.group.split("/").pop() || "Other";
       g = { id: c.group, label: last.charAt(0).toUpperCase() + last.slice(1), items: [] };
       out.push(g);
     }
@@ -89,7 +96,7 @@ export function quickPicks(list: DeployComponent[], presets: DeployPreset[], bra
   const taggable = (names: string[]) => names.filter((n) => list.some((c) => c.name === n && canTag(c, branch)));
   const picks: QuickPick[] = presets.map((p) => ({ id: `p:${p.name}`, label: p.name, names: taggable(p.components), preset: true }));
   for (const g of groupsOf(list)) if (g.items.length > 1) picks.push({ id: `g:${g.id}`, label: g.label, names: taggable(g.items.map((c) => c.name)) });
-  picks.push({ id: "ahead", label: "Mọi thứ có commit mới", names: list.filter((c) => canTag(c, branch)).map((c) => c.name) });
+  picks.push({ id: "ahead", label: "Everything with new commits", names: list.filter((c) => hasNew(c, branch)).map((c) => c.name) });
   return picks.filter((p) => p.names.length > 0);
 }
 
@@ -103,23 +110,74 @@ export function nextAction(stages: DeployStage[] | undefined): { stage: DeploySt
   return undefined;
 }
 
+/** "deploy dev" / "deploy-uat" / "production" → "dev" / "uat" / "prod"; other stages keep their name. */
+export function stageLabel(name: string): string {
+  const m = /(?:^|[^a-z])(dev|uat|qa|stag(?:e|ing)|prod(?:uction)?)(?:[^a-z]|$)/i.exec(name);
+  if (!m) return name;
+  const e = m[1].toLowerCase();
+  return e.startsWith("prod") ? "prod" : e.startsWith("stag") ? "staging" : e;
+}
+
+const WORST: DeployStage["status"][] = ["failed", "running", "pending", "manual", "canceled", "unknown", "skipped", "success"];
+
+/**
+ * The stage chips of a row: the first stage (build) and one chip per environment, so
+ * "deploy dev" and "smoke dev" become one "dev" chip with the worse of their statuses.
+ * Stages that belong to no environment (tests between deploys) are left to the canvas.
+ */
+export function flowStages(stages: DeployStage[] | undefined): { label: string; status: DeployStage["status"] }[] {
+  const all = stages ?? [];
+  if (!all.some((s) => stageLabel(s.name) !== s.name)) return all.map((s) => ({ label: s.name, status: s.status }));
+  const out: { label: string; status: DeployStage["status"] }[] = [];
+  all.forEach((s, i) => {
+    const label = stageLabel(s.name);
+    if (label === s.name && i > 0) return;
+    const last = out[out.length - 1];
+    if (last && last.label === label) {
+      if (WORST.indexOf(s.status) < WORST.indexOf(last.status)) last.status = s.status;
+    } else out.push({ label, status: s.status });
+  });
+  // Once a stage failed, later manual gates can't be run yet: show them as plain, not as "▸ run".
+  const failed = out.findIndex((s) => s.status === "failed");
+  if (failed >= 0) for (const s of out.slice(failed + 1)) if (s.status === "manual") s.status = "unknown";
+  return out;
+}
+
 export function actionLabel(a: { stage: DeployStage; job: DeployJob }): string {
-  return `${a.job.action === "retry" ? "Chạy lại" : "Chạy"} ${a.stage.name}`;
+  return `${a.job.action === "retry" ? "Retry" : "Run"} ${stageLabel(a.stage.name)}`;
+}
+
+/** "1m 20s" since the job started (or until it finished). */
+export function jobElapsed(j: DeployJob, now = Date.now()): string | undefined {
+  if (!j.startedAt) return undefined;
+  const end = j.finishedAt ? Date.parse(j.finishedAt) : now;
+  const s = Math.max(0, Math.round((end - Date.parse(j.startedAt)) / 1000));
+  return s >= 60 ? `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s` : `${s}s`;
 }
 
 /** One line under the stage chips. */
 export function pipelineLine(c: DeployComponent): string {
-  if (!c.latestTag) return "Chưa có tag nào";
-  if (!c.pipeline) return "Tag chưa có pipeline";
+  if (!c.latestTag) return "No tag yet";
+  if (!c.pipeline) return "No pipeline for this tag";
   if (!c.stages?.length) return c.pipeline.rawStatus;
   const open = c.stages.find((s) => s.status !== "success" && s.status !== "skipped");
-  if (!open) return `Đã chạy xong tới ${c.stages[c.stages.length - 1].name}`;
-  if (open.status === "manual") return `Chờ bạn chạy tay ${open.name}`;
-  if (open.status === "failed") return `${open.jobs.find((j) => j.status === "failed")?.name ?? open.name} lỗi`;
+  if (!open) return `Deployed through ${stageLabel(c.stages[c.stages.length - 1].name)}`;
+  if (open.status === "manual") return `Waiting for you to run ${stageLabel(open.name)}`;
+  if (open.status === "failed") return `${open.jobs.find((j) => j.status === "failed")?.name ?? open.name} failed`;
+  if (open.status === "running") {
+    const t = jobElapsed(open.jobs.find((j) => j.status === "running") ?? open.jobs[0]);
+    return `Running ${stageLabel(open.name)}${t ? ` · ${t}` : ""}`;
+  }
   return pipelineSummary(c.stages);
 }
 
 /** Selected names that still make sense on this branch, in list order. */
 export function keepSelectable(list: DeployComponent[], selected: string[], branch: string): string[] {
   return list.filter((c) => selected.includes(c.name) && canTag(c, branch)).map((c) => c.name);
+}
+
+/** "payment-v0.2.11" → "v0.2.11": the version alone, as the new-tag chips show it. */
+export function tagVersion(tag: string): string {
+  const m = /v?(\d+\.\d+\.\d+\S*)$/.exec(tag);
+  return m ? `v${m[1]}` : tag;
 }

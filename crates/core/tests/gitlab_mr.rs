@@ -339,6 +339,44 @@ async fn forbidden_approve_says_so() {
     assert!(ui.message.starts_with("Bạn không có quyền"));
 }
 
+#[tokio::test]
+async fn merge_puts_the_sha_and_options() {
+    let t = Arc::new(FakeTransport::new().on(
+        Method::Put,
+        "/api/v4/projects/1/merge_requests/7/merge",
+        |_, _| json!({"state": "merged"}),
+    ));
+    client(&t).merge(1, 7, "abc", true, false).await.unwrap();
+    let calls = t.calls();
+    assert_eq!(calls.len(), 1);
+    let body: Value = serde_json::from_str(calls[0].body.as_deref().unwrap()).unwrap();
+    assert_eq!(
+        body,
+        json!({"sha": "abc", "squash": true, "should_remove_source_branch": false})
+    );
+}
+
+#[tokio::test]
+async fn merge_refusals_say_why() {
+    for (status, kind, starts) in [
+        (405, UiErrorKind::Conflict, "GitLab won't merge it yet"),
+        (406, UiErrorKind::Conflict, "The branch has conflicts"),
+        (409, UiErrorKind::Conflict, CONFLICT_MESSAGE),
+    ] {
+        let t = Arc::new(FakeTransport::new().on(
+            Method::Put,
+            "/api/v4/projects/1/merge_requests/7/merge",
+            move |_, _| text(status, r#"{"message":"no"}"#),
+        ));
+        let c = client(&t);
+        let ui = merge_ui_error(&c.merge(1, 7, "s", false, true).await.unwrap_err(), &c);
+        assert_eq!(ui.kind, kind, "status {status}");
+        assert!(ui.message.starts_with(starts), "status {status}: {}", ui.message);
+        // Writes are never retried.
+        assert_eq!(t.calls().len(), 1);
+    }
+}
+
 #[test]
 fn caps_huge_diffs() {
     let f = map_file(&json!({"old_path": "a", "new_path": "a", "diff": "+x\n".repeat(200_000)}));

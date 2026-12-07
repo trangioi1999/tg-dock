@@ -1,14 +1,19 @@
+import { h } from "preact";
 import { useEffect } from "preact/hooks";
 import { api, asUiError, isTauri } from "./api";
 import { Palette, focusItem } from "./components/Palette";
+import { NotificationsPop, notifOpen } from "./components/Notifications";
 import { resolveNavigate } from "./lib/nav";
 import { ErrorBox } from "./components/common";
-import { Rail, Toasts } from "./components/layout";
+import { ConfirmDialog, Dock, Side, Toasts, Top, toggleTheme } from "./components/layout";
+import { Sprite } from "./components/sprite";
+import { effectiveScale } from "./scale";
 import { on } from "./events";
 import { Placeholder } from "./screens/Placeholder";
 import { installShortcuts } from "./shortcuts";
-import { applySourceChange, board, ensure, loadBoard, loadSettings, navigate, paletteOpen, resolvedTheme, reviewRuns, screen, settings, sourcesOf, toast, type Screen } from "./store";
+import { applySourceChange, board, ensure, loadBoard, loadSettings, navigate, paletteOpen, refresh, resolvedTheme, reviewRuns, screen, settings, sourcesOf, toast, type Screen } from "./store";
 import { signal } from "@preact/signals";
+import { useState } from "preact/hooks";
 
 const startError = signal<string | null>(null);
 
@@ -28,7 +33,8 @@ export function registerScreen(id: Screen, view: () => preact.JSX.Element): void
 async function start() {
   try {
     await Promise.all([loadSettings(), loadBoard()]);
-    if (needsOnboarding()) navigate("onboarding");
+    // "#onboarding" opens the first-run flow on demand (handy in the browser preview).
+    if (needsOnboarding() || location.hash === "#onboarding") navigate("onboarding");
   } catch (e) {
     startError.value = asUiError(e).message;
   }
@@ -73,22 +79,95 @@ export function App() {
     ensure(sourcesOf(current)).catch((e) => toast(asUiError(e).message, "error"));
   }, [current, !!board.value]);
 
+  const [menu, setMenu] = useState(false);
   if (startError.value) {
     return (
-      <div class="app">
-        <ErrorBox error={{ kind: "config", message: `Không khởi động được: ${startError.value}` }} onRetry={() => ((startError.value = null), void start())} />
+      <div class="window">
+        <ErrorBox error={{ kind: "config", message: `TG Dock could not start: ${startError.value}` }} onRetry={() => ((startError.value = null), void start())} />
       </div>
     );
   }
 
   const View = SCREEN_VIEWS[current];
-  if (current === "onboarding" && View) return <View />;
+  const Onboarding = SCREEN_VIEWS.onboarding;
+  const behind = current === "onboarding" ? SCREEN_VIEWS.home : View;
   return (
-    <div class="app">
-      <Rail />
-      <main class="main">{View ? <View /> : <Placeholder screen={current} />}</main>
+    <div class="window" style={{ "--ui-scale": String(effectiveScale.value) }}>
+      <Sprite />
+      <Side onMenu={() => setMenu(!menu)} />
+      <section class="main">
+        <Top />
+        {behind ? h(behind, {}) : <Placeholder screen={current} />}
+        <Dock />
+      </section>
+      {menu && <UserMenu onClose={() => setMenu(false)} />}
+      {notifOpen.value && <NotificationsPop />}
+      {signOutAsk.value && <SignOutConfirm />}
+      {current === "onboarding" && Onboarding && h(Onboarding, {})}
       {paletteOpen.value && <Palette />}
       <Toasts />
     </div>
+  );
+}
+
+function UserMenu({ onClose }: { onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onDown = (e: MouseEvent) => !(e.target as HTMLElement).closest(".umenu, .me") && onClose();
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("mousedown", onDown);
+    return () => (window.removeEventListener("keydown", onKey), window.removeEventListener("mousedown", onDown));
+  }, []);
+  const go = (f: () => void) => () => (onClose(), f());
+  return (
+    <div class="pop umenu" role="menu">
+      <button class="um" role="menuitem" onClick={go(() => navigate("settings"))}>
+        Settings
+      </button>
+      <button class="um" role="menuitem" onClick={go(() => navigate("onboarding"))}>
+        Run first-run guide
+      </button>
+      <button class="um" role="menuitem" onClick={go(toggleTheme)}>
+        Switch light or dark
+      </button>
+      {(settings.value?.hasToken.jira || settings.value?.hasToken.gitlab) && (
+        <>
+          <div class="um-sep" role="separator" />
+          <button class="um" role="menuitem" style={{ color: "#b42318" }} onClick={go(() => (signOutAsk.value = true))}>
+            Sign out of Jira and GitLab
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+const signOutAsk = signal(false);
+
+/** Removes both tokens from the keychain; the config (URLs, repos, components) stays. */
+function SignOutConfirm() {
+  const close = () => (signOutAsk.value = false);
+  const signOut = async () => {
+    close();
+    try {
+      const has = settings.value?.hasToken;
+      if (has?.jira) await api.tokenClear("jira");
+      if (has?.gitlab) await api.tokenClear("gitlab");
+      await loadSettings();
+      await refresh(["jira", "gitlab", "mr", "linearb", "sprint", "deploy"]);
+      toast("Signed out of Jira and GitLab", "ok");
+    } catch (e) {
+      toast(asUiError(e).message, "error");
+    }
+  };
+  return (
+    <ConfirmDialog
+      title="Sign out of Jira and GitLab?"
+      body="Both tokens are removed from the keychain. Your URLs, repos and deploy components stay; paste the tokens again in Settings to reconnect."
+      action="Sign out"
+      danger
+      onConfirm={() => void signOut()}
+      onClose={close}
+    />
   );
 }

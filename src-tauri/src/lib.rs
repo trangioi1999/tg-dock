@@ -86,6 +86,7 @@ pub fn run() {
             commands::mr::mr_detail,
             commands::mr::mr_approve,
             commands::mr::mr_unapprove,
+            commands::mr::mr_merge,
             commands::mr::mr_reply,
             commands::mr::mr_comment,
             commands::mr::mr_resolve,

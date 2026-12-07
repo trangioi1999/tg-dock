@@ -213,8 +213,15 @@ async fn no_change_fails_and_one_run_per_mr_and_slots() {
 async fn cancel_and_pause_resume() {
     let (_tmp, runner, _mine, _) = setup("echo partial >> b.txt\nsleep 30", 2);
     let run = runner.start(req(1)).unwrap();
-    wait_for(&runner, &run.id, RunStatus::Coding).await;
-    tokio::time::sleep(Duration::from_millis(300)).await;
+    let coding = wait_for(&runner, &run.id, RunStatus::Coding).await;
+    // Pause only once the agent has written, so the check below doesn't race the shell.
+    let wt = PathBuf::from(coding.worktree_path.clone().unwrap());
+    for _ in 0..100 {
+        if fs::read_to_string(wt.join("b.txt")).is_ok_and(|s| s.contains("partial")) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
     runner.pause(&run.id).unwrap();
     let paused = wait_for(&runner, &run.id, RunStatus::Paused).await;
     let wt = PathBuf::from(paused.worktree_path.unwrap());

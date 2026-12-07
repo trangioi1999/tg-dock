@@ -121,6 +121,12 @@ const PATHS = {
       <path d="M8 6.5v3M8 11.5v.1" />
     </>
   ),
+  home: (
+    <>
+      <path d="M2.5 7L8 2.5 13.5 7v6.5h-11z" />
+      <path d="M6.5 13.5v-4h3v4" />
+    </>
+  ),
   inbox: (
     <>
       <path d="M2 9l2-5.5h8L14 9v3.5H2z" />

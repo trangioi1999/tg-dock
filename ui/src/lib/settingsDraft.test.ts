@@ -16,12 +16,14 @@ describe("settings draft", () => {
   });
 
   it("groups keys by tab and splits lists", () => {
-    expect([tabOf("jira.jql"), tabOf("repos"), tabOf("agent.default"), tabOf("review.linearbBot"), tabOf("notify.agentDone"), tabOf("cache.ttlSeconds")]).toEqual([
-      "connect",
+    expect([tabOf("jira.jql"), tabOf("gitlab.baseUrl"), tabOf("repos"), tabOf("agent.default"), tabOf("review.linearbBot"), tabOf("review.worktreeRoot"), tabOf("notify.agentDone"), tabOf("cache.ttlSeconds")]).toEqual([
+      "jira",
+      "gitlab",
       "repos",
       "agent",
-      "agent",
-      "system",
+      "linearb",
+      "repos",
+      "notify",
       "system",
     ]);
     expect(splitItems(" bb, bb/platform\n12 ,bb")).toEqual(["bb", "bb/platform", "12"]);

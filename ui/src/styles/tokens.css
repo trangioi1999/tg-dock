@@ -1,24 +1,27 @@
-/* Design tokens from design/canvas/Main.dc.html ("Màu", "Màu · tối"). Every color goes through --tp-*. */
+/* Design tokens. Every color goes through --tp-*.
+   Palette after Apple's system: near-black ink, parchment canvas, white surfaces, hairlines instead of
+   shadows, one blue for every action (#0066cc on light, #2997ff for links on dark). */
 
 :root,
 [data-theme="light"] {
   color-scheme: light;
-  --tp-bg: #f6f7f9;
+  --tp-bg: #f5f5f7;
   --tp-surface: #ffffff;
-  --tp-sidebar: #eef0f3;
-  --tp-fg: #15171c;
-  --tp-fg-2: #4a5160;
-  --tp-muted: #646b78;
-  --tp-faint: #8a919e;
-  --tp-border: #e3e6eb;
-  --tp-border-strong: #d5d9e0;
-  --tp-hover: #eef0f3;
-  --tp-accent: #2f55d4;
-  --tp-accent-fg: #2f55d4;
-  --tp-accent-hover: #2445b0;
-  --tp-accent-soft: #eef2fd;
-  --tp-accent-border: #c7d3f7;
+  --tp-sidebar: #ececf0;
+  --tp-fg: #1d1d1f;
+  --tp-fg-2: #424245;
+  --tp-muted: #6e6e73;
+  --tp-faint: #86868b;
+  --tp-border: #e5e5ea;
+  --tp-border-strong: #d2d2d7;
+  --tp-hover: #e8e8ed;
+  --tp-accent: #0066cc;
+  --tp-accent-fg: #0066cc;
+  --tp-accent-hover: #0058b0;
+  --tp-accent-soft: #e8f1fb;
+  --tp-accent-border: #b3d1f0;
   --tp-on-accent: #ffffff;
+  --tp-focus: #0071e3;
   --tp-ok: #1f7a4d;
   --tp-ok-btn: #1f7a4d;
   --tp-ok-soft: #e5f4ec;
@@ -28,43 +31,39 @@
   --tp-err: #b42318;
   --tp-err-soft: #fdecea;
   --tp-err-border: #f1c4bf;
+  --tp-on-err: #ffffff;
   --tp-purple: #5b3ba8;
   --tp-purple-soft: #f1ecfb;
   --tp-purple-btn: #5b3ba8;
-  --tp-neutral-soft: #eef0f3;
-  --tp-shadow: 0 1px 2px rgba(21, 23, 28, 0.06), 0 4px 16px rgba(21, 23, 28, 0.06);
-  --tp-shadow-pop: 0 12px 40px rgba(21, 23, 28, 0.18);
-  --tp-overlay: rgba(21, 23, 28, 0.32);
-  --tp-skel: #e8eaee;
+  --tp-neutral-soft: #ececf0;
+  --tp-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06);
+  --tp-shadow-pop: 0 12px 40px rgba(0, 0, 0, 0.16);
+  --tp-shadow-float: 0 8px 24px rgba(0, 0, 0, 0.1);
+  --tp-overlay: rgba(29, 29, 31, 0.32);
+  --tp-skel: #e8e8ed;
 
-  /* Rail colors per screen. */
-  --tp-chart-ok: #2f55d4;
+  --tp-chart-ok: #0066cc;
   --tp-chart-low: #b76e00;
-  --tp-chart-today: #9fb0ec;
-  --tp-rail-tasks: #2f6bff;
-  --tp-rail-mr: #e2621f;
-  --tp-rail-sprint: #0e8f86;
-  --tp-rail-deploy: #12a06a;
-  --tp-rail-review: #6d4fd0;
+  --tp-chart-today: #99c2eb;
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --tp-bg: #111317;
-  --tp-surface: #1c1f25;
-  --tp-sidebar: #15171c;
-  --tp-fg: #e8eaee;
-  --tp-fg-2: #c3c8d1;
-  --tp-muted: #9aa1ad;
-  --tp-faint: #737a87;
-  --tp-border: #2a2e36;
-  --tp-border-strong: #363b45;
-  --tp-hover: #252931;
-  --tp-accent: #3d63e0;
-  --tp-accent-fg: #8ea8f7;
-  --tp-accent-hover: #3a4c9c;
-  --tp-accent-soft: #232c47;
-  --tp-accent-border: #3a4c9c;
+  --tp-bg: #161617;
+  --tp-surface: #272729;
+  --tp-sidebar: #1d1d1f;
+  --tp-fg: #f5f5f7;
+  --tp-fg-2: #d2d2d7;
+  --tp-muted: #a1a1a6;
+  --tp-faint: #86868b;
+  --tp-border: #3a3a3c;
+  --tp-border-strong: #48484a;
+  --tp-hover: #2c2c2e;
+  --tp-accent: #0071e3;
+  --tp-accent-fg: #2997ff;
+  --tp-accent-hover: #0077ed;
+  --tp-accent-soft: #0f2a47;
+  --tp-accent-border: #1f4e85;
   --tp-on-accent: #ffffff;
   --tp-ok: #5bcb95;
   --tp-ok-btn: #1d7a4c;
@@ -75,30 +74,38 @@
   --tp-err: #f0857a;
   --tp-err-soft: #3b1f1d;
   --tp-err-border: #5c2b27;
+  --tp-on-err: #1d1d1f;
   --tp-purple: #b39cf0;
   --tp-purple-soft: #2b2342;
   --tp-purple-btn: #6d4fd0;
-  --tp-neutral-soft: #2a2e36;
-  --tp-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --tp-neutral-soft: #2c2c2e;
+  --tp-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06);
   --tp-shadow-pop: 0 12px 40px rgba(0, 0, 0, 0.5);
+  --tp-shadow-float: 0 8px 24px rgba(0, 0, 0, 0.4);
   --tp-overlay: rgba(0, 0, 0, 0.5);
-  --tp-skel: #2a2e36;
+  --tp-skel: #2c2c2e;
 
-  --tp-chart-ok: #5b7ff0;
+  --tp-chart-ok: #2997ff;
   --tp-chart-low: #d9962f;
-  --tp-chart-today: #3a4c9c;
-  --tp-rail-tasks: #6f97ff;
-  --tp-rail-mr: #f08a52;
-  --tp-rail-sprint: #3cc2b8;
-  --tp-rail-deploy: #4fcf94;
-  --tp-rail-review: #a48cf0;
+  --tp-chart-today: #1f4e85;
 }
 
 :root {
   --tp-font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --tp-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* Third-party marks (Jira, GitLab) keep their own colours. */
+  --tp-brand-jira: #2684ff;
+  --tp-brand-gitlab: #e2621f;
+  /* Onboarding side panel: dark in both themes. */
+  --tp-ob-bg: #17181c;
+  --tp-ob-raised: #2a2c33;
+  --tp-ob-fg: #f3f4f6;
+  --tp-ob-fg-2: #c3c8d1;
+  --tp-ob-muted: #a9afba;
+  --tp-ob-line: #5a5f6b;
   --tp-radius: 8px;
-  --tp-radius-lg: 12px;
+  --tp-radius-lg: 18px;
+  --tp-radius-pill: 999px;
   /* Motion (design/canvas/Motion.dc.html): 120–200 ms, ease-out. */
   --tp-fast: 120ms;
   --tp-med: 160ms;

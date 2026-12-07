@@ -61,9 +61,9 @@ describe("taskGitView", () => {
     expect(view.mrs.map((x) => x.mr.iid)).toEqual([482]);
     expect(view.linearb?.count).toBe(3);
     expect(view.epic?.flow).toMatchObject({ crBranch: "cr/PAY-400", state: "conflict" });
-    expect(flowPill(view.epic!.flow).text).toBe("MR !470 mở · có conflict");
+    expect(flowPill(view.epic!.flow).text).toBe("MR !470 open, has conflicts");
     expect(view.pipeline?.item.id).toBe(88213);
-    expect(rowGitChip(view)).toEqual({ text: "MR !482 · pipeline đạt", tone: "none" });
+    expect(rowGitChip(view)).toEqual({ text: "MR !482 · pipeline passed", tone: "none" });
   });
 
   it("says when there is only a branch", () => {
@@ -71,6 +71,6 @@ describe("taskGitView", () => {
     g.mrIndex = [];
     g.mergeRequests = [];
     const view = taskGitView(jiraData().issues["PAY-415"]!, jiraData(), g);
-    expect(rowGitChip(view)).toEqual({ text: "Có nhánh · chưa có MR", tone: "warn" });
+    expect(rowGitChip(view)).toEqual({ text: "Branch, no MR yet", tone: "warn" });
   });
 });

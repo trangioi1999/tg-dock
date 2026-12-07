@@ -20,25 +20,25 @@ export function projectOf(mr: Pick<MergeRequestItem, "reference">): string {
 /** "1/2 approve" (or just the count when GitLab has no required number). */
 export function approvalText(mr: MergeRequestItem): string {
   const got = mr.approvals.approvedBy.length;
-  return mr.approvals.required ? `${got}/${mr.approvals.required} approve` : `${got} approve`;
+  return mr.approvals.required ? `${got}/${mr.approvals.required} approved` : `${got} approved`;
 }
 
 /** Who the MR is waiting for, from my point of view. */
 export function waitingFor(mr: MergeRequestItem, tab: MrTab): { text: string; tone: "warn" | "ok" | "" } {
   if (mr.draft) return { text: "Draft", tone: "" };
-  if (tab === "review") return mr.approvedByMe ? { text: "Bạn đã approve", tone: "ok" } : { text: "Chờ bạn", tone: "warn" };
-  if (mr.approvals.left === 0) return { text: "Đủ approve", tone: "ok" };
+  if (tab === "review") return mr.approvedByMe ? { text: "You approved", tone: "ok" } : { text: "Waiting on you", tone: "warn" };
+  if (mr.approvals.left === 0) return { text: "Approved", tone: "ok" };
   const pending = mr.reviewers.filter((r) => !mr.approvals.approvedBy.some((a) => a.username === r.username));
-  if (pending.length) return { text: `Chờ ${pending.map((p) => p.name).join(", ")} review`, tone: "" };
-  if (mr.approvals.left) return { text: `Cần thêm ${mr.approvals.left} approve`, tone: "warn" };
-  return { text: mr.reviewers.length ? "Đã được approve" : "Chưa có reviewer", tone: mr.reviewers.length ? "ok" : "warn" };
+  if (pending.length) return { text: `Waiting on ${pending.map((p) => p.name).join(", ")}`, tone: "" };
+  if (mr.approvals.left) return { text: `Needs ${mr.approvals.left} more approval${mr.approvals.left === 1 ? "" : "s"}`, tone: "warn" };
+  return { text: mr.reviewers.length ? "Approved" : "No reviewer", tone: mr.reviewers.length ? "ok" : "warn" };
 }
 
 export function roleText(mr: MergeRequestItem, tab: MrTab): string {
-  if (tab === "review") return "Bạn là reviewer";
-  if (tab === "assigned") return "Bạn được giao";
+  if (tab === "review") return "You are a reviewer";
+  if (tab === "assigned") return "Assigned to you";
   const reviewers = mr.reviewers.map((r) => r.name).join(", ");
-  return reviewers ? `Bạn tạo · reviewer: ${reviewers}` : "Bạn tạo";
+  return reviewers ? `Created by you, reviewers: ${reviewers}` : "Created by you";
 }
 
 /** GitLab gives hunks only; add the headers the diff parser expects. */

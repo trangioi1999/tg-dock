@@ -31,14 +31,14 @@ export function dueInfo(task: Pick<TaskItem, "dueDate" | "statusCategory">, toda
 export function dueLabel(info: DueInfo, dueDate: string): string {
   switch (info.state) {
     case "overdue":
-      return `Quá hạn ${-info.days} ngày`;
+      return `${-info.days} ${-info.days === 1 ? "day" : "days"} overdue`;
     case "today":
-      return "Hạn hôm nay";
+      return "Due today";
     case "tomorrow":
-      return "Hạn ngày mai";
+      return "Due tomorrow";
     case "upcoming": {
       const [, m, d] = dueDate.split("-");
-      return `Hạn ${d}/${m}`;
+      return `Due ${d}/${m}`;
     }
   }
 }

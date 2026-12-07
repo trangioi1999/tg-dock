@@ -420,6 +420,8 @@ pub async fn plan_batch(
     Ok(plan)
 }
 
+/// The next tag for one picked component. A component with nothing new still gets one: its
+/// dependencies may have changed, so it has to be deployed again on the same commit.
 async fn plan_one(
     client: &GitLabClient,
     c: &DeployComponentConfig,
@@ -427,25 +429,7 @@ async fn plan_one(
     bump: Bump,
     cancel: &CancellationToken,
 ) -> Result<Option<TagPlan>, DeployError> {
-    let plan = plan_tag(client, c, branch, bump, cancel).await?;
-    let Some(previous) = &plan.previous_tag else {
-        return Ok(Some(plan));
-    };
-    let tags = client.tags(&c.project, &c.tag_prefix, cancel).await?;
-    let tag_sha = tags
-        .iter()
-        .find(|t| st(t, "name") == Some(previous))
-        .and_then(|t| t.get("commit"))
-        .and_then(|c| st(c, "id"));
-    if tag_sha == Some(plan.sha.as_str()) {
-        return Ok(None);
-    }
-    let compare = client.compare(&c.project, previous, branch, cancel).await?;
-    let ahead = compare
-        .get("commits")
-        .and_then(Value::as_array)
-        .map_or(0, Vec::len);
-    Ok((ahead > 0).then_some(plan))
+    Ok(Some(plan_tag(client, c, branch, bump, cancel).await?))
 }
 
 /// Create a batch one component at a time; a refused or failed component does not stop the rest.
