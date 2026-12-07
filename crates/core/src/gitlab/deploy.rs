@@ -1,0 +1,526 @@
+//! Deploy tags (spec §6.6): latest version tag per component, branch heads and how far they are
+//! ahead, the tag pipeline's stages, creating the next tag (one or a batch) and running jobs.
+//! Translated from `task-pilot/src/sources/gitlab/deploy.ts`, plus `ahead` and batches.
+
+use futures::stream::{self, StreamExt};
+use serde_json::Value;
+use tokio_util::sync::CancellationToken;
+
+use super::mapper::{job_action, map_pipeline_ref, map_stages, st, string, uint};
+use super::GitLabClient;
+use crate::config::DeployComponentConfig;
+use crate::http::{to_ui_error, RequestError};
+use crate::models::{
+    BatchTagPlan, BranchAhead, Bump, DeployBranch, DeployComponent, DeployData, DeployStage,
+    JobAction, JobPlan, SkippedComponent, TagPlan, TagResult, UiError, UiErrorKind,
+};
+use crate::semver::{latest_tag, next_tag, LatestTag};
+
+pub const COMPONENT_CONCURRENCY: usize = 3;
+/// `ahead` above this shows as "99+".
+pub const AHEAD_CAP: u32 = 100;
+
+const ICONS: [&str; 8] = [
+    "box", "card", "cloud", "server", "database", "shield", "bolt", "globe",
+];
+const COLORS: [&str; 8] = [
+    "#2F6BFF", "#E2621F", "#0E8F86", "#12A06A", "#6D4FD0", "#C2410C", "#0369A1", "#BE185D",
+];
+
+fn name_hash(name: &str) -> usize {
+    name.bytes()
+        .fold(0usize, |h, b| h.wrapping_mul(31).wrapping_add(b as usize))
+}
+
+/// Icon when the config sets none: stable for a name.
+pub fn default_icon(name: &str) -> &'static str {
+    ICONS[name_hash(name) % ICONS.len()]
+}
+
+pub fn default_color(name: &str) -> &'static str {
+    COLORS[name_hash(name) % COLORS.len()]
+}
+
+/// GitLab group of a project path: every segment but the last ("" for a numeric ID).
+pub fn group_of(project: &str) -> String {
+    project
+        .rsplit_once('/')
+        .map(|(g, _)| g.to_string())
+        .unwrap_or_default()
+}
+
+fn base_component(c: &DeployComponentConfig) -> DeployComponent {
+    DeployComponent {
+        name: c.name.clone(),
+        project: c.project.clone(),
+        tag_prefix: c.tag_prefix.clone(),
+        group: group_of(&c.project),
+        icon: c
+            .icon
+            .clone()
+            .filter(|i| !i.is_empty())
+            .unwrap_or_else(|| default_icon(&c.name).to_string()),
+        color: c
+            .color
+            .clone()
+            .filter(|i| !i.is_empty())
+            .unwrap_or_else(|| default_color(&c.name).to_string()),
+        latest_tag: None,
+        latest_version: None,
+        latest_at: None,
+        pipeline: None,
+        stages: None,
+        branches: Vec::new(),
+        ahead: Vec::new(),
+        error: None,
+    }
+}
+
+fn tag_names(tags: &[Value]) -> impl Iterator<Item = &str> {
+    tags.iter().filter_map(|t| st(t, "name"))
+}
+
+fn latest_of(tags: &[Value], prefix: &str) -> Option<LatestTag> {
+    latest_tag(tag_names(tags), prefix)
+}
+
+fn map_branch(name: &str, raw: &Value) -> DeployBranch {
+    let commit = raw.get("commit").cloned().unwrap_or(Value::Null);
+    let sha = string(&commit, "id");
+    DeployBranch {
+        name: name.to_string(),
+        short_sha: Some(
+            st(&commit, "short_id")
+                .map(str::to_string)
+                .unwrap_or_else(|| sha.chars().take(8).collect()),
+        ),
+        sha: Some(sha),
+        title: st(&commit, "title").map(str::to_string),
+        committed_at: st(&commit, "committed_date").map(str::to_string),
+        missing: None,
+    }
+}
+
+/// Load every component (3 at a time); one failing component keeps its error row.
+pub async fn load_deploy(
+    client: &GitLabClient,
+    components: &[DeployComponentConfig],
+    branches: &[String],
+    cancel: &CancellationToken,
+) -> Result<DeployData, RequestError> {
+    let rows: Vec<Result<DeployComponent, RequestError>> = stream::iter(components.to_vec())
+        .map(|c| async move { load_component(client, &c, branches, cancel).await })
+        .buffered(COMPONENT_CONCURRENCY)
+        .collect()
+        .await;
+    Ok(DeployData {
+        components: rows.into_iter().collect::<Result<_, _>>()?,
+    })
+}
+
+async fn load_component(
+    client: &GitLabClient,
+    c: &DeployComponentConfig,
+    branch_names: &[String],
+    cancel: &CancellationToken,
+) -> Result<DeployComponent, RequestError> {
+    let mut row = base_component(c);
+    match fill_component(client, c, branch_names, cancel, &mut row).await {
+        Ok(()) => Ok(row),
+        Err(e) if e.is_cancelled() => Err(e),
+        Err(e) => {
+            row.branches = branch_names
+                .iter()
+                .map(|n| DeployBranch {
+                    name: n.clone(),
+                    ..Default::default()
+                })
+                .collect();
+            row.ahead = Vec::new();
+            row.error = Some(to_ui_error(
+                &e,
+                &format!("GitLab ({})", c.project),
+                client.http().timeout(),
+            ));
+            Ok(row)
+        }
+    }
+}
+
+async fn fill_component(
+    client: &GitLabClient,
+    c: &DeployComponentConfig,
+    branch_names: &[String],
+    cancel: &CancellationToken,
+    row: &mut DeployComponent,
+) -> Result<(), RequestError> {
+    let (tags, branches) = tokio::try_join!(
+        client.tags(&c.project, &c.tag_prefix, cancel),
+        load_branches(client, &c.project, branch_names, cancel)
+    )?;
+    let latest = latest_of(&tags, &c.tag_prefix);
+    let raw_tag = latest
+        .as_ref()
+        .and_then(|l| tags.iter().find(|t| st(t, "name") == Some(&l.tag)));
+    let tag_commit = raw_tag.and_then(|t| t.get("commit"));
+    if let Some(l) = &latest {
+        let pipelines = client.pipelines_for_ref(&c.project, &l.tag, cancel).await?;
+        if let Some(p) = pipelines.first() {
+            row.pipeline = Some(map_pipeline_ref(p));
+            row.stages = load_stages(client, &c.project, uint(p, "id"), cancel).await?;
+        }
+    }
+    let tag_sha = tag_commit.and_then(|c| st(c, "id")).map(str::to_string);
+    row.ahead = load_ahead(
+        client,
+        &c.project,
+        latest.as_ref().map(|l| l.tag.as_str()),
+        tag_sha.as_deref(),
+        &branches,
+        cancel,
+    )
+    .await?;
+    row.latest_at = tag_commit
+        .and_then(|c| st(c, "created_at").or_else(|| st(c, "committed_date")))
+        .map(str::to_string);
+    row.latest_tag = latest.as_ref().map(|l| l.tag.clone());
+    row.latest_version = latest.map(|l| l.version);
+    row.branches = branches;
+    Ok(())
+}
+
+// Stages are extra detail: without them the row still shows the pipeline's overall status.
+async fn load_stages(
+    client: &GitLabClient,
+    project: &str,
+    pipeline_id: u64,
+    cancel: &CancellationToken,
+) -> Result<Option<Vec<DeployStage>>, RequestError> {
+    match client.pipeline_jobs(project, pipeline_id, cancel).await {
+        Ok(jobs) => Ok(Some(map_stages(&jobs))),
+        Err(e) if e.is_cancelled() => Err(e),
+        Err(_) => Ok(None),
+    }
+}
+
+async fn load_branches(
+    client: &GitLabClient,
+    project: &str,
+    names: &[String],
+    cancel: &CancellationToken,
+) -> Result<Vec<DeployBranch>, RequestError> {
+    let all = futures::future::join_all(names.iter().map(|name| async move {
+        match client.branch(project, name, cancel).await {
+            Ok(raw) => Ok(map_branch(name, &raw)),
+            Err(e) if e.status() == Some(404) => Ok(DeployBranch {
+                name: name.clone(),
+                missing: Some(true),
+                ..Default::default()
+            }),
+            Err(e) => Err(e),
+        }
+    }))
+    .await;
+    all.into_iter().collect()
+}
+
+/// Commits each existing branch has beyond the latest tag. Without a tag every branch counts as
+/// having new work (1). A failed compare leaves that branch out (best effort).
+async fn load_ahead(
+    client: &GitLabClient,
+    project: &str,
+    tag: Option<&str>,
+    tag_sha: Option<&str>,
+    branches: &[DeployBranch],
+    cancel: &CancellationToken,
+) -> Result<Vec<BranchAhead>, RequestError> {
+    let mut out = Vec::new();
+    for b in branches.iter().filter(|b| b.missing != Some(true)) {
+        let commits = match (tag, b.sha.as_deref()) {
+            (None, _) => Some(1),
+            (Some(_), Some(sha)) if Some(sha) == tag_sha => Some(0),
+            (Some(tag), _) => match client.compare(project, tag, &b.name, cancel).await {
+                Ok(v) => Some(
+                    v.get("commits")
+                        .and_then(Value::as_array)
+                        .map_or(0, |c| c.len() as u32)
+                        .min(AHEAD_CAP),
+                ),
+                Err(e) if e.is_cancelled() => return Err(e),
+                Err(_) => None,
+            },
+        };
+        if let Some(commits) = commits {
+            out.push(BranchAhead {
+                branch: b.name.clone(),
+                commits,
+            });
+        }
+    }
+    Ok(out)
+}
+
+// ---------------------------------------------------------------------------
+// Plans and writes
+// ---------------------------------------------------------------------------
+
+/// A refused plan (state changed, not allowed) or a GitLab failure.
+#[derive(Debug)]
+pub enum DeployError {
+    Refused(String),
+    Request(RequestError),
+}
+
+impl From<RequestError> for DeployError {
+    fn from(e: RequestError) -> Self {
+        DeployError::Request(e)
+    }
+}
+
+impl DeployError {
+    pub fn to_ui(&self, client: &GitLabClient, project: &str) -> UiError {
+        match self {
+            DeployError::Refused(message) => UiError {
+                kind: UiErrorKind::Conflict,
+                message: message.clone(),
+                status: None,
+                retry_after_seconds: None,
+            },
+            DeployError::Request(e) => {
+                to_ui_error(e, &format!("GitLab ({project})"), client.http().timeout())
+            }
+        }
+    }
+}
+
+impl std::fmt::Display for DeployError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            DeployError::Refused(m) => f.write_str(m),
+            DeployError::Request(e) => write!(f, "{e}"),
+        }
+    }
+}
+
+fn short(sha: &str) -> String {
+    sha.chars().take(8).collect()
+}
+
+/// Work out the next tag from what GitLab says right now (never from what the UI sent).
+pub async fn plan_tag(
+    client: &GitLabClient,
+    c: &DeployComponentConfig,
+    branch: &str,
+    bump: Bump,
+    cancel: &CancellationToken,
+) -> Result<TagPlan, DeployError> {
+    let (tags, head) = tokio::try_join!(
+        client.tags(&c.project, &c.tag_prefix, cancel),
+        client.branch(&c.project, branch, cancel)
+    )?;
+    let latest = latest_of(&tags, &c.tag_prefix);
+    let commit = head.get("commit").cloned().unwrap_or(Value::Null);
+    let sha = string(&commit, "id");
+    Ok(TagPlan {
+        component: c.name.clone(),
+        project: c.project.clone(),
+        tag_prefix: c.tag_prefix.clone(),
+        branch: branch.to_string(),
+        short_sha: st(&commit, "short_id")
+            .map(str::to_string)
+            .unwrap_or_else(|| short(&sha)),
+        sha,
+        commit_title: string(&commit, "title"),
+        previous_tag: latest.as_ref().map(|l| l.tag.clone()),
+        tag_name: next_tag(&c.tag_prefix, latest.map(|l| l.version), bump),
+    })
+}
+
+pub fn tag_message(plan: &TagPlan) -> String {
+    format!("Deploy {} from {} (tg-dock)", plan.tag_name, plan.branch)
+}
+
+/// Create the planned tag after checking that nobody made a newer tag and the branch did not move.
+pub async fn create_planned_tag(client: &GitLabClient, plan: &TagPlan) -> Result<(), DeployError> {
+    let cancel = CancellationToken::new();
+    let (tags, head) = tokio::try_join!(
+        client.tags(&plan.project, &plan.tag_prefix, &cancel),
+        client.branch(&plan.project, &plan.branch, &cancel)
+    )?;
+    let latest = latest_of(&tags, &plan.tag_prefix).map(|l| l.tag);
+    if latest != plan.previous_tag {
+        return Err(DeployError::Refused(format!(
+            "Tag mới nhất vừa đổi thành {}; chưa tạo {}. Hãy làm mới và thử lại.",
+            latest.as_deref().unwrap_or("(không có)"),
+            plan.tag_name
+        )));
+    }
+    let head_sha = head
+        .get("commit")
+        .map(|c| string(c, "id"))
+        .unwrap_or_default();
+    if head_sha != plan.sha {
+        return Err(DeployError::Refused(format!(
+            "Nhánh {} vừa có commit mới ({}); chưa tạo {}. Hãy làm mới và thử lại.",
+            plan.branch,
+            short(&head_sha),
+            plan.tag_name
+        )));
+    }
+    client
+        .create_tag(&plan.project, &plan.tag_name, &plan.sha, &tag_message(plan))
+        .await?;
+    Ok(())
+}
+
+/// Plan tags for several components on one branch. Components that cannot or need not get a tag
+/// are skipped with a reason; nothing here fails the whole batch except cancellation.
+pub async fn plan_batch(
+    client: &GitLabClient,
+    components: &[DeployComponentConfig],
+    branch: &str,
+    bump: Bump,
+    cancel: &CancellationToken,
+) -> Result<BatchTagPlan, RequestError> {
+    let results: Vec<(String, Result<Option<TagPlan>, DeployError>)> =
+        stream::iter(components.to_vec())
+            .map(|c| async move {
+                let r = plan_one(client, &c, branch, bump, cancel).await;
+                (c.name.clone(), r)
+            })
+            .buffered(COMPONENT_CONCURRENCY)
+            .collect()
+            .await;
+    let mut plan = BatchTagPlan {
+        branch: branch.to_string(),
+        bump,
+        items: Vec::new(),
+        skipped: Vec::new(),
+    };
+    for ((name, result), c) in results.into_iter().zip(components) {
+        match result {
+            Ok(Some(p)) => plan.items.push(p),
+            Ok(None) => plan.skipped.push(SkippedComponent {
+                component: name,
+                reason: "Không có commit mới so với tag mới nhất.".into(),
+            }),
+            Err(DeployError::Request(e)) if e.is_cancelled() => return Err(e),
+            Err(DeployError::Request(e)) if e.status() == Some(404) => {
+                plan.skipped.push(SkippedComponent {
+                    component: name,
+                    reason: format!("Không tìm thấy nhánh {branch} hoặc project {}.", c.project),
+                })
+            }
+            Err(e) => plan.skipped.push(SkippedComponent {
+                component: name,
+                reason: e.to_ui(client, &c.project).message,
+            }),
+        }
+    }
+    Ok(plan)
+}
+
+async fn plan_one(
+    client: &GitLabClient,
+    c: &DeployComponentConfig,
+    branch: &str,
+    bump: Bump,
+    cancel: &CancellationToken,
+) -> Result<Option<TagPlan>, DeployError> {
+    let plan = plan_tag(client, c, branch, bump, cancel).await?;
+    let Some(previous) = &plan.previous_tag else {
+        return Ok(Some(plan));
+    };
+    let tags = client.tags(&c.project, &c.tag_prefix, cancel).await?;
+    let tag_sha = tags
+        .iter()
+        .find(|t| st(t, "name") == Some(previous))
+        .and_then(|t| t.get("commit"))
+        .and_then(|c| st(c, "id"));
+    if tag_sha == Some(plan.sha.as_str()) {
+        return Ok(None);
+    }
+    let compare = client.compare(&c.project, previous, branch, cancel).await?;
+    let ahead = compare
+        .get("commits")
+        .and_then(Value::as_array)
+        .map_or(0, Vec::len);
+    Ok((ahead > 0).then_some(plan))
+}
+
+/// Create a batch one component at a time; a refused or failed component does not stop the rest.
+pub async fn create_batch(client: &GitLabClient, plan: &BatchTagPlan) -> Vec<TagResult> {
+    let mut out = Vec::new();
+    for item in &plan.items {
+        let result = create_planned_tag(client, item).await;
+        out.push(TagResult {
+            component: item.component.clone(),
+            tag_name: item.tag_name.clone(),
+            ok: result.is_ok(),
+            error: result.err().map(|e| e.to_ui(client, &item.project)),
+        });
+    }
+    out
+}
+
+/// Check a job action against GitLab now: the job must belong to the latest pipeline of the
+/// component's latest tag and must still allow the action.
+pub async fn plan_job(
+    client: &GitLabClient,
+    c: &DeployComponentConfig,
+    job_id: u64,
+    action: JobAction,
+    cancel: &CancellationToken,
+) -> Result<JobPlan, DeployError> {
+    let tags = client.tags(&c.project, &c.tag_prefix, cancel).await?;
+    let latest = latest_of(&tags, &c.tag_prefix)
+        .ok_or_else(|| DeployError::Refused(format!("{} chưa có tag nào.", c.name)))?;
+    let (pipelines, job) = tokio::try_join!(
+        client.pipelines_for_ref(&c.project, &latest.tag, cancel),
+        client.job(&c.project, job_id, cancel)
+    )?;
+    let name = string(&job, "name");
+    let job_pipeline = job.get("pipeline").map(|p| uint(p, "id"));
+    if pipelines
+        .first()
+        .map(|p| uint(p, "id"))
+        .is_none_or(|id| job_pipeline != Some(id))
+    {
+        return Err(DeployError::Refused(format!(
+            "Job {name} không thuộc pipeline mới nhất của {}. Hãy làm mới và thử lại.",
+            latest.tag
+        )));
+    }
+    let status = string(&job, "status");
+    if job_action(&status) != Some(action) {
+        let verb = if action == JobAction::Play {
+            "chạy tay"
+        } else {
+            "chạy lại"
+        };
+        return Err(DeployError::Refused(format!(
+            "Job {name} đang ở trạng thái \"{status}\", không {verb} được. Hãy làm mới."
+        )));
+    }
+    let commit = job.get("commit");
+    Ok(JobPlan {
+        component: c.name.clone(),
+        project: c.project.clone(),
+        tag: latest.tag,
+        job_id: uint(&job, "id"),
+        job_name: name,
+        stage: string(&job, "stage"),
+        action,
+        short_sha: commit.and_then(|c| st(c, "short_id")).map(str::to_string),
+        commit_title: commit.and_then(|c| st(c, "title")).map(str::to_string),
+    })
+}
+
+pub async fn run_planned_job(client: &GitLabClient, plan: &JobPlan) -> Result<(), RequestError> {
+    let action = match plan.action {
+        JobAction::Play => "play",
+        JobAction::Retry => "retry",
+    };
+    client.run_job(&plan.project, plan.job_id, action).await?;
+    Ok(())
+}

@@ -932,3 +932,74 @@ pub struct DeployComponent {
 pub struct DeployData {
     pub components: Vec<DeployComponent>,
 }
+
+/// The next tag of one component, worked out from GitLab right before asking the user.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct TagPlan {
+    pub component: String,
+    pub project: String,
+    pub tag_prefix: String,
+    pub branch: String,
+    pub sha: String,
+    pub short_sha: String,
+    pub commit_title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub previous_tag: Option<String>,
+    pub tag_name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SkippedComponent {
+    pub component: String,
+    /// Why no tag is planned, in Vietnamese.
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct BatchTagPlan {
+    pub branch: String,
+    pub bump: Bump,
+    pub items: Vec<TagPlan>,
+    pub skipped: Vec<SkippedComponent>,
+}
+
+/// What happened to one component of a batch.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct TagResult {
+    pub component: String,
+    pub tag_name: String,
+    pub ok: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub error: Option<UiError>,
+}
+
+/// A job action checked against GitLab right before asking the user.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct JobPlan {
+    pub component: String,
+    pub project: String,
+    pub tag: String,
+    #[ts(type = "number")]
+    pub job_id: u64,
+    pub job_name: String,
+    pub stage: String,
+    pub action: JobAction,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub short_sha: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub commit_title: Option<String>,
+}

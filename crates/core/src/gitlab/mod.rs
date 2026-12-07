@@ -2,6 +2,7 @@
 
 pub mod client;
 pub mod dashboard;
+pub mod deploy;
 pub mod linearb;
 pub mod mapper;
 pub mod mr;

@@ -1,0 +1,616 @@
+use std::sync::{Arc, Mutex};
+
+use serde_json::{json, Value};
+use tg_dock_core::config::DeployComponentConfig;
+use tg_dock_core::gitlab::deploy::*;
+use tg_dock_core::gitlab::GitLabClient;
+use tg_dock_core::http::*;
+use tg_dock_core::models::*;
+use tokio_util::sync::CancellationToken;
+
+fn tags(names: &[&str]) -> Value {
+    Value::Array(names.iter().map(|n| json!({"name": n, "commit": {"id": format!("tag-{n}"), "created_at": "2026-10-26T00:00:00Z"}})).collect())
+}
+
+fn branch(name: &str, sha: &str) -> Value {
+    json!({"name": name, "commit": {"id": format!("{sha}0000"), "short_id": sha, "title": "Merge cr/BB-10 into develop", "committed_date": "2026-10-28T00:00:00Z"}})
+}
+
+fn component(name: &str, project: &str, prefix: &str) -> DeployComponentConfig {
+    DeployComponentConfig {
+        name: name.into(),
+        project: project.into(),
+        tag_prefix: prefix.into(),
+        icon: None,
+        color: None,
+    }
+}
+
+fn host() -> DeployComponentConfig {
+    component("host", "bb/host", "host-v")
+}
+
+fn client(t: &Arc<FakeTransport>) -> GitLabClient {
+    GitLabClient::new(Http::new(t.clone()), "https://gl.test", "t")
+}
+
+fn none() -> CancellationToken {
+    CancellationToken::new()
+}
+
+fn status(code: u16) -> HttpResponse {
+    HttpResponse {
+        status: code,
+        headers: Default::default(),
+        body: "{}".into(),
+    }
+}
+
+fn job(id: u64, stage: &str, status: &str, extra: Value) -> Value {
+    let mut v = json!({"id": id, "name": format!("{stage}-job"), "stage": stage, "status": status, "pipeline": {"id": 7}});
+    for (k, x) in extra.as_object().unwrap() {
+        v[k] = x.clone();
+    }
+    v
+}
+
+#[tokio::test]
+async fn loads_latest_tag_its_pipeline_and_branch_heads() {
+    let t = Arc::new(
+        FakeTransport::new()
+            .on(
+                Method::Get,
+                "/api/v4/projects/bb%2Fhost/repository/tags",
+                |_, _| tags(&["host-v0.2.2", "host-v0.2.10", "host-v0.2.9"]),
+            )
+            .on(
+                Method::Get,
+                "/api/v4/projects/bb%2Fhost/repository/branches/develop",
+                |_, _| branch("develop", "a1c9e2f"),
+            )
+            .on(
+                Method::Get,
+                "/api/v4/projects/bb%2Fhost/pipelines",
+                |_, _| json!([{"id": 1, "status": "success", "web_url": "w"}]),
+            )
+            .on(
+                Method::Get,
+                "/api/v4/projects/bb%2Fhost/repository/compare",
+                |_, _| json!({"commits": [{}, {}, {}]}),
+            ),
+    );
+    let data = load_deploy(
+        &client(&t),
+        &[host()],
+        &["develop".into(), "master".into()],
+        &none(),
+    )
+    .await
+    .unwrap();
+    let c = &data.components[0];
+    assert_eq!(c.latest_tag.as_deref(), Some("host-v0.2.10"));
+    assert_eq!(c.latest_version, Some([0, 2, 10]));
+    assert_eq!(c.latest_at.as_deref(), Some("2026-10-26T00:00:00Z"));
+    assert_eq!(
+        c.pipeline.as_ref().map(|p| p.status),
+        Some(PipelineStatus::Success)
+    );
+    assert_eq!(c.branches[0].short_sha.as_deref(), Some("a1c9e2f"));
+    assert_eq!(
+        c.branches[1],
+        DeployBranch {
+            name: "master".into(),
+            missing: Some(true),
+            ..Default::default()
+        }
+    );
+    assert_eq!(
+        c.ahead,
+        vec![BranchAhead {
+            branch: "develop".into(),
+            commits: 3
+        }]
+    );
+    assert_eq!(
+        (
+            c.group.as_str(),
+            c.icon.is_empty(),
+            c.color.starts_with('#')
+        ),
+        ("bb", false, true)
+    );
+    assert!(c.error.is_none());
+
+    let urls = t.call_urls();
+    let tag_call = urls
+        .iter()
+        .find(|u| u.path().ends_with("/repository/tags"))
+        .unwrap();
+    assert_eq!(query(tag_call, "search").as_deref(), Some("^host-v"));
+    let pipelines = urls
+        .iter()
+        .find(|u| u.path().ends_with("/pipelines"))
+        .unwrap();
+    assert_eq!(query(pipelines, "ref").as_deref(), Some("host-v0.2.10"));
+    let compare = urls
+        .iter()
+        .find(|u| u.path().ends_with("/compare"))
+        .unwrap();
+    assert_eq!(
+        (
+            query(compare, "from").as_deref(),
+            query(compare, "to").as_deref(),
+            query(compare, "straight").as_deref()
+        ),
+        (Some("host-v0.2.10"), Some("develop"), Some("true"))
+    );
+}
+
+#[tokio::test]
+async fn ahead_is_zero_on_the_tag_commit_capped_and_one_without_tags() {
+    let t = Arc::new(
+        FakeTransport::new()
+            .on(
+                Method::Get,
+                "/api/v4/projects/bb%2Fhost/repository/tags",
+                |_, _| json!([{"name": "host-v1.0.0", "commit": {"id": "same0000"}}]),
+            )
+            .on(
+                Method::Get,
+                "/api/v4/projects/bb%2Fhost/repository/branches/develop",
+                |_, _| branch("develop", "same"),
+            )
+            .on(
+                Method::Get,
+                "/api/v4/projects/bb%2Fhost/repository/branches/master",
+                |_, _| branch("master", "other"),
+            )
+            .on(
+                Method::Get,
+                "/api/v4/projects/bb%2Fhost/pipelines",
+                |_, _| json!([]),
+            )
+            .on(
+                Method::Get,
+                "/api/v4/projects/bb%2Fhost/repository/compare",
+                |_, _| json!({"commits": vec![json!({}); 150]}),
+            )
+            .on(
+                Method::Get,
+                "/api/v4/projects/bb%2Fnew/repository/tags",
+                |_, _| json!([]),
+            )
+            .on(
+                Method::Get,
+                "/api/v4/projects/bb%2Fnew/repository/branches/develop",
+                |_, _| branch("develop", "n"),
+            )
+            .on(
+                Method::Get,
+                "/api/v4/projects/bb%2Fnew/repository/branches/master",
+                |_, _| status(404),
+            ),
+    );
+    let comps = [host(), component("new", "bb/new", "new-v")];
+    let data = load_deploy(
+        &client(&t),
+        &comps,
+        &["develop".into(), "master".into()],
+        &none(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        data.components[0].ahead,
+        vec![
+            BranchAhead {
+                branch: "develop".into(),
+                commits: 0
+            },
+            BranchAhead {
+                branch: "master".into(),
+                commits: AHEAD_CAP
+            }
+        ]
+    );
+    assert_eq!(
+        data.components[1].ahead,
+        vec![BranchAhead {
+            branch: "develop".into(),
+            commits: 1
+        }]
+    );
+    assert_eq!(data.components[1].latest_tag, None);
+    // Only master needed a compare.
+    assert_eq!(
+        t.call_urls()
+            .iter()
+            .filter(|u| u.path().ends_with("/compare"))
+            .count(),
+        1
+    );
+}
+
+#[tokio::test]
+async fn a_failing_component_keeps_its_row() {
+    let t = Arc::new(
+        FakeTransport::new().route(|u, _| u.path().contains("bb%2Fhost"), |_, _| status(403)),
+    );
+    let data = load_deploy(&client(&t), &[host()], &["develop".into()], &none())
+        .await
+        .unwrap();
+    let c = &data.components[0];
+    assert_eq!(
+        c.error.as_ref().map(|e| e.kind),
+        Some(UiErrorKind::Forbidden)
+    );
+    assert_eq!(
+        c.branches,
+        vec![DeployBranch {
+            name: "develop".into(),
+            ..Default::default()
+        }]
+    );
+}
+
+#[tokio::test]
+async fn loads_stages_and_still_shows_the_row_when_jobs_cannot_be_read() {
+    let routes = |jobs_ok: bool| {
+        Arc::new(
+            FakeTransport::new()
+                .on(
+                    Method::Get,
+                    "/api/v4/projects/bb%2Fhost/repository/tags",
+                    |_, _| json!([{"name": "host-v0.2.4"}]),
+                )
+                .on(
+                    Method::Get,
+                    "/api/v4/projects/bb%2Fhost/repository/branches/develop",
+                    |_, _| json!({"name": "develop", "commit": {"id": "abc"}}),
+                )
+                .on(
+                    Method::Get,
+                    "/api/v4/projects/bb%2Fhost/pipelines",
+                    |_, _| json!([{"id": 7, "status": "manual"}]),
+                )
+                .on(
+                    Method::Get,
+                    "/api/v4/projects/bb%2Fhost/pipelines/7/jobs",
+                    move |_, _| {
+                        if jobs_ok {
+                            FakeReply::from(json!([
+                                job(1, "build", "success", json!({})),
+                                job(2, "dev", "success", json!({})),
+                                job(3, "uat", "manual", json!({}))
+                            ]))
+                        } else {
+                            FakeReply::from(status(403))
+                        }
+                    },
+                )
+                .on(
+                    Method::Get,
+                    "/api/v4/projects/bb%2Fhost/repository/compare",
+                    |_, _| json!({"commits": []}),
+                ),
+        )
+    };
+    let ok = routes(true);
+    let data = load_deploy(&client(&ok), &[host()], &["develop".into()], &none())
+        .await
+        .unwrap();
+    let names: Vec<String> = data.components[0]
+        .stages
+        .as_ref()
+        .unwrap()
+        .iter()
+        .map(|s| s.name.clone())
+        .collect();
+    assert_eq!(names, vec!["build", "dev", "uat"]);
+    let jobs_call = ok
+        .call_urls()
+        .into_iter()
+        .find(|u| u.path().ends_with("/jobs"))
+        .unwrap();
+    assert_eq!(
+        query(&jobs_call, "include_retried").as_deref(),
+        Some("true")
+    );
+
+    let broken = routes(false);
+    let data = load_deploy(&client(&broken), &[host()], &["develop".into()], &none())
+        .await
+        .unwrap();
+    let c = &data.components[0];
+    assert_eq!(
+        c.pipeline.as_ref().map(|p| p.status),
+        Some(PipelineStatus::Manual)
+    );
+    assert!(c.stages.is_none());
+    assert!(c.error.is_none());
+}
+
+/// GitLab with a tag list and branch head that tests can change, recording created tags.
+struct Fake {
+    tags: Arc<Mutex<Vec<&'static str>>>,
+    head: Arc<Mutex<&'static str>>,
+    posted: Arc<Mutex<Vec<Value>>>,
+    transport: Arc<FakeTransport>,
+}
+
+fn fake() -> Fake {
+    let tags = Arc::new(Mutex::new(vec!["host-v0.2.2"]));
+    let head = Arc::new(Mutex::new("a1c9e2f"));
+    let posted = Arc::new(Mutex::new(Vec::new()));
+    let (t2, h2, p2) = (tags.clone(), head.clone(), posted.clone());
+    let transport = Arc::new(FakeTransport::new().route(
+        |_, _| true,
+        move |u, r| {
+            let path = u.path().to_string();
+            if r.method == Method::Post {
+                p2.lock()
+                    .unwrap()
+                    .push(serde_json::from_str::<Value>(r.body.as_deref().unwrap()).unwrap());
+                return FakeReply::from(HttpResponse::json(201, &json!({"name": "x"})));
+            }
+            if path.contains("bb%2Fgone") {
+                return FakeReply::from(status(404));
+            }
+            if path.ends_with("/repository/tags") {
+                let prefix = query(u, "search")
+                    .unwrap()
+                    .trim_start_matches('^')
+                    .to_string();
+                // Only host's tags change during a test; other components keep <prefix>0.2.2.
+                let names: Vec<String> = if prefix == "host-v" {
+                    t2.lock().unwrap().iter().map(|t| t.to_string()).collect()
+                } else {
+                    vec![format!("{prefix}0.2.2")]
+                };
+                return FakeReply::from(Value::Array(
+                    names
+                        .iter()
+                        .map(|n| json!({"name": n, "commit": {"id": "tagsha"}}))
+                        .collect(),
+                ));
+            }
+            if path.ends_with("/compare") {
+                return FakeReply::from(json!({"commits": [{}]}));
+            }
+            let sha = *h2.lock().unwrap();
+            FakeReply::from(branch("develop", sha))
+        },
+    ));
+    Fake {
+        tags,
+        head,
+        posted,
+        transport,
+    }
+}
+
+#[tokio::test]
+async fn plans_from_gitlab_and_refuses_when_a_newer_tag_appeared() {
+    let f = fake();
+    let c = client(&f.transport);
+    let plan = plan_tag(&c, &host(), "develop", Bump::Patch, &none())
+        .await
+        .unwrap();
+    assert_eq!(
+        (
+            plan.tag_name.as_str(),
+            plan.previous_tag.as_deref(),
+            plan.sha.as_str(),
+            plan.short_sha.as_str()
+        ),
+        ("host-v0.2.3", Some("host-v0.2.2"), "a1c9e2f0000", "a1c9e2f")
+    );
+
+    create_planned_tag(&c, &plan).await.unwrap();
+    assert_eq!(
+        *f.posted.lock().unwrap(),
+        vec![
+            json!({"tag_name": "host-v0.2.3", "ref": "a1c9e2f0000", "message": "Deploy host-v0.2.3 from develop (tg-dock)"})
+        ]
+    );
+
+    f.tags.lock().unwrap().push("host-v0.2.3");
+    let err = create_planned_tag(&c, &plan).await.unwrap_err();
+    assert!(
+        err.to_string()
+            .starts_with("Tag mới nhất vừa đổi thành host-v0.2.3"),
+        "{err}"
+    );
+    assert_eq!(err.to_ui(&c, "bb/host").kind, UiErrorKind::Conflict);
+    assert_eq!(f.posted.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn refuses_when_the_branch_moved() {
+    let f = fake();
+    let c = client(&f.transport);
+    let plan = plan_tag(&c, &host(), "develop", Bump::Minor, &none())
+        .await
+        .unwrap();
+    assert_eq!(plan.tag_name, "host-v0.3.0");
+    *f.head.lock().unwrap() = "bbbbbbb";
+    let err = create_planned_tag(&c, &plan).await.unwrap_err();
+    assert!(
+        err.to_string()
+            .starts_with("Nhánh develop vừa có commit mới"),
+        "{err}"
+    );
+    assert!(f.posted.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn batch_skips_with_reasons_and_one_failure_does_not_block_the_others() {
+    let f = fake();
+    let c = client(&f.transport);
+    let comps = [
+        host(),
+        component("pay", "bb/pay", "pay-v"),
+        component("gone", "bb/gone", "gone-v"),
+    ];
+    let plan = plan_batch(&c, &comps, "develop", Bump::Patch, &none())
+        .await
+        .unwrap();
+    assert_eq!(
+        plan.items
+            .iter()
+            .map(|p| p.tag_name.as_str())
+            .collect::<Vec<_>>(),
+        vec!["host-v0.2.3", "pay-v0.2.3"]
+    );
+    assert_eq!(plan.skipped.len(), 1);
+    assert_eq!(plan.skipped[0].component, "gone");
+    assert!(plan.skipped[0]
+        .reason
+        .contains("Không tìm thấy nhánh develop"));
+
+    // Someone tags host meanwhile: host is refused, pay still goes through.
+    f.tags.lock().unwrap().push("host-v0.2.3");
+    let results = create_batch(&c, &plan).await;
+    assert_eq!(
+        results
+            .iter()
+            .map(|r| (r.component.as_str(), r.ok))
+            .collect::<Vec<_>>(),
+        vec![("host", false), ("pay", true)]
+    );
+    assert_eq!(
+        results[0].error.as_ref().map(|e| e.kind),
+        Some(UiErrorKind::Conflict)
+    );
+    assert_eq!(f.posted.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn batch_skips_components_with_nothing_new() {
+    let t = Arc::new(
+        FakeTransport::new()
+            .on(
+                Method::Get,
+                "/api/v4/projects/bb%2Fhost/repository/tags",
+                |_, _| json!([{"name": "host-v1.0.0", "commit": {"id": "same0000"}}]),
+            )
+            .on(
+                Method::Get,
+                "/api/v4/projects/bb%2Fhost/repository/branches/develop",
+                |_, _| branch("develop", "same"),
+            ),
+    );
+    let plan = plan_batch(&client(&t), &[host()], "develop", Bump::Patch, &none())
+        .await
+        .unwrap();
+    assert!(plan.items.is_empty());
+    assert_eq!(
+        plan.skipped[0].reason,
+        "Không có commit mới so với tag mới nhất."
+    );
+}
+
+fn job_gitlab(job_status: &'static str, job_pipeline: u64) -> Arc<FakeTransport> {
+    Arc::new(FakeTransport::new().route(
+        |_, _| true,
+        move |u, r| {
+            let path = u.path();
+            if r.method == Method::Post {
+                return FakeReply::from(json!({"id": 3, "status": "pending"}));
+            }
+            if path == "/api/v4/projects/bb%2Fhost/repository/tags" {
+                return FakeReply::from(json!([{"name": "host-v0.2.4"}, {"name": "host-v0.2.3"}]));
+            }
+            if path.ends_with("/pipelines") {
+                return FakeReply::from(if query(u, "ref").as_deref() == Some("host-v0.2.4") { json!([{"id": 7, "status": "manual"}]) } else { json!([]) });
+            }
+            if path.ends_with("/jobs/3") {
+                return FakeReply::from(job(3, "uat", job_status, json!({"pipeline": {"id": job_pipeline}, "commit": {"short_id": "a1c9e2f", "title": "Merge"}})));
+            }
+            FakeReply::from(status(404))
+        },
+    ))
+}
+
+fn posts(t: &FakeTransport) -> Vec<String> {
+    t.calls()
+        .iter()
+        .filter(|c| c.method == Method::Post)
+        .map(|c| url::Url::parse(&c.url).unwrap().path().to_string())
+        .collect()
+}
+
+#[tokio::test]
+async fn plays_a_manual_job_of_the_latest_tag_pipeline() {
+    let t = job_gitlab("manual", 7);
+    let c = client(&t);
+    let plan = plan_job(&c, &host(), 3, JobAction::Play, &none())
+        .await
+        .unwrap();
+    assert_eq!(
+        (
+            plan.tag.as_str(),
+            plan.job_name.as_str(),
+            plan.stage.as_str(),
+            plan.short_sha.as_deref()
+        ),
+        ("host-v0.2.4", "uat-job", "uat", Some("a1c9e2f"))
+    );
+    run_planned_job(&c, &plan).await.unwrap();
+    assert_eq!(posts(&t), vec!["/api/v4/projects/bb%2Fhost/jobs/3/play"]);
+}
+
+#[tokio::test]
+async fn retries_a_failed_job() {
+    let t = job_gitlab("failed", 7);
+    let c = client(&t);
+    run_planned_job(
+        &c,
+        &plan_job(&c, &host(), 3, JobAction::Retry, &none())
+            .await
+            .unwrap(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(posts(&t), vec!["/api/v4/projects/bb%2Fhost/jobs/3/retry"]);
+}
+
+#[tokio::test]
+async fn refuses_a_job_of_another_pipeline_or_in_the_wrong_state() {
+    let msg = |t: Arc<FakeTransport>, action| async move {
+        plan_job(&client(&t), &host(), 3, action, &none())
+            .await
+            .unwrap_err()
+            .to_string()
+    };
+    assert!(msg(job_gitlab("manual", 6), JobAction::Play)
+        .await
+        .contains("không thuộc pipeline mới nhất"));
+    assert!(msg(job_gitlab("running", 7), JobAction::Play)
+        .await
+        .contains("đang ở trạng thái \"running\""));
+    assert!(msg(job_gitlab("manual", 7), JobAction::Retry)
+        .await
+        .contains("không chạy lại được"));
+}
+
+#[tokio::test]
+async fn refuses_jobs_without_any_tag() {
+    let t = Arc::new(FakeTransport::new().on(
+        Method::Get,
+        "/api/v4/projects/bb%2Fhost/repository/tags",
+        |_, _| json!([]),
+    ));
+    let err = plan_job(&client(&t), &host(), 3, JobAction::Play, &none())
+        .await
+        .unwrap_err();
+    assert_eq!(err.to_string(), "host chưa có tag nào.");
+}
+
+#[test]
+fn defaults_icon_color_and_group() {
+    assert_eq!(default_icon("host"), default_icon("host"));
+    assert!(default_color("host").starts_with('#'));
+    assert_eq!(group_of("bb/team/host"), "bb/team");
+    assert_eq!(group_of("42"), "");
+}
