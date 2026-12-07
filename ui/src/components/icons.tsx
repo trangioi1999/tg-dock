@@ -174,6 +174,14 @@ const PATHS = {
   ),
   stop: <rect x="4" y="4" width="8" height="8" rx="1" />,
   filter: <path d="M2.5 3.5h11l-4.2 5v4l-2.6 1v-5z" />,
+  lock: (
+    <>
+      <rect x="3.5" y="7" width="9" height="6.5" rx="1.5" />
+      <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
+    </>
+  ),
+  jira: <path d="M8 1.8L14.2 8 8 14.2 1.8 8z M8 5.2L10.8 8 8 10.8 5.2 8z" fill="currentColor" stroke="none" fill-rule="evenodd" />,
+  gitlab: <path d="M8 14.2L2 9.6l1.6-6.8 1.9 4.6h5l1.9-4.6L14 9.6z" fill="currentColor" stroke="none" />,
 } satisfies Record<string, JSX.Element>;
 
 export type IconName = keyof typeof PATHS;

@@ -63,6 +63,8 @@ pub const PATCH_KEYS: &[&str] = &[
 pub struct ValidatedPatch {
     pub values: Map<String, Value>,
     pub errors: Vec<String>,
+    /// The same messages, by the key they belong to (for showing them next to the field).
+    pub field_errors: std::collections::BTreeMap<String, String>,
 }
 
 // ---------------------------------------------------------------------------
@@ -430,20 +432,25 @@ pub fn validate_patch(patch: &Value) -> ValidatedPatch {
         return ValidatedPatch {
             values: Map::new(),
             errors: vec!["Dữ liệu cài đặt không hợp lệ.".to_string()],
+            ..Default::default()
         };
     };
     let mut out = ValidatedPatch::default();
     for (key, raw) in entries {
         if !PATCH_KEYS.contains(&key.as_str()) {
-            out.errors
-                .push(format!("Không cho phép thay đổi \"{key}\"."));
+            let message = format!("Không cho phép thay đổi \"{key}\".");
+            out.errors.push(message.clone());
+            out.field_errors.insert(key.clone(), message);
             continue;
         }
         match check(key, raw) {
             Ok(value) => {
                 out.values.insert(key.clone(), value);
             }
-            Err(message) => out.errors.push(message.to_string()),
+            Err(message) => {
+                out.errors.push(message.to_string());
+                out.field_errors.insert(key.clone(), message.to_string());
+            }
         }
     }
     out

@@ -3,4 +3,4 @@
 /**
  * Result of looking for one agent.
  */
-export type AgentProbe = { command: string, path: string | null, version: string | null, error: string | null, };
+export type AgentProbe = { command: string, path?: string, version?: string, error?: string, };

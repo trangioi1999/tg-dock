@@ -4,4 +4,8 @@ export type PatchResult = {
 /**
  * One message per rejected key; valid keys are saved anyway.
  */
-errors: Array<string>, };
+errors: Array<string>, 
+/**
+ * The same messages by setting key ("jira.baseUrl").
+ */
+fieldErrors: { [key in string]?: string }, };

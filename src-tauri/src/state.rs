@@ -41,6 +41,8 @@ pub struct SettingsView {
 pub struct PatchResult {
     /// One message per rejected key; valid keys are saved anyway.
     pub errors: Vec<String>,
+    /// The same messages by setting key ("jira.baseUrl").
+    pub field_errors: std::collections::BTreeMap<String, String>,
 }
 
 pub struct AppPaths {
@@ -142,8 +144,15 @@ impl AppState {
     pub fn patch_settings(&self, patch: &Value) -> (PatchResult, Vec<SourceId>) {
         let validated = validate_patch(patch);
         let mut errors = validated.errors;
+        let field_errors = validated.field_errors;
         if validated.values.is_empty() {
-            return (PatchResult { errors }, Vec::new());
+            return (
+                PatchResult {
+                    errors,
+                    field_errors,
+                },
+                Vec::new(),
+            );
         }
         let updated = {
             let mut config = self.config.write().expect("config lock");
@@ -163,7 +172,13 @@ impl AppState {
             }
         }
         let active = self.board.invalidate(&sources);
-        (PatchResult { errors }, active)
+        (
+            PatchResult {
+                errors,
+                field_errors,
+            },
+            active,
+        )
     }
 
     /// Store or clear a token; returns the sources to reload.

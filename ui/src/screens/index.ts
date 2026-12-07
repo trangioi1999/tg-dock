@@ -6,3 +6,6 @@ registerScreen("tasks", Tasks);
 import { Sprint } from "./Sprint";
 
 registerScreen("sprint", Sprint);
+import { Settings } from "./Settings";
+
+registerScreen("settings", Settings);

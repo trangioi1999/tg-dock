@@ -37,8 +37,12 @@ pub fn home_dir() -> Option<PathBuf> {
 #[ts(export)]
 pub struct RepoCandidate {
     pub path: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub remote: Option<String>,
     /// Project path from origin, e.g. "bb/payment-service".
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub project: Option<String>,
     /// Origin is on the configured GitLab host and the project is configured (or in a configured group).
     pub known: bool,
@@ -66,6 +70,8 @@ pub struct RepoStatus {
     pub project: String,
     pub state: RepoState,
     /// Project origin points at, when it is another one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub actual: Option<String>,
 }
 

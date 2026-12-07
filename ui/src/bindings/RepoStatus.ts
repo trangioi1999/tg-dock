@@ -5,4 +5,4 @@ export type RepoStatus = { path: string, project: string, state: RepoState,
 /**
  * Project origin points at, when it is another one.
  */
-actual: string | null, };
+actual?: string, };

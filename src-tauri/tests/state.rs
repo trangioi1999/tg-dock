@@ -27,6 +27,10 @@ fn patch_saves_valid_keys_and_reports_errors() {
     let dir = tempfile::tempdir().unwrap();
     let (state, _) = app(dir.path());
     let (result, active) = state.patch_settings(&json!({"jira.baseUrl": "https://acme.atlassian.net/", "jira.maxResults": "lots", "nope": 1}));
+    assert_eq!(
+        result.field_errors.keys().collect::<Vec<_>>(),
+        ["jira.maxResults", "nope"]
+    );
     assert_eq!(result.errors.len(), 2, "{:?}", result.errors);
     assert!(active.is_empty());
     assert_eq!(state.config().jira.base_url, "https://acme.atlassian.net");

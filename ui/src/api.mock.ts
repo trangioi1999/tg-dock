@@ -66,11 +66,18 @@ export function createMock(options: MockOptions = {}): Handler {
     board_refresh: async ({ sources }) => (await load(sources, true), state),
     settings_get: () => ({ config, hasToken: { ...tokens }, configPath: "~/Library/Application Support/dev.tgdock.app/config.json", logPath: "~/Library/Logs/dev.tgdock.app/tg-dock.log" }),
     settings_patch: ({ patch }) => {
+      const fieldErrors: Record<string, string> = {};
+      for (const [k, v] of Object.entries(patch)) {
+        if (k.endsWith(".baseUrl") && typeof v === "string" && v && !/^https?:\/\/[^/]+/.test(v)) {
+          fieldErrors[k] = "Base URL phải bắt đầu bằng https://";
+          delete patch[k];
+        }
+      }
       const next = structuredClone(config) as unknown as Record<string, unknown>;
       for (const [k, v] of Object.entries(patch)) setDotted(next, k, v);
       config = next as unknown as Config;
       loaded.clear();
-      return { errors: [] };
+      return { errors: Object.values(fieldErrors), fieldErrors };
     },
     token_set: ({ source }) => ((tokens[source] = true), loaded.clear(), null),
     token_clear: ({ source }) => ((tokens[source] = false), loaded.clear(), null),
@@ -91,6 +98,30 @@ export function createMock(options: MockOptions = {}): Handler {
       { path: "bb/payment-service", name: "payment-service" },
       { path: "bb/refund-worker", name: "refund-worker" },
     ],
+    pick_folder: () => "~/code",
+    repos_scan: async () => {
+      await sleep(delay);
+      return [
+        { path: "~/code/payment-service", remote: "git@gitlab.acme.vn:bb/payment-service.git", project: "bb/payment-service", known: true },
+        { path: "~/code/inventory", remote: "git@gitlab.acme.vn:bb/inventory.git", project: "bb/inventory", known: true },
+        { path: "~/code/dotfiles", remote: "git@github.com:me/dotfiles.git", project: "me/dotfiles", known: false },
+      ];
+    },
+    repos_status: () =>
+      config.repos.map((r) => ({ path: r.path, project: r.project, state: r.path.includes("old") ? ("missing" as const) : ("ok" as const), actual: undefined })),
+    repos_set: ({ list }) => {
+      config = { ...config, repos: list };
+      return { errors: [], fieldErrors: {} };
+    },
+    agent_detect: async () => {
+      await sleep(delay);
+      return {
+        claude: { command: config.agent.claude.command, path: "/Users/me/.local/bin/claude", version: "2.1.4 (Claude Code)", error: undefined },
+        kiro: { command: config.agent.kiro.command, path: undefined, version: undefined, error: "Không tìm thấy lệnh kiro-cli trong PATH hay các thư mục cài đặt thường gặp." },
+      };
+    },
+    worktrees_usage: () => ({ root: config.review.worktreeRoot, count: 3, bytes: 412_000_000 }),
+    worktrees_clean: async () => (await sleep(delay), { removed: 3, kept: 0, freedBytes: 412_000_000, errors: [] }),
     app_info: () => ({ version: "0.1.0", os: "macos", configPath: "config.json", logPath: "tg-dock.log" }),
     open_url: ({ url }) => {
       window.open(url, "_blank", "noopener");

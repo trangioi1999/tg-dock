@@ -1593,3 +1593,227 @@ input.bare {
 .reason.warn {
   background: var(--tp-warn-soft);
 }
+
+/* ---------- settings ---------- */
+.tab-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tp-warn);
+}
+.tab-dot.err {
+  background: var(--tp-err);
+}
+.settings-page {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 22px 24px 40px;
+}
+.form-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px 18px;
+  align-items: start;
+}
+.form-grid.three {
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto;
+}
+@media (max-width: 760px) {
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.input.num {
+  max-width: 160px;
+}
+.block {
+  display: block;
+}
+.fit {
+  align-self: flex-start;
+  width: fit-content;
+}
+.boxed {
+  padding: 14px;
+  border: 1px dashed var(--tp-border-strong);
+  border-radius: var(--tp-radius);
+}
+.jira-fg {
+  color: #2684ff;
+}
+.gitlab-fg {
+  color: #e2621f;
+}
+.token-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--tp-radius);
+  background: var(--tp-bg);
+  border: 1px solid var(--tp-border);
+}
+.link-btn.danger {
+  color: var(--tp-err);
+  padding: 0 6px;
+}
+.chips-input {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: var(--tp-neutral-soft);
+  color: var(--tp-fg);
+  font-size: 13px;
+}
+.chip-x {
+  display: inline-flex;
+  border: 0;
+  background: none;
+  color: var(--tp-muted);
+  cursor: pointer;
+  padding: 0;
+}
+.chip-x:hover {
+  color: var(--tp-err);
+}
+.chip.add {
+  border: 1px dashed var(--tp-accent-border);
+  background: none;
+  color: var(--tp-accent-fg);
+  cursor: pointer;
+}
+.chip.toggle {
+  cursor: pointer;
+  border-color: var(--tp-border-strong);
+  background: var(--tp-surface);
+  color: var(--tp-fg-2);
+}
+.chip.toggle.on {
+  background: var(--tp-accent-soft);
+  border-color: var(--tp-accent-border);
+  color: var(--tp-accent-fg);
+  font-weight: 600;
+}
+.chip-edit {
+  width: 200px;
+  height: 28px;
+}
+.picker {
+  margin-top: 6px;
+  overflow: hidden;
+}
+.picker-head {
+  padding: 8px;
+  border-bottom: 1px solid var(--tp-border);
+}
+.picker-list {
+  max-height: 220px;
+  overflow: auto;
+  padding: 4px 8px;
+}
+.picker-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 4px;
+}
+.picker-row.dim {
+  opacity: 0.6;
+}
+.list-box {
+  border: 1px solid var(--tp-border);
+  border-radius: var(--tp-radius);
+}
+.repo-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+}
+.repo-row + .repo-row {
+  border-top: 1px solid var(--tp-border);
+}
+.comp-table {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.comp-row {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr 1fr 40px 28px;
+  gap: 8px;
+  align-items: center;
+}
+.comp-row.head {
+  margin-bottom: -2px;
+}
+input.color {
+  width: 36px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--tp-border-strong);
+  border-radius: 6px;
+  background: none;
+}
+.preset-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.preset-row > .input {
+  width: 200px;
+  flex: none;
+}
+.toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+}
+input.switch {
+  appearance: none;
+  width: 34px;
+  height: 20px;
+  border-radius: 10px;
+  background: var(--tp-border-strong);
+  position: relative;
+  flex: none;
+  cursor: pointer;
+  transition: background var(--tp-fast) var(--tp-ease);
+}
+input.switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform var(--tp-fast) var(--tp-ease);
+}
+input.switch:checked {
+  background: var(--tp-accent);
+}
+input.switch:checked::after {
+  transform: translateX(14px);
+}
+input.switch:focus-visible {
+  outline: 2px solid var(--tp-accent-border);
+}
+.kv.about {
+  padding: 0;
+}
+.field > .segmented {
+  align-self: flex-start;
+}

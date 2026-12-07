@@ -99,6 +99,7 @@ pub fn from_vscode_settings(text: &str) -> ValidatedPatch {
             return ValidatedPatch {
                 values: Map::new(),
                 errors: vec![format!("Không đọc được file settings.json: {e}.")],
+                ..Default::default()
             }
         }
     };
@@ -106,6 +107,7 @@ pub fn from_vscode_settings(text: &str) -> ValidatedPatch {
         return ValidatedPatch {
             values: Map::new(),
             errors: vec!["File settings.json không phải là một đối tượng JSON.".to_string()],
+            ..Default::default()
         };
     };
 

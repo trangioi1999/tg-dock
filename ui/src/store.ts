@@ -2,6 +2,7 @@
 
 import { computed, signal } from "@preact/signals";
 import type { BoardState } from "./bindings/BoardState";
+import type { PatchResult } from "./bindings/PatchResult";
 import type { SettingsView } from "./bindings/SettingsView";
 import type { SourceChange } from "./bindings/SourceChange";
 import type { SourceId } from "./bindings/SourceId";
@@ -80,13 +81,13 @@ export async function loadSettings(): Promise<SettingsView> {
 }
 
 /** Save settings; returns the error messages (valid keys are saved anyway). */
-export async function patchSettings(patch: Record<string, unknown>): Promise<string[]> {
+export async function patchSettings(patch: Record<string, unknown>): Promise<PatchResult> {
   try {
-    const { errors } = await api.settingsPatch(patch);
+    const result = await api.settingsPatch(patch);
     await loadSettings();
-    return errors;
+    return result;
   } catch (e) {
-    return [asUiError(e).message];
+    return { errors: [asUiError(e).message], fieldErrors: {} };
   }
 }
 

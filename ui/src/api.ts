@@ -2,15 +2,21 @@
 // browser without Tauri) the same functions answer from `api.mock.ts`.
 
 import { invoke } from "@tauri-apps/api/core";
+import type { AgentDetect } from "./bindings/AgentDetect";
 import type { AppInfo } from "./bindings/AppInfo";
 import type { BoardOption } from "./bindings/BoardOption";
 import type { BoardState } from "./bindings/BoardState";
+import type { CleanResult } from "./bindings/CleanResult";
 import type { ConnectionCheck } from "./bindings/ConnectionCheck";
 import type { PatchResult } from "./bindings/PatchResult";
 import type { ProjectOption } from "./bindings/ProjectOption";
+import type { RepoCandidate } from "./bindings/RepoCandidate";
+import type { RepoLink } from "./bindings/RepoLink";
+import type { RepoStatus } from "./bindings/RepoStatus";
 import type { SettingsView } from "./bindings/SettingsView";
 import type { SourceId } from "./bindings/SourceId";
 import type { UiError } from "./bindings/UiError";
+import type { WorktreeUsage } from "./bindings/WorktreeUsage";
 
 export type TokenSource = "jira" | "gitlab";
 
@@ -26,6 +32,13 @@ export interface Commands {
   connection_test: [{}, ConnectionCheck[]];
   jira_boards: [{}, BoardOption[]];
   gitlab_projects: [{ groupIds: string[] }, ProjectOption[]];
+  pick_folder: [{}, string | null];
+  repos_scan: [{ dir: string }, RepoCandidate[]];
+  repos_status: [{}, RepoStatus[]];
+  repos_set: [{ list: RepoLink[] }, PatchResult];
+  agent_detect: [{}, AgentDetect];
+  worktrees_usage: [{}, WorktreeUsage];
+  worktrees_clean: [{}, CleanResult];
   app_info: [{}, AppInfo];
   open_url: [{ url: string }, null];
 }
@@ -72,6 +85,13 @@ export const api = {
   connectionTest: () => call("connection_test", {}),
   jiraBoards: () => call("jira_boards", {}),
   gitlabProjects: (groupIds: string[]) => call("gitlab_projects", { groupIds }),
+  pickFolder: () => call("pick_folder", {}),
+  reposScan: (dir: string) => call("repos_scan", { dir }),
+  reposStatus: () => call("repos_status", {}),
+  reposSet: (list: RepoLink[]) => call("repos_set", { list }),
+  agentDetect: () => call("agent_detect", {}),
+  worktreesUsage: () => call("worktrees_usage", {}),
+  worktreesClean: () => call("worktrees_clean", {}),
   appInfo: () => call("app_info", {}),
   openUrl: (url: string) => call("open_url", { url }),
 };

@@ -3,11 +3,11 @@
 /**
  * A repo found by `scan`.
  */
-export type RepoCandidate = { path: string, remote: string | null, 
+export type RepoCandidate = { path: string, remote?: string, 
 /**
  * Project path from origin, e.g. "bb/payment-service".
  */
-project: string | null, 
+project?: string, 
 /**
  * Origin is on the configured GitLab host and the project is configured (or in a configured group).
  */
