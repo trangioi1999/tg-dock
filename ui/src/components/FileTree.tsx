@@ -118,6 +118,65 @@ function loadViewed(key: string | undefined): Record<string, boolean> {
   }
 }
 
+/** A folder of the "By folder" tree. Chains of folders holding a single folder and no files are
+ * merged into one node ("libs/editor/src"), as in VS Code's compact folders. */
+export interface DirNode {
+  /** Shown name: one folder or a merged chain. */
+  name: string;
+  /** Full path of the (last) folder. */
+  path: string;
+  dirs: DirNode[];
+  files: TreeFile[];
+  /** Files in this folder and below. */
+  count: number;
+  additions: number;
+  deletions: number;
+}
+
+/** Files as a folder tree; the root holds the top-level folders and the files without a folder. */
+export function buildTree(files: TreeFile[]): DirNode {
+  const root: DirNode = { name: "", path: "", dirs: [], files: [], count: 0, additions: 0, deletions: 0 };
+  for (const f of files) {
+    const parts = f.path.split("/");
+    parts.pop();
+    let node = root;
+    const chain = [root];
+    for (const part of parts) {
+      const path = node.path ? `${node.path}/${part}` : part;
+      let next = node.dirs.find((d) => d.path === path);
+      if (!next) {
+        next = { name: part, path, dirs: [], files: [], count: 0, additions: 0, deletions: 0 };
+        node.dirs.push(next);
+      }
+      node = next;
+      chain.push(node);
+    }
+    node.files.push(f);
+    for (const n of chain) {
+      n.count += 1;
+      n.additions += f.additions;
+      n.deletions += f.deletions;
+    }
+  }
+  const compact = (n: DirNode): DirNode => {
+    let cur = n;
+    while (cur !== root && cur.files.length === 0 && cur.dirs.length === 1) {
+      const only = cur.dirs[0];
+      cur = { ...only, name: `${cur.name}/${only.name}` };
+    }
+    return {
+      ...cur,
+      dirs: cur.dirs.map(compact).sort((a, b) => a.name.localeCompare(b.name)),
+      files: [...cur.files].sort((a, b) => a.path.localeCompare(b.path)),
+    };
+  };
+  return compact(root);
+}
+
+function allDirs(n: DirNode): string[] {
+  return n.dirs.flatMap((d) => [d.path, ...allDirs(d)]);
+}
+
 /** A request to open a file and scroll to one inline comment; `n` changes on every click. */
 export interface Jump {
   path: string;
@@ -147,22 +206,16 @@ export function FileTree(props: {
     return m;
   }, [props.comments]);
 
-  const dirs = useMemo(() => {
-    const out = new Map<string, TreeFile[]>();
-    for (const f of files) {
-      const i = f.path.lastIndexOf("/");
-      const d = i < 0 ? "" : f.path.slice(0, i);
-      out.set(d, [...(out.get(d) ?? []), f]);
-    }
-    return [...out].sort(([a], [b]) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b)));
-  }, [files]);
+  const tree = useMemo(() => buildTree(files), [files]);
+  const sorted = useMemo(() => [...files].sort((a, b) => a.path.localeCompare(b.path)), [files]);
 
   useEffect(() => {
     const j = props.jump;
     if (!j) return;
     setOpen((o) => ({ ...o, [j.path]: true }));
-    const d = j.path.includes("/") ? j.path.slice(0, j.path.lastIndexOf("/")) : "";
-    setClosedDirs((c) => ({ ...c, [d]: false }));
+    // Open every folder above the file.
+    const parts = j.path.split("/").slice(0, -1);
+    setClosedDirs((c) => ({ ...c, ...Object.fromEntries(parts.map((_, i) => [parts.slice(0, i + 1).join("/"), false])) }));
     setTimeout(() => {
       const el = document.querySelector<HTMLElement>(`[data-cid="${CSS.escape(j.id)}"]`) ?? document.querySelector<HTMLElement>(`[data-fpath="${CSS.escape(j.path)}"]`);
       if (!el) return;
@@ -184,11 +237,11 @@ export function FileTree(props: {
   };
   const seen = files.filter((f) => viewed[f.path]).length;
   const setAll = (v: boolean) => {
-    setClosedDirs(Object.fromEntries(dirs.map(([d]) => [d, !v])));
+    setClosedDirs(Object.fromEntries(allDirs(tree).map((d) => [d, !v])));
     if (!v) setOpen({});
   };
 
-  const fileRow = (f: TreeFile) => {
+  const fileRow = (f: TreeFile, depth = 0) => {
     const name = f.path.split("/").pop();
     const dir = f.path.slice(0, f.path.length - (name?.length ?? 0));
     const sum = f.additions + f.deletions || 1;
@@ -199,6 +252,7 @@ export function FileTree(props: {
       <Fragment key={f.path}>
         <div
           class={`file ${isOpen ? "open" : ""} ${viewed[f.path] ? "seen" : ""}`}
+          style={{ "--d": depth }}
           data-fpath={f.path}
           role="button"
           tabIndex={0}
@@ -247,6 +301,35 @@ export function FileTree(props: {
     );
   };
 
+  const dirNode = (d: DirNode, depth: number): ComponentChildren => (
+    <details
+      key={d.path}
+      class="dir"
+      style={{ "--d": depth }}
+      open={!closedDirs[d.path]}
+      onToggle={(e) => {
+        const isOpen = (e.currentTarget as HTMLDetailsElement).open;
+        if (isOpen === !closedDirs[d.path]) return;
+        setClosedDirs((c) => ({ ...c, [d.path]: !isOpen }));
+      }}
+    >
+      <summary>
+        <Chev cls="chev-i" size={14} />
+        <Folder test={/(^|\/)(test|tests|__tests__|spec|e2e)(\/|$)|-e2e(\/|$)/.test(d.path)} />
+        <span class="nm" title={d.path}>
+          {d.name}
+        </span>
+        <span class="n">
+          {d.count} {d.count === 1 ? "file" : "files"}
+        </span>
+        <span class="add">+{d.additions}</span>
+        <span class="del">−{d.deletions}</span>
+      </summary>
+      {d.dirs.map((c) => dirNode(c, depth + 1))}
+      {d.files.map((f) => fileRow(f, depth + 1))}
+    </details>
+  );
+
   return (
     <>
       <div class="files-h">
@@ -276,24 +359,13 @@ export function FileTree(props: {
         )}
       </div>
       <div class={`ftree ${flat ? "flat" : ""}`}>
-        {dirs.map(([d, list]) =>
-          d === "" ? (
-            list.map(fileRow)
-          ) : (
-            <details key={d} class="dir" open={flat || !closedDirs[d]} onToggle={(e) => !flat && setClosedDirs({ ...closedDirs, [d]: !(e.currentTarget as HTMLDetailsElement).open })}>
-              <summary>
-                <Chev cls="chev-i" size={14} />
-                <Folder test={/(^|\/)(test|tests|__tests__|spec)(\/|$)/.test(d)} />
-                <span class="nm">{d}</span>
-                <span class="n">
-                  {list.length} {list.length === 1 ? "file" : "files"}
-                </span>
-                <span class="add">+{list.reduce((n, f) => n + f.additions, 0)}</span>
-                <span class="del">−{list.reduce((n, f) => n + f.deletions, 0)}</span>
-              </summary>
-              {list.map(fileRow)}
-            </details>
-          ),
+        {flat ? (
+          sorted.map((f) => fileRow(f))
+        ) : (
+          <>
+            {tree.dirs.map((d) => dirNode(d, 0))}
+            {tree.files.map((f) => fileRow(f, 0))}
+          </>
         )}
         {files.length === 0 && <div class="empty-box">No file changes</div>}
       </div>

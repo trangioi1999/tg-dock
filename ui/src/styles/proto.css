@@ -617,6 +617,11 @@ textarea.input { height: 76px; padding: 10px 12px; font-family: var(--mono); fon
 .dir > summary:hover { background: rgba(255, 255, 255, 0.95); }
 .dir > summary .nm { flex: 1; }
 .dir > summary .n { font-family: var(--font); font-size: 12px; color: var(--muted); font-weight: 400; }
+/* nested folder tree: each level indents 18px; nested folders don't repeat the separator */
+.ftree:not(.flat) .dir > summary { padding-left: calc(12px + var(--d, 0) * 18px); }
+.ftree:not(.flat) .dir .dir { border-top: 0; }
+.ftree:not(.flat) .file { padding-left: calc(12px + var(--d, 0) * 18px); }
+.ftree:not(.flat) .dir .file { padding-left: calc(12px + var(--d, 0) * 18px) !important; }
 .dir .file { padding-left: 44px; border-top: 0 !important; }
 .ftree .file .path i { font-style: normal; color: var(--muted); }
 .ftree:not(.flat) .file .path i { display: none; }
