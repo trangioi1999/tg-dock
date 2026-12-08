@@ -17,7 +17,7 @@ use ts_rs::TS;
 use crate::config::{deploy_missing, gitlab_missing, jira_missing, sprint_missing, Config};
 use crate::cr::{load_crs, CrData, CrLoadOptions};
 use crate::gitlab::dashboard::{load_dashboard, LinkOptions};
-use crate::gitlab::deploy::load_deploy;
+use crate::gitlab::deploy::load_deploy_with_progress;
 use crate::gitlab::linearb::load_linearb;
 use crate::gitlab::mapper::map_push_event;
 use crate::gitlab::mr::load_merge_requests;
@@ -432,6 +432,9 @@ impl BoardService {
         }
 
         let previous = self.lock().slots.get(&source).and_then(|s| s.cache.clone());
+        // On a first load there is nothing to show, so long lists show as they arrive. With old
+        // data on screen, it stays until the new data is complete (a half list would flicker).
+        let first_load = previous.is_none();
         self.set_state(
             source,
             SourceState {
@@ -442,7 +445,19 @@ impl BoardService {
             },
         );
 
-        let result = self.fetch_source(source, &config, &cancel).await;
+        let progress = |data: SourceData| {
+            if first_load && !cancel.is_cancelled() && current(self) {
+                self.set_state(
+                    source,
+                    SourceState {
+                        status: SourceStatus::Loading,
+                        data: Some(data),
+                        ..Default::default()
+                    },
+                );
+            }
+        };
+        let result = self.fetch_source(source, &config, &cancel, &progress).await;
         if cancel.is_cancelled() || !current(self) {
             return;
         }
@@ -536,6 +551,7 @@ impl BoardService {
         source: SourceId,
         config: &Config,
         cancel: &CancellationToken,
+        progress: &(dyn Fn(SourceData) + Send + Sync),
     ) -> Result<SourceData, RequestError> {
         let log = self.deps.log.clone();
         let prefixed: Log = Arc::new(move |m: &str| log(&format!("[{}] {m}", source_name(source))));
@@ -576,11 +592,12 @@ impl BoardService {
                 .await?,
             )),
             SourceId::Deploy => Ok(SourceData::Deploy(
-                load_deploy(
+                load_deploy_with_progress(
                     &self.gitlab_client(config),
                     &config.deploy.components,
                     &config.deploy.branches,
                     cancel,
+                    &|partial| progress(SourceData::Deploy(partial)),
                 )
                 .await?,
             )),

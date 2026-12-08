@@ -18,7 +18,9 @@ use crate::models::{
 };
 use crate::semver::{guess_prefix, latest_tag, next_tag, LatestTag};
 
-pub const COMPONENT_CONCURRENCY: usize = 3;
+/// Components loaded at the same time. Each makes up to ~3 requests at once, so this keeps
+/// a big backend (100 services) fast without flooding GitLab.
+pub const COMPONENT_CONCURRENCY: usize = 8;
 /// `ahead` above this shows as "99+".
 pub const AHEAD_CAP: u32 = 100;
 
@@ -103,21 +105,38 @@ fn map_branch(name: &str, raw: &Value) -> DeployBranch {
     }
 }
 
-/// Load every component (3 at a time); one failing component keeps its error row.
+/// Load every component (a few at a time); one failing component keeps its error row.
 pub async fn load_deploy(
     client: &GitLabClient,
     components: &[DeployComponentConfig],
     branches: &[String],
     cancel: &CancellationToken,
 ) -> Result<DeployData, RequestError> {
-    let rows: Vec<Result<DeployComponent, RequestError>> = stream::iter(components.to_vec())
+    load_deploy_with_progress(client, components, branches, cancel, &|_| {}).await
+}
+
+/// [`load_deploy`], handing over the rows loaded so far (in config order) after every few
+/// components, so a long list can show while the rest loads.
+pub async fn load_deploy_with_progress(
+    client: &GitLabClient,
+    components: &[DeployComponentConfig],
+    branches: &[String],
+    cancel: &CancellationToken,
+    progress: &(dyn Fn(DeployData) + Send + Sync),
+) -> Result<DeployData, RequestError> {
+    let mut rows = stream::iter(components.to_vec())
         .map(|c| async move { load_component(client, &c, branches, cancel).await })
-        .buffered(COMPONENT_CONCURRENCY)
-        .collect()
-        .await;
-    Ok(DeployData {
-        components: rows.into_iter().collect::<Result<_, _>>()?,
-    })
+        .buffered(COMPONENT_CONCURRENCY);
+    let mut done: Vec<DeployComponent> = Vec::with_capacity(components.len());
+    while let Some(row) = rows.next().await {
+        done.push(row?);
+        if done.len().is_multiple_of(COMPONENT_CONCURRENCY) && done.len() < components.len() {
+            progress(DeployData {
+                components: done.clone(),
+            });
+        }
+    }
+    Ok(DeployData { components: done })
 }
 
 async fn load_component(
@@ -157,7 +176,7 @@ async fn fill_component(
     row: &mut DeployComponent,
 ) -> Result<(), RequestError> {
     let (tags, branches) = tokio::try_join!(
-        client.tags(&c.project, &c.tag_prefix, cancel),
+        client.version_tags(&c.project, &c.tag_prefix, cancel),
         load_branches(client, &c.project, branch_names, cancel)
     )?;
     let latest = latest_of(&tags, &c.tag_prefix);
@@ -165,23 +184,35 @@ async fn fill_component(
         .as_ref()
         .and_then(|l| tags.iter().find(|t| st(t, "name") == Some(&l.tag)));
     let tag_commit = raw_tag.and_then(|t| t.get("commit"));
-    if let Some(l) = &latest {
-        let pipelines = client.pipelines_for_ref(&c.project, &l.tag, cancel).await?;
-        if let Some(p) = pipelines.first() {
-            row.pipeline = Some(map_pipeline_ref(p));
-            row.stages = load_stages(client, &c.project, uint(p, "id"), cancel).await?;
-        }
-    }
     let tag_sha = tag_commit.and_then(|c| st(c, "id")).map(str::to_string);
-    row.ahead = load_ahead(
-        client,
-        &c.project,
-        latest.as_ref().map(|l| l.tag.as_str()),
-        tag_sha.as_deref(),
-        &branches,
-        cancel,
-    )
-    .await?;
+    // The tag's pipeline and how far each branch is ahead do not depend on each other.
+    let tag_pipeline = async {
+        let Some(l) = &latest else {
+            return Ok((None, None));
+        };
+        let pipelines = client.pipelines_for_ref(&c.project, &l.tag, cancel).await?;
+        match pipelines.first() {
+            Some(p) => Ok((
+                Some(map_pipeline_ref(p)),
+                load_stages(client, &c.project, uint(p, "id"), cancel).await?,
+            )),
+            None => Ok((None, None)),
+        }
+    };
+    let ((pipeline, stages), ahead) = tokio::try_join!(
+        tag_pipeline,
+        load_ahead(
+            client,
+            &c.project,
+            latest.as_ref().map(|l| l.tag.as_str()),
+            tag_sha.as_deref(),
+            &branches,
+            cancel,
+        )
+    )?;
+    row.pipeline = pipeline;
+    row.stages = stages;
+    row.ahead = ahead;
     row.latest_at = tag_commit
         .and_then(|c| st(c, "created_at").or_else(|| st(c, "committed_date")))
         .map(str::to_string);
@@ -251,30 +282,32 @@ async fn load_ahead(
     branches: &[DeployBranch],
     cancel: &CancellationToken,
 ) -> Result<Vec<BranchAhead>, RequestError> {
-    let mut out = Vec::new();
-    for b in branches.iter().filter(|b| b.missing != Some(true)) {
-        let commits = match (tag, b.sha.as_deref()) {
-            (None, _) => Some(1),
-            (Some(_), Some(sha)) if Some(sha) == tag_sha => Some(0),
-            (Some(tag), _) => match client.compare(project, tag, &b.name, cancel).await {
-                Ok(v) => Some(
-                    v.get("commits")
-                        .and_then(Value::as_array)
-                        .map_or(0, |c| c.len() as u32)
-                        .min(AHEAD_CAP),
-                ),
-                Err(e) if e.is_cancelled() => return Err(e),
-                Err(_) => None,
+    // Every branch at once.
+    let counts =
+        futures::future::join_all(branches.iter().filter(|b| b.missing != Some(true)).map(
+            |b| async move {
+                let commits = match (tag, b.sha.as_deref()) {
+                    (None, _) => Some(1),
+                    (Some(_), Some(sha)) if Some(sha) == tag_sha => Some(0),
+                    (Some(tag), _) => match client.compare(project, tag, &b.name, cancel).await {
+                        Ok(v) => Some(
+                            v.get("commits")
+                                .and_then(Value::as_array)
+                                .map_or(0, |c| c.len() as u32)
+                                .min(AHEAD_CAP),
+                        ),
+                        Err(e) if e.is_cancelled() => return Err(e),
+                        Err(_) => None,
+                    },
+                };
+                Ok(commits.map(|commits| BranchAhead {
+                    branch: b.name.clone(),
+                    commits,
+                }))
             },
-        };
-        if let Some(commits) = commits {
-            out.push(BranchAhead {
-                branch: b.name.clone(),
-                commits,
-            });
-        }
-    }
-    Ok(out)
+        ))
+        .await;
+    counts.into_iter().filter_map(Result::transpose).collect()
 }
 
 // ---------------------------------------------------------------------------
@@ -332,7 +365,7 @@ pub async fn plan_tag(
     cancel: &CancellationToken,
 ) -> Result<TagPlan, DeployError> {
     let (tags, head) = tokio::try_join!(
-        client.tags(&c.project, &c.tag_prefix, cancel),
+        client.version_tags(&c.project, &c.tag_prefix, cancel),
         client.branch(&c.project, branch, cancel)
     )?;
     let latest = latest_of(&tags, &c.tag_prefix);
@@ -361,7 +394,7 @@ pub fn tag_message(plan: &TagPlan) -> String {
 pub async fn create_planned_tag(client: &GitLabClient, plan: &TagPlan) -> Result<(), DeployError> {
     let cancel = CancellationToken::new();
     let (tags, head) = tokio::try_join!(
-        client.tags(&plan.project, &plan.tag_prefix, &cancel),
+        client.version_tags(&plan.project, &plan.tag_prefix, &cancel),
         client.branch(&plan.project, &plan.branch, &cancel)
     )?;
     let latest = latest_of(&tags, &plan.tag_prefix).map(|l| l.tag);
@@ -473,7 +506,9 @@ pub async fn plan_job(
     action: JobAction,
     cancel: &CancellationToken,
 ) -> Result<JobPlan, DeployError> {
-    let tags = client.tags(&c.project, &c.tag_prefix, cancel).await?;
+    let tags = client
+        .version_tags(&c.project, &c.tag_prefix, cancel)
+        .await?;
     let latest = latest_of(&tags, &c.tag_prefix)
         .ok_or_else(|| DeployError::Refused(format!("{} chưa có tag nào.", c.name)))?;
     let (pipelines, job) = tokio::try_join!(

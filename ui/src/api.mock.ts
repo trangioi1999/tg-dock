@@ -14,6 +14,8 @@ import { nextTag } from "./lib/deploy";
 
 export interface MockOptions {
   empty?: boolean;
+  /** A big backend: 100 deploy components and 300 CRs (`?mock=big`), to check speed. */
+  big?: boolean;
   delayMs?: number;
 }
 
@@ -36,6 +38,14 @@ export function createMock(options: MockOptions = {}): Handler {
     config = { ...config, jira: { ...config.jira, baseUrl: "", email: "" }, sprint: { ...config.sprint, boardId: null }, deploy: { ...config.deploy, components: [] }, repos: [] };
   }
   const full = fx.readyBoard();
+  if (options.big) {
+    const grow = <T,>(list: T[], n: number, f: (x: T, i: number) => T) => Array.from({ length: n }, (_, i) => f(list[i % list.length], i));
+    const deploy = full.deploy.data!;
+    deploy.components = grow(deploy.components, 100, (c, i) => ({ ...c, name: `${c.name}-${i}`, project: `${c.project}-${i}` }));
+    config = { ...config, deploy: { ...config.deploy, components: deploy.components.map((c) => ({ name: c.name, project: c.project, tagPrefix: c.tagPrefix, icon: c.icon, color: c.color })) } };
+    const cr = full.cr.data!;
+    cr.items = grow(cr.items, 300, (c, i) => ({ ...c, key: `${c.key.split("-")[0]}-${1000 + i}` }));
+  }
   const idle = { status: "idle" as const };
   const state: BoardState = { jira: idle, gitlab: idle, mr: idle, linearb: idle, sprint: idle, deploy: idle, cr: idle, context: full.context };
   const loaded = new Set<SourceId>();

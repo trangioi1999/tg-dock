@@ -2,12 +2,15 @@
 //! Token. Translated from `task-pilot/src/sources/gitlab/gitlabClient.ts` (low-level calls);
 //! loaders live in `dashboard`, `mr`, `linearb` and `deploy`.
 
+use futures::stream::{self, StreamExt};
 use serde_json::{json, Value};
 use tokio_util::sync::CancellationToken;
 
 use crate::http::{build_url, encode_component, Http, JsonResponse, Method, RequestError};
 
 pub const PAGE_SIZE: usize = 100;
+/// Pages of one list read at the same time once the page count is known.
+const PAGE_CONCURRENCY: usize = 4;
 
 /// Project IDs are used as-is; paths like "group/project" are URL-encoded as one segment.
 pub fn encode_project(project: &str) -> String {
@@ -77,6 +80,57 @@ impl GitLabClient {
         cancel: &CancellationToken,
     ) -> Result<Value, RequestError> {
         Ok(self.get_raw(path, params, cancel).await?.data)
+    }
+
+    /// Like [`Self::get_all`], but once page 1 tells the page count (`x-total-pages`), the
+    /// other pages are read together, a few at a time, in order. Without that header (GitLab
+    /// leaves it out past 10 000 items) it falls back to one page after another.
+    pub async fn get_all_parallel(
+        &self,
+        path: &str,
+        params: &[(&str, Option<String>)],
+        max_pages: usize,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<Value>, RequestError> {
+        let page = |n: usize| {
+            let mut all: Params = params.to_vec();
+            all.push(p("per_page", PAGE_SIZE));
+            all.push(p("page", n));
+            async move { self.get_raw(path, &all, cancel).await }
+        };
+        let first = page(1).await?;
+        let total = first
+            .headers
+            .get("x-total-pages")
+            .and_then(|t| t.parse::<usize>().ok());
+        let next = first.headers.get("x-next-page").cloned();
+        let mut items = list(first.data);
+        if items.len() < PAGE_SIZE || next.as_deref() == Some("") || max_pages <= 1 {
+            return Ok(items);
+        }
+        let Some(total) = total else {
+            // Unknown count: carry on one page at a time.
+            for n in 2..=max_pages {
+                let r = page(n).await?;
+                let next = r.headers.get("x-next-page").cloned();
+                let batch = list(r.data);
+                let short = batch.len() < PAGE_SIZE;
+                items.extend(batch);
+                if short || next.as_deref() == Some("") {
+                    break;
+                }
+            }
+            return Ok(items);
+        };
+        let pages: Vec<Result<JsonResponse, RequestError>> = stream::iter(2..=total.min(max_pages))
+            .map(page)
+            .buffered(PAGE_CONCURRENCY)
+            .collect()
+            .await;
+        for r in pages {
+            items.extend(list(r?.data));
+        }
+        Ok(items)
     }
 
     /// Follow GitLab page numbers until a short page, no next page, or `max_pages`.
@@ -184,7 +238,7 @@ impl GitLabClient {
         updated_after: &str,
         cancel: &CancellationToken,
     ) -> Result<Vec<Value>, RequestError> {
-        self.get_all(
+        self.get_all_parallel(
             &format!("/groups/{}/merge_requests", encode_project(group)),
             &[
                 p("state", "all"),
@@ -205,7 +259,7 @@ impl GitLabClient {
         updated_after: &str,
         cancel: &CancellationToken,
     ) -> Result<Vec<Value>, RequestError> {
-        self.get_all(
+        self.get_all_parallel(
             &format!("/projects/{}/merge_requests", encode_project(project)),
             &[
                 p("state", "all"),
@@ -456,6 +510,26 @@ impl GitLabClient {
         cancel: &CancellationToken,
     ) -> Result<Vec<Value>, RequestError> {
         self.tag_pages(project, prefix, 3, cancel).await
+    }
+
+    /// Tags with `prefix`, highest version first (GitLab ≥ 15.4 sorts by version), one page:
+    /// the latest version is on it, so one request instead of up to three. Older GitLab refuses
+    /// `order_by=version` with 400; then this reads like [`Self::tags`].
+    pub async fn version_tags(
+        &self,
+        project: &str,
+        prefix: &str,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<Value>, RequestError> {
+        let mut params = vec![p("order_by", "version"), p("sort", "desc")];
+        if !prefix.is_empty() {
+            params.push(p("search", format!("^{prefix}")));
+        }
+        let path = format!("/projects/{}/repository/tags", encode_project(project));
+        match self.get_all(&path, &params, 1, cancel).await {
+            Err(e) if e.status() == Some(400) => self.tags(project, prefix, cancel).await,
+            other => other,
+        }
     }
 
     /// The newest tags of a project (one page), to guess its tag prefix.

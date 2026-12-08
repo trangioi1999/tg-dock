@@ -502,7 +502,8 @@ pub async fn load_crs(
             .map(|p| (p.clone(), false))
             .collect()
     };
-    let lists: Vec<Result<Vec<Value>, RequestError>> = stream::iter(sources)
+    let timeout = gitlab.http().timeout();
+    let merge_requests = stream::iter(sources)
         .map(|(id, group)| async move {
             if group {
                 gitlab.group_merge_requests(&id, since, cancel).await
@@ -511,8 +512,15 @@ pub async fn load_crs(
             }
         })
         .buffered(CONCURRENCY)
-        .collect()
-        .await;
+        .collect::<Vec<Result<Vec<Value>, RequestError>>>();
+    // The board's sprints do not depend on the MRs: read them at the same time.
+    let board_sprints = async {
+        match (options.jira, options.board_id.filter(|b| *b > 0)) {
+            (Some(jira), Some(board)) => Some(jira.board_sprints(board, cancel).await),
+            _ => None,
+        }
+    };
+    let (lists, sprint_list) = tokio::join!(merge_requests, board_sprints);
     let mut seen = HashSet::new();
     let mut mrs = Vec::new();
     for list in lists {
@@ -537,21 +545,26 @@ pub async fn load_crs(
     let mut jira_error = None;
     let mut sprints = Vec::new();
     let mut titles = HashMap::new();
+    match sprint_list {
+        Some(Ok(list)) => sprints = list.iter().map(map_sprint).collect(),
+        Some(Err(e)) if e.is_cancelled() => return Err(e),
+        Some(Err(e)) => jira_error = Some(to_ui_error(&e, "Jira (sprint)", timeout)),
+        None => {}
+    }
     if let Some(jira) = options.jira {
-        let timeout = gitlab.http().timeout();
-        if let Some(board) = options.board_id.filter(|b| *b > 0) {
-            match jira.board_sprints(board, cancel).await {
-                Ok(list) => sprints = list.iter().map(map_sprint).collect(),
-                Err(e) if e.is_cancelled() => return Err(e),
-                Err(e) => jira_error = Some(to_ui_error(&e, "Jira (sprint)", timeout)),
-            }
-        }
-        for chunk in keys.chunks(50) {
-            let jql = format!("key in ({})", chunk.join(","));
-            match jira
-                .search_issues(&jql, chunk.len(), &["summary", "status"], cancel)
-                .await
-            {
+        // Epic titles, 50 keys per search, a few searches at once.
+        let searches: Vec<Result<Vec<Value>, RequestError>> =
+            stream::iter(keys.chunks(50).map(<[String]>::to_vec).collect::<Vec<_>>())
+                .map(|chunk: Vec<String>| async move {
+                    let jql = format!("key in ({})", chunk.join(","));
+                    jira.search_issues(&jql, chunk.len(), &["summary", "status"], cancel)
+                        .await
+                })
+                .buffered(CONCURRENCY)
+                .collect()
+                .await;
+        for result in searches {
+            match result {
                 Ok(issues) => {
                     for i in issues {
                         let f = i.get("fields");

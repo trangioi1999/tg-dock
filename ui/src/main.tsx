@@ -18,7 +18,7 @@ async function boot() {
     // Mock mode: loaded only outside Tauri, so the fixtures stay out of the app's startup path.
     const { createMock } = await import("./api.mock");
     const mode = new URLSearchParams(location.search).get("mock");
-    setHandler(createMock({ empty: mode === "empty", delayMs: mode === "slow" ? 2000 : 250 }));
+    setHandler(createMock({ empty: mode === "empty", big: mode === "big", delayMs: mode === "slow" ? 2000 : 250 }));
   }
   // Windows draws text lighter: styles add weight and contrast under html.win (?win=1 to preview).
   if (/Windows/i.test(navigator.userAgent) || new URLSearchParams(location.search).has("win")) document.documentElement.classList.add("win");
