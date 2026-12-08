@@ -7,3 +7,6 @@ src-tauri/gen/
 
 # Playwright MCP session logs
 .playwright-mcp/
+
+# Local release archives (e.g. the Windows 7z)
+release/
