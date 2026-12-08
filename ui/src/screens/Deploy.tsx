@@ -768,8 +768,10 @@ function PickedDialog({
                 </td>
                 <td>{r.ahead ? `+${r.ahead}` : <span class="muted">none (redeploy)</span>}</td>
                 <td style={{ textAlign: "right" }}>
-                  <button class="link-btn" onClick={() => onRemove(r.name)}>
-                    Remove
+                  <button class="icon-del" aria-label={`Remove ${r.name}`} title="Remove from the selection" onClick={() => onRemove(r.name)}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
+                    </svg>
                   </button>
                 </td>
               </tr>

@@ -1305,3 +1305,6 @@ html[data-theme="dark"] .rd-tag:hover { background: rgba(255, 255, 255, 0.06); }
 .selx:hover { opacity: 1; background: rgba(31, 107, 255, 0.12); }
 .sel-all { flex: none; font-size: 12.5px; }
 html[data-theme="dark"] .selc.more { background: rgba(255, 255, 255, 0.08); color: var(--ink); }
+.icon-del { width: 30px; height: 30px; display: inline-grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; transition: background-color .16s var(--ease), color .16s var(--ease); }
+.icon-del:hover { background: #fef3f2; color: #d92d20; }
+html[data-theme="dark"] .icon-del:hover { background: rgba(240, 68, 56, 0.14); color: #f97066; }
