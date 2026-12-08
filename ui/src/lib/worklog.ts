@@ -40,3 +40,47 @@ export function restOfDay(loggedHours: number, hoursPerDay: number): number | nu
   const left = Math.round(((hoursPerDay - loggedHours) * 3600) / 900) * 900;
   return left >= 900 ? left : null;
 }
+
+const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+function minutesOf(time: string): number | null {
+  const m = time.match(HHMM);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+
+function hhmm(minutes: number): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${p(Math.floor(minutes / 60))}:${p(minutes % 60)}`;
+}
+
+/** "08:00" + 4h → "12:00"; `null` past midnight or for a bad time. */
+export function endTime(start: string, seconds: number): string | null {
+  const s = minutesOf(start);
+  if (s === null) return null;
+  const e = s + Math.round(seconds / 60);
+  return e < 24 * 60 ? hhmm(e) : null;
+}
+
+/** Seconds from "08:00" to "12:00"; `null` unless the end is after the start. */
+export function between(start: string, end: string): number | null {
+  const s = minutesOf(start);
+  const e = minutesOf(end);
+  return s !== null && e !== null && e > s ? (e - s) * 60 : null;
+}
+
+/**
+ * Where the next worklog of a day starts: when the latest one that day ended (local time, nearest
+ * quarter hour), else
+ * `fallback`. Worklogs are `{ startedAt (ISO), hours }`.
+ */
+export function nextStart(entries: { startedAt: string; hours: number }[], fallback = "08:00"): string {
+  let latest = -1;
+  for (const e of entries) {
+    const d = new Date(e.startedAt);
+    if (Number.isNaN(d.getTime())) continue;
+    latest = Math.max(latest, d.getHours() * 60 + d.getMinutes() + Math.round(e.hours * 60));
+  }
+  // To the nearest quarter hour: 11:32 → 11:30.
+  const q = Math.round(latest / 15) * 15;
+  return latest > 0 && q < 24 * 60 ? hhmm(q) : fallback;
+}

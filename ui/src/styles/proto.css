@@ -840,6 +840,7 @@ html[data-theme="dark"] .theme-light-i { display: none; }
 .umenu { left: 14px; bottom: 132px; width: 220px; padding: 6px; }
 .um { display: flex; align-items: center; gap: 10px; width: 100%; height: 38px; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; font: inherit; color: var(--ink-2); cursor: pointer; text-align: left; }
 .um:hover { background: var(--blue-soft); color: var(--ink); }
+.lw-when { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 12px; }
 .lw-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 #lw-comment { height: auto; padding: 10px 12px; resize: vertical; font: inherit; }
 .st-menu { position: relative; display: inline-flex; }

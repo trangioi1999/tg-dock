@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDuration, jiraStarted, parseDuration, restOfDay } from "./worklog";
+import { between, endTime, formatDuration, jiraStarted, nextStart, parseDuration, restOfDay } from "./worklog";
 
 describe("parseDuration", () => {
   it("reads hours and minutes the way people type them", () => {
@@ -31,5 +31,22 @@ describe("worklog helpers", () => {
     expect(restOfDay(5.5, 8)).toBe(9000);
     expect(restOfDay(7.9, 8)).toBeNull();
     expect(restOfDay(0, 8)).toBe(28800);
+  });
+});
+
+describe("from / to", () => {
+  it("turns a start and a duration into an end, and back", () => {
+    expect(endTime("08:00", 4 * 3600)).toBe("12:00");
+    expect(endTime("13:30", 5400)).toBe("15:00");
+    expect(endTime("22:00", 3 * 3600)).toBeNull();
+    expect(between("08:00", "12:00")).toBe(4 * 3600);
+    expect(between("12:00", "08:00")).toBeNull();
+    expect(between("8:00", "12:00")).toBeNull();
+  });
+  it("starts after the day's last worklog", () => {
+    const at = (h: number, m = 0) => new Date(2026, 11, 8, h, m).toISOString();
+    expect(nextStart([{ startedAt: at(8), hours: 4 }, { startedAt: at(13), hours: 1.5 }])).toBe("14:30");
+    expect(nextStart([{ startedAt: at(9, 2), hours: 2.5 }])).toBe("11:30");
+    expect(nextStart([])).toBe("08:00");
   });
 });

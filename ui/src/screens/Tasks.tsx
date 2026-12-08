@@ -19,7 +19,7 @@ import { clockTime, formatFte, formatHours, relativeTime, shortDate, weekdayShor
 import { pushesForKeyOn, type GitTone } from "../lib/gitLinks";
 import { rowGitChip, taskGitView, type TaskGitView } from "../lib/taskGit";
 import { childrenOf, statusHint, transitionFor, type StatusHint } from "../lib/taskStatus";
-import { formatDuration, jiraStarted, parseDuration, restOfDay } from "../lib/worklog";
+import { between, endTime, formatDuration, jiraStarted, nextStart, parseDuration, restOfDay } from "../lib/worklog";
 import { ancestorsOf, buildRows, myLogs, progressOf, tabCounts, timeOf, typeLabel, type Row, type TaskTab, type TaskView } from "../lib/taskTree";
 import { board, navigate, refresh, settings, toast } from "../store";
 
@@ -369,24 +369,43 @@ function TaskDetail(props: { task: TaskItem; data: JiraData; gitlab?: GitLabData
 
 const QUICK_DURATIONS = ["30m", "1h", "2h", "4h"];
 
-/** Log time on an issue: date, how long, an optional comment. Shows what is already logged that day. */
+/**
+ * Log time on an issue: date, from–to or how long, an optional comment. "From" starts where the
+ * day's last worklog ended; changing "To" sets the duration and the other way round.
+ */
 function LogWorkDialog({ task, report, onClose }: { task: TaskItem; report: SprintReport | null; onClose: () => void }) {
   const [date, setDate] = useState(todayKey());
+  const day = report?.days.find((d) => d.date === date);
+  const [start, setStart] = useState(() => nextStart(day?.entries ?? []));
   const [time, setTime] = useState("");
+  const [endEdit, setEndEdit] = useState<string | null>(null);
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const seconds = parseDuration(time);
+  const end = endEdit ?? (seconds ? (endTime(start, seconds) ?? "") : "");
+  const pastMidnight = !!seconds && !endTime(start, seconds);
   const perDay = report?.hoursPerDay ?? settings.value?.config.sprint.hoursPerDay ?? 8;
-  const day = report?.days.find((d) => d.date === date);
   const rest = day ? restOfDay(day.hours, perDay) : null;
+  const ok = !!seconds && !pastMidnight && /^\d{2}:\d{2}$/.test(start);
+
+  const pickDate = (d: string) => {
+    setDate(d);
+    setStart(nextStart(report?.days.find((x) => x.date === d)?.entries ?? []));
+  };
+  const typeTime = (v: string) => (setTime(v), setEndEdit(null));
+  const typeEnd = (v: string) => {
+    const sec = between(start, v);
+    if (sec) typeTime(formatDuration(sec));
+    else setEndEdit(v);
+  };
   const send = async () => {
-    if (!seconds || busy) return;
+    if (!ok || busy) return;
     setBusy(true);
     setError(null);
     try {
-      await api.jiraLogWork(task.key, jiraStarted(date), seconds, comment.trim() || null);
-      toast(`Logged ${formatDuration(seconds)} on ${task.key}`, "ok");
+      await api.jiraLogWork(task.key, jiraStarted(date, start), seconds!, comment.trim() || null);
+      toast(`Logged ${formatDuration(seconds!)} on ${task.key}`, "ok");
       onClose();
     } catch (e) {
       setError(asUiError(e).message);
@@ -408,7 +427,7 @@ function LogWorkDialog({ task, report, onClose }: { task: TaskItem; report: Spri
           <button class="btn ghost sm" onClick={onClose}>
             Cancel
           </button>
-          <button class="btn sm" disabled={!seconds || busy} onClick={send}>
+          <button class="btn sm" disabled={!ok || busy} onClick={send}>
             {busy ? "Logging…" : seconds ? `Log ${formatDuration(seconds)}` : "Log work"}
           </button>
         </>
@@ -417,36 +436,49 @@ function LogWorkDialog({ task, report, onClose }: { task: TaskItem; report: Spri
       <p class="time" style={{ margin: 0 }}>
         {task.title}
       </p>
-      <div class="two">
-        <div class="field">
-          <label for="lw-time">Time spent</label>
-          <input
-            id="lw-time"
-            class="input"
-            autoFocus
-            placeholder="2h, 1h 30m, 1.5"
-            value={time}
-            style={time && !seconds ? { borderColor: "var(--red)" } : undefined}
-            onInput={(e) => setTime(e.currentTarget.value)}
-            onKeyDown={(e) => e.key === "Enter" && void send()}
-          />
-          <div class="lw-chips">
-            {QUICK_DURATIONS.map((q) => (
-              <button key={q} class={`chip-btn ${time === q ? "on" : ""}`} onClick={() => setTime(q)}>
-                {q}
-              </button>
-            ))}
-            {rest && (
-              <button class="chip-btn" title={`Fill the day up to ${perDay}h`} onClick={() => setTime(formatDuration(rest))}>
-                Rest of day · {formatDuration(rest)}
-              </button>
-            )}
-          </div>
-        </div>
+      <div class="lw-when">
         <div class="field">
           <label for="lw-date">Date</label>
-          <input id="lw-date" class="input" type="date" value={date} max={todayKey()} onInput={(e) => e.currentTarget.value && setDate(e.currentTarget.value)} />
-          <small>{day ? `You logged ${formatHours(day.hours)} of ${perDay}h that day` : report ? "Outside the active sprint" : "Starts at 09:00 that day"}</small>
+          <input id="lw-date" class="input" type="date" value={date} max={todayKey()} onInput={(e) => e.currentTarget.value && pickDate(e.currentTarget.value)} />
+        </div>
+        <div class="field">
+          <label for="lw-from">From</label>
+          <input id="lw-from" class="input" type="time" step={900} value={start} onInput={(e) => (setStart(e.currentTarget.value), setEndEdit(null))} />
+        </div>
+        <div class="field">
+          <label for="lw-to">To</label>
+          <input id="lw-to" class="input" type="time" step={900} value={end} style={endEdit !== null || pastMidnight ? { borderColor: "var(--red)" } : undefined} onInput={(e) => typeEnd(e.currentTarget.value)} />
+        </div>
+      </div>
+      <small class="time" style={{ marginTop: "-6px" }}>
+        {endEdit !== null ? "\"To\" must be after \"From\"" : pastMidnight ? "A worklog can't run past midnight" : day ? `You logged ${formatHours(day.hours)} of ${perDay}h that day` : report ? "Outside the active sprint" : ""}
+      </small>
+      <div class="field">
+        <label for="lw-time">Time spent</label>
+        <input
+          id="lw-time"
+          class="input"
+          autoFocus
+          placeholder="8h, 1h 30m, 1.5 — or fill From and To"
+          value={time}
+          style={time && !seconds ? { borderColor: "var(--red)" } : undefined}
+          onInput={(e) => typeTime(e.currentTarget.value)}
+          onKeyDown={(e) => e.key === "Enter" && void send()}
+        />
+        <div class="lw-chips">
+          {QUICK_DURATIONS.map((q) => (
+            <button key={q} class={`chip-btn ${time === q ? "on" : ""}`} onClick={() => typeTime(q)}>
+              {q}
+            </button>
+          ))}
+          <button class={`chip-btn ${seconds === perDay * 3600 ? "on" : ""}`} onClick={() => typeTime(formatDuration(perDay * 3600))}>
+            {formatDuration(perDay * 3600)} · full day
+          </button>
+          {rest && rest !== perDay * 3600 && (
+            <button class="chip-btn" title={`Fill the day up to ${perDay}h`} onClick={() => typeTime(formatDuration(rest))}>
+              Rest of day · {formatDuration(rest)}
+            </button>
+          )}
         </div>
       </div>
       <div class="field">
