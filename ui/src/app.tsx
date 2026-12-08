@@ -6,6 +6,7 @@ import { NotificationsPop, notifOpen } from "./components/Notifications";
 import { resolveNavigate } from "./lib/nav";
 import { ErrorBox } from "./components/common";
 import { ConfirmDialog, Dock, Side, Toasts, Top, toggleTheme } from "./components/layout";
+import { showDock } from "./prefs";
 import { Sprite } from "./components/sprite";
 import { effectiveScale } from "./scale";
 import { on } from "./events";
@@ -98,7 +99,7 @@ export function App() {
       <section class="main">
         <Top />
         {behind ? h(behind, {}) : <Placeholder screen={current} />}
-        <Dock />
+        {showDock.value && <Dock />}
       </section>
       {menu && <UserMenu onClose={() => setMenu(false)} />}
       {notifOpen.value && <NotificationsPop />}
