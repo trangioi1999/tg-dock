@@ -19,8 +19,6 @@ use crate::jira::mapper::parse_jira_time;
 use crate::jira::JiraClient;
 use crate::models::{IndexedMr, MrState, UiError};
 
-/// How far back MRs are read to find CRs (a CR can wait several sprints for its release).
-pub const CR_HISTORY_DAYS: i64 = 180;
 const CONCURRENCY: usize = 3;
 
 /// Where a CR (or one repo of it) stands, in flow order.
@@ -478,15 +476,17 @@ pub struct CrLoadOptions<'a> {
     /// Jira base URL for epic links.
     pub jira_base_url: &'a str,
     pub now: DateTime<Utc>,
+    /// How far back MRs are read (Settings → GitLab; a CR can wait sprints for its release).
+    pub history_days: u32,
 }
 
-/// Read MRs of the last [`CR_HISTORY_DAYS`] days, the board's sprints and the epics' titles.
+/// Read MRs of the last `history_days` days, the board's sprints and the epics' titles.
 pub async fn load_crs(
     gitlab: &GitLabClient,
     options: &CrLoadOptions<'_>,
     cancel: &CancellationToken,
 ) -> Result<CrData, RequestError> {
-    let since = (options.now - Duration::days(CR_HISTORY_DAYS))
+    let since = (options.now - Duration::days(i64::from(options.history_days)))
         .to_rfc3339_opts(SecondsFormat::Millis, true);
     let since = since.as_str();
     let sources: Vec<(String, bool)> = if !options.group_ids.is_empty() {
@@ -594,7 +594,7 @@ pub async fn load_crs(
     }
     Ok(CrData {
         items,
-        history_days: CR_HISTORY_DAYS,
+        history_days: i64::from(options.history_days),
         sprints,
         jira_error,
     })

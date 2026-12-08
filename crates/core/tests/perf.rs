@@ -185,6 +185,7 @@ async fn crs_for_a_big_group() {
         board_id: None,
         jira_base_url: "",
         now: chrono::Utc::now(),
+        history_days: 90,
     };
     let start = tokio::time::Instant::now();
     let data = load_crs(&client(&t), &options, &CancellationToken::new())

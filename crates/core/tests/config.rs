@@ -569,3 +569,12 @@ fn import_file_tells_tg_dock_config_from_vscode_settings() {
     assert!(read_import_file("{\"editor.fontSize\": 13}").is_err());
     assert!(read_import_file("not json").is_err());
 }
+
+#[test]
+fn cr_history_days_defaults_to_three_months_and_is_clamped() {
+    assert_eq!(Config::default().gitlab.cr_history_days, 90);
+    let c = Config::from_value(&serde_json::json!({"gitlab": {"crHistoryDays": 5000}}));
+    assert_eq!(c.gitlab.cr_history_days, 365);
+    let c = Config::from_value(&serde_json::json!({"gitlab": {"crHistoryDays": 30}}));
+    assert_eq!(c.gitlab.cr_history_days, 30);
+}

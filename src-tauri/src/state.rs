@@ -73,8 +73,10 @@ pub struct AppState {
 pub fn sources_for_key(key: &str) -> &'static [SourceId] {
     use SourceId::*;
     match key.split('.').next().unwrap_or("") {
-        "jira" => &[Jira, Sprint],
-        "gitlab" => &[Gitlab, Mr, Linearb, Deploy, Sprint],
+        "jira" => &[Jira, Sprint, Cr],
+        "gitlab" if key == "gitlab.crHistoryDays" => &[Cr],
+        "gitlab" => &[Gitlab, Mr, Linearb, Deploy, Sprint, Cr],
+        "sprint" if key == "sprint.boardId" => &[Sprint, Cr],
         "sprint" => &[Sprint],
         "deploy" => &[Deploy],
         "review" if key == "review.linearbBot" => &[Linearb],
@@ -85,8 +87,8 @@ pub fn sources_for_key(key: &str) -> &'static [SourceId] {
 pub fn sources_for_token(kind: TokenKind) -> &'static [SourceId] {
     use SourceId::*;
     match kind {
-        TokenKind::Jira => &[Jira, Sprint],
-        TokenKind::Gitlab => &[Gitlab, Mr, Linearb, Deploy, Sprint],
+        TokenKind::Jira => &[Jira, Sprint, Cr],
+        TokenKind::Gitlab => &[Gitlab, Mr, Linearb, Deploy, Sprint, Cr],
     }
 }
 

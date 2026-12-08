@@ -12,6 +12,7 @@ export const DRAFT_KEYS = [
   "gitlab.baseUrl",
   "gitlab.groupIds",
   "gitlab.projectIds",
+  "gitlab.crHistoryDays",
   "sprint.boardId",
   "sprint.hoursPerDay",
   "sprint.workDays",

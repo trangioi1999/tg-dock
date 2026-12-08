@@ -35,6 +35,7 @@ pub const PATCH_KEYS: &[&str] = &[
     "gitlab.baseUrl",
     "gitlab.groupIds",
     "gitlab.projectIds",
+    "gitlab.crHistoryDays",
     "sprint.boardId",
     "sprint.hoursPerDay",
     "sprint.workDays",
@@ -303,6 +304,10 @@ fn check(key: &str, v: &Value) -> Checked {
             .filter(|n| (1.0..=1000.0).contains(n))
             .map(|n| json!(n as u64))
             .ok_or("Số task tối đa phải từ 1 đến 1000."),
+        "gitlab.crHistoryDays" => integer(v)
+            .filter(|n| (7.0..=365.0).contains(n))
+            .map(|n| json!(n as u64))
+            .ok_or("Số ngày đọc CR phải từ 7 đến 365."),
         "gitlab.baseUrl" => {
             let url = normalize_base_url(v);
             if is_valid_base_url(&url) {

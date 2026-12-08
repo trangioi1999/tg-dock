@@ -117,6 +117,15 @@ pub struct GitLabConfig {
     pub project_ids: Vec<String>,
     /// Group IDs or paths used to find MRs by Jira key.
     pub group_ids: Vec<String>,
+    /// How many days back CRs looks for MRs (7–365). Fewer days read fewer pages.
+    #[serde(default = "default_cr_history_days")]
+    pub cr_history_days: u32,
+}
+
+pub const DEFAULT_CR_HISTORY_DAYS: u32 = 90;
+
+fn default_cr_history_days() -> u32 {
+    DEFAULT_CR_HISTORY_DAYS
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -366,6 +375,13 @@ impl Config {
                     .unwrap_or_else(|| DEFAULT_GITLAB_URL.to_string()),
                 project_ids: clean_list(get("gitlab.projectIds")),
                 group_ids,
+                cr_history_days: num(
+                    get("gitlab.crHistoryDays"),
+                    DEFAULT_CR_HISTORY_DAYS as f64,
+                    7.0,
+                    365.0,
+                )
+                .round() as u32,
             },
             sprint: SprintConfig {
                 board_id: positive_int(get("sprint.boardId")),

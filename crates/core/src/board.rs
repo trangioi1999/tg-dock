@@ -613,6 +613,7 @@ impl BoardService {
                     board_id: config.sprint.board_id,
                     jira_base_url: &config.jira.base_url,
                     now: (self.deps.clock)(),
+                    history_days: config.gitlab.cr_history_days,
                 };
                 Ok(SourceData::Cr(
                     load_crs(&self.gitlab_client(config), &options, cancel).await?,

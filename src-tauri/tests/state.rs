@@ -119,8 +119,14 @@ fn keys_map_to_sources() {
             SourceId::Mr,
             SourceId::Linearb,
             SourceId::Deploy,
-            SourceId::Sprint
+            SourceId::Sprint,
+            SourceId::Cr
         ]
+    );
+    assert_eq!(sources_for_key("gitlab.crHistoryDays"), &[SourceId::Cr]);
+    assert_eq!(
+        sources_for_key("sprint.boardId"),
+        &[SourceId::Sprint, SourceId::Cr]
     );
     assert_eq!(sources_for_key("review.linearbBot"), &[SourceId::Linearb]);
     assert!(sources_for_key("review.worktreeRoot").is_empty());

@@ -4,4 +4,8 @@ export type GitLabConfig = { baseUrl: string, projectIds: Array<string>,
 /**
  * Group IDs or paths used to find MRs by Jira key.
  */
-groupIds: Array<string>, };
+groupIds: Array<string>, 
+/**
+ * How many days back CRs looks for MRs (7–365). Fewer days read fewer pages.
+ */
+crHistoryDays: number, };

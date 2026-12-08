@@ -507,6 +507,9 @@ function GitlabPanel({ view, d }: { view: SettingsView; d: Draft }) {
             </button>
           )}
         </Field>
+        <Field label="CRs: look back (days)" k="gitlab.crHistoryDays" id="f-crdays" style={{ marginTop: "16px" }} hint="MRs older than this are not read for CRs. 90 days (3 months) suits most teams; more days load slower.">
+          <NumberInput k="gitlab.crHistoryDays" d={d} id="f-crdays" min={7} max={365} width="160px" />
+        </Field>
       </div>
       {picking && (
         <ProjectPicker

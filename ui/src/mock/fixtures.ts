@@ -304,7 +304,7 @@ export function config(): Config {
   return {
     version: 1,
     jira: { deployment: "cloud", baseUrl: JIRA, email: "gioi@acme.vn", jql: "assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC", maxResults: 50 },
-    gitlab: { baseUrl: GITLAB, projectIds: ["bb/payment-service"], groupIds: ["bb"] },
+    gitlab: { baseUrl: GITLAB, projectIds: ["bb/payment-service"], groupIds: ["bb"], crHistoryDays: 90 },
     sprint: { boardId: 34, hoursPerDay: 8, workDays: ["mon", "tue", "wed", "thu", "fri"] },
     cache: { ttlSeconds: 300 },
     deploy: {
@@ -424,7 +424,7 @@ export function crData(): CrData {
     sprint,
   });
   return {
-    historyDays: 180,
+    historyDays: 90,
     sprints,
     items: [
       {
