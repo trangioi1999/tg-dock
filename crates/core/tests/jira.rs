@@ -453,3 +453,47 @@ async fn moves_an_issue_only_through_an_offered_transition() {
         1
     );
 }
+
+#[tokio::test]
+async fn logs_work_with_a_comment_in_each_api_version() {
+    use tg_dock_core::jira::worklog::*;
+    for (deployment, path, comment) in [
+        (
+            JiraDeployment::Cloud,
+            "/rest/api/3/issue/BB-1974/worklog",
+            json!({"type": "doc", "version": 1, "content": [{"type": "paragraph", "content": [{"type": "text", "text": "API done"}]}]}),
+        ),
+        (
+            JiraDeployment::Server,
+            "/rest/api/2/issue/BB-1974/worklog",
+            json!("API done"),
+        ),
+    ] {
+        let t = Arc::new(FakeTransport::new().on(Method::Post, path, |_, _| json!({"id": "1"})));
+        let c = client(t.clone(), deployment, "https://jira.test", "a@b.c", "t");
+        log_work(
+            &c,
+            "BB-1974",
+            "2026-12-08T09:00:00.000+0700",
+            5400,
+            Some(" API done "),
+            &none(),
+        )
+        .await
+        .unwrap();
+        let body: Value = serde_json::from_str(t.calls()[0].body.as_deref().unwrap()).unwrap();
+        assert_eq!(
+            body,
+            json!({"started": "2026-12-08T09:00:00.000+0700", "timeSpentSeconds": 5400, "comment": comment})
+        );
+    }
+}
+
+#[test]
+fn checks_a_worklog_before_sending() {
+    use tg_dock_core::jira::worklog::*;
+    assert_eq!(check_worklog("2026-12-08T09:00:00.000+0700", 3600), None);
+    assert!(check_worklog("2026-12-08 09:00", 3600).is_some());
+    assert!(check_worklog("2026-12-08T09:00:00.000+0700", 30).is_some());
+    assert!(check_worklog("2026-12-08T09:00:00.000+0700", 25 * 3600).is_some());
+}

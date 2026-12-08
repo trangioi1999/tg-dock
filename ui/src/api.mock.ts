@@ -170,6 +170,21 @@ export function createMock(options: MockOptions = {}): Handler {
       void load(["jira"], true);
       return t;
     },
+    jira_log_work: async ({ key, started, seconds, comment }) => {
+      await sleep(delay);
+      const issue = full.jira.data?.issues[key];
+      if (!issue) throw { kind: "http", message: `Không tìm thấy ${key}` };
+      issue.timeSpentSeconds = (issue.timeSpentSeconds ?? 0) + seconds;
+      const day = full.sprint.data?.days.find((d) => d.date === started.slice(0, 10));
+      if (day) {
+        const hours = seconds / 3600;
+        day.hours += hours;
+        day.entries = [...day.entries, { issueKey: key, issueTitle: issue.title, hours, comment: comment ?? undefined, startedAt: started, url: issue.url }];
+      }
+      for (const s of ["jira", "sprint"] as const) loaded.delete(s);
+      void load(["jira", "sprint"], true);
+      return null;
+    },
     gitlab_projects: () => [
       { path: "bb/payment-gateway", name: "payment-gateway" },
       { path: "bb/payment-service", name: "payment-service" },

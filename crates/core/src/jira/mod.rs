@@ -6,5 +6,6 @@ pub mod mapper;
 pub mod sprint;
 pub mod status;
 pub mod tasks;
+pub mod worklog;
 
 pub use client::JiraClient;

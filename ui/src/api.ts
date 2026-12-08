@@ -47,6 +47,7 @@ export interface Commands {
   jira_boards: [{}, BoardOption[]];
   jira_transitions: [{ key: string }, JiraTransition[]];
   jira_transition: [{ key: string; transitionId: string }, JiraTransition];
+  jira_log_work: [{ key: string; started: string; seconds: number; comment: string | null }, null];
   gitlab_projects: [{ groupIds: string[] }, ProjectOption[]];
   deploy_detect_prefixes: [{ projects: string[] }, TagGuess[]];
   mr_detail: [{ projectId: number; iid: number }, MrDetail];
@@ -128,6 +129,7 @@ export const api = {
   jiraBoards: () => call("jira_boards", {}),
   jiraTransitions: (key: string) => call("jira_transitions", { key }),
   jiraTransition: (key: string, transitionId: string) => call("jira_transition", { key, transitionId }),
+  jiraLogWork: (key: string, started: string, seconds: number, comment: string | null) => call("jira_log_work", { key, started, seconds, comment }),
   gitlabProjects: (groupIds: string[]) => call("gitlab_projects", { groupIds }),
   deployDetectPrefixes: (projects: string[]) => call("deploy_detect_prefixes", { projects }),
   mrDetail: (projectId: number, iid: number) => call("mr_detail", { projectId, iid }),

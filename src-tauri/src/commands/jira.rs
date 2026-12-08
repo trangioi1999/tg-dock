@@ -1,8 +1,9 @@
-//! Jira status changes (stories, epics and any other issue).
+//! Jira writes TG Dock makes on a click: status changes and worklogs.
 
 use tauri::State;
 use tg_dock_core::http::to_ui_error;
 use tg_dock_core::jira::status::{list_transitions, transition_issue, JiraTransition};
+use tg_dock_core::jira::worklog::log_work;
 use tg_dock_core::models::{SourceId, UiError, UiErrorKind};
 use tokio_util::sync::CancellationToken;
 
@@ -43,4 +44,35 @@ pub async fn jira_transition(
         async move { board.refresh(&[SourceId::Jira, SourceId::Sprint]).await },
     );
     Ok(moved)
+}
+
+/// Log time on `key`, then reload tasks and the sprint so the hours show.
+#[tauri::command]
+pub async fn jira_log_work(
+    state: State<'_, AppState>,
+    key: String,
+    started: String,
+    seconds: u32,
+    comment: Option<String>,
+) -> Result<(), UiError> {
+    let client = state.board.jira_for_actions()?;
+    log_work(
+        &client,
+        &key,
+        &started,
+        seconds,
+        comment.as_deref(),
+        &CancellationToken::new(),
+    )
+    .await
+    .map_err(|e| match e {
+        Ok(message) => ui_error(UiErrorKind::Config, message),
+        Err(e) => to_ui_error(&e, "Jira", state.board.timeout()),
+    })?;
+    (state.log)(&format!("[jira] logged {seconds}s on {key}"));
+    let board = state.board.clone();
+    tauri::async_runtime::spawn(
+        async move { board.refresh(&[SourceId::Jira, SourceId::Sprint]).await },
+    );
+    Ok(())
 }

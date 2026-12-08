@@ -247,6 +247,44 @@ impl JiraClient {
         Ok(worklogs)
     }
 
+    /// Add a worklog. `started` is Jira's format, e.g. "2026-12-08T09:00:00.000+0700".
+    /// Cloud (v3) takes the comment as a document, Server (v2) as plain text. Not retried.
+    pub async fn add_worklog(
+        &self,
+        key: &str,
+        started: &str,
+        seconds: u32,
+        comment: Option<&str>,
+        cancel: &CancellationToken,
+    ) -> Result<Value, RequestError> {
+        let url = build_url(
+            &self.base_url,
+            &format!(
+                "/rest/api/{}/issue/{}/worklog",
+                self.api_version(),
+                encode_component(key)
+            ),
+            &[],
+        )?;
+        let headers = [("Authorization".to_string(), self.auth_header())];
+        let mut body = serde_json::json!({ "started": started, "timeSpentSeconds": seconds });
+        if let Some(text) = comment.map(str::trim).filter(|t| !t.is_empty()) {
+            body["comment"] = match self.deployment {
+                JiraDeployment::Cloud => serde_json::json!({
+                    "type": "doc",
+                    "version": 1,
+                    "content": [{"type": "paragraph", "content": [{"type": "text", "text": text}]}]
+                }),
+                JiraDeployment::Server => Value::String(text.to_string()),
+            };
+        }
+        Ok(self
+            .http
+            .post_json(&url, &headers, &body, cancel)
+            .await?
+            .data)
+    }
+
     /// Status changes the issue's workflow allows from its current status, for this user.
     pub async fn transitions(
         &self,

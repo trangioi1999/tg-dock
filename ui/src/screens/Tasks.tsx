@@ -11,7 +11,7 @@ import type { TaskItem } from "../bindings/TaskItem";
 import { Fragment } from "preact";
 import { api, asUiError } from "../api";
 import { EmptyBox, SourceView, copyText, openExternal, useFocusRequest, usePersistentState } from "../components/common";
-import { Page, Segmented, Tabs } from "../components/layout";
+import { Dialog, Page, Segmented, Tabs } from "../components/layout";
 import { focusItem } from "../components/Palette";
 import { Glyph } from "../components/sprite";
 import { dueInfo, dueLabel, todayKey } from "../lib/due";
@@ -19,8 +19,9 @@ import { clockTime, formatFte, formatHours, relativeTime, shortDate, weekdayShor
 import { pushesForKeyOn, type GitTone } from "../lib/gitLinks";
 import { rowGitChip, taskGitView, type TaskGitView } from "../lib/taskGit";
 import { childrenOf, statusHint, transitionFor, type StatusHint } from "../lib/taskStatus";
+import { formatDuration, jiraStarted, parseDuration, restOfDay } from "../lib/worklog";
 import { ancestorsOf, buildRows, myLogs, progressOf, tabCounts, timeOf, typeLabel, type Row, type TaskTab, type TaskView } from "../lib/taskTree";
-import { board, navigate, refresh, toast } from "../store";
+import { board, navigate, refresh, settings, toast } from "../store";
 
 const SOURCES: SourceId[] = ["jira", "gitlab", "sprint"];
 const TONE_PILL: Record<GitTone, string> = { ok: "green", run: "blue", warn: "amber", err: "red", none: "grey" };
@@ -299,6 +300,7 @@ function TaskDetail(props: { task: TaskItem; data: JiraData; gitlab?: GitLabData
   const ideMr = git?.mrs.find((m) => m.mr.state === "opened")?.mr ?? git?.mrs[0]?.mr;
   const crumbClass = (t: TaskItem) => (t.level === "epic" ? "epic" : t.level === "subtask" ? "sub" : "us");
   const crumbTag = (t: TaskItem) => (t.level === "epic" ? "EPIC" : t.level === "subtask" ? "" : "US");
+  const [logging, setLogging] = useState(false);
 
   return (
     <div class="card enter" style={{ padding: "24px" }} aria-live="polite">
@@ -317,6 +319,9 @@ function TaskDetail(props: { task: TaskItem; data: JiraData; gitlab?: GitLabData
         <div style={{ flex: 1 }} />
         <button class="btn ghost sm" onClick={() => openExternal(task.url)}>
           Open in Jira
+        </button>
+        <button class="btn sm" onClick={() => setLogging(true)}>
+          Log work
         </button>
         {ideMr && (
           <button class="btn sm" onClick={() => api.mrOpenInIde(ideMr.projectId, ideMr.iid).catch((e) => toast(asUiError(e).message, "error"))}>
@@ -352,12 +357,103 @@ function TaskDetail(props: { task: TaskItem; data: JiraData; gitlab?: GitLabData
         <FteToday report={report} gitlab={gitlab} taskKey={task.key} />
       </div>
 
+      {logging && <LogWorkDialog task={task} report={report} onClose={() => setLogging(false)} />}
       {gitlab && git ? (
         <MergeFlow task={task} git={git} gitlab={gitlab} />
       ) : (
         <p class="muted">{props.gitlabStatus === "unconfigured" ? "Connect GitLab to see the branch, MR and merge flow for this task." : "Waiting for GitLab…"}</p>
       )}
     </div>
+  );
+}
+
+const QUICK_DURATIONS = ["30m", "1h", "2h", "4h"];
+
+/** Log time on an issue: date, how long, an optional comment. Shows what is already logged that day. */
+function LogWorkDialog({ task, report, onClose }: { task: TaskItem; report: SprintReport | null; onClose: () => void }) {
+  const [date, setDate] = useState(todayKey());
+  const [time, setTime] = useState("");
+  const [comment, setComment] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const seconds = parseDuration(time);
+  const perDay = report?.hoursPerDay ?? settings.value?.config.sprint.hoursPerDay ?? 8;
+  const day = report?.days.find((d) => d.date === date);
+  const rest = day ? restOfDay(day.hours, perDay) : null;
+  const send = async () => {
+    if (!seconds || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.jiraLogWork(task.key, jiraStarted(date), seconds, comment.trim() || null);
+      toast(`Logged ${formatDuration(seconds)} on ${task.key}`, "ok");
+      onClose();
+    } catch (e) {
+      setError(asUiError(e).message);
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog
+      title={`Log work on ${task.key}`}
+      onClose={onClose}
+      footer={
+        <>
+          {error && (
+            <span role="alert" style={{ color: "#b42318", fontSize: "13px" }}>
+              {error}
+            </span>
+          )}
+          <span class="grow" />
+          <button class="btn ghost sm" onClick={onClose}>
+            Cancel
+          </button>
+          <button class="btn sm" disabled={!seconds || busy} onClick={send}>
+            {busy ? "Logging…" : seconds ? `Log ${formatDuration(seconds)}` : "Log work"}
+          </button>
+        </>
+      }
+    >
+      <p class="time" style={{ margin: 0 }}>
+        {task.title}
+      </p>
+      <div class="two">
+        <div class="field">
+          <label for="lw-time">Time spent</label>
+          <input
+            id="lw-time"
+            class="input"
+            autoFocus
+            placeholder="2h, 1h 30m, 1.5"
+            value={time}
+            style={time && !seconds ? { borderColor: "var(--red)" } : undefined}
+            onInput={(e) => setTime(e.currentTarget.value)}
+            onKeyDown={(e) => e.key === "Enter" && void send()}
+          />
+          <div class="lw-chips">
+            {QUICK_DURATIONS.map((q) => (
+              <button key={q} class={`chip-btn ${time === q ? "on" : ""}`} onClick={() => setTime(q)}>
+                {q}
+              </button>
+            ))}
+            {rest && (
+              <button class="chip-btn" title={`Fill the day up to ${perDay}h`} onClick={() => setTime(formatDuration(rest))}>
+                Rest of day · {formatDuration(rest)}
+              </button>
+            )}
+          </div>
+        </div>
+        <div class="field">
+          <label for="lw-date">Date</label>
+          <input id="lw-date" class="input" type="date" value={date} max={todayKey()} onInput={(e) => e.currentTarget.value && setDate(e.currentTarget.value)} />
+          <small>{day ? `You logged ${formatHours(day.hours)} of ${perDay}h that day` : report ? "Outside the active sprint" : "Starts at 09:00 that day"}</small>
+        </div>
+      </div>
+      <div class="field">
+        <label for="lw-comment">Comment (optional)</label>
+        <textarea id="lw-comment" class="input" rows={3} placeholder="What you worked on" value={comment} onInput={(e) => setComment(e.currentTarget.value)} />
+      </div>
+    </Dialog>
   );
 }
 
