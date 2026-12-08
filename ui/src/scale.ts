@@ -1,5 +1,5 @@
 // Interface size: the whole window is zoomed so the layout keeps its proportions on any screen.
-// "auto" follows the window width; a number is a fixed size the user picked in Settings.
+// "auto" follows the window width; a number is a fixed size. The default is 100%.
 
 import { computed, signal } from "@preact/signals";
 
@@ -10,8 +10,9 @@ const KEY = "tg-dock.uiScale";
 
 function load(): UiScale {
   const raw = typeof localStorage !== "undefined" ? localStorage.getItem(KEY) : null;
-  const n = raw === null || raw === "auto" ? "auto" : Number(raw);
-  return UI_SCALES.includes(n as UiScale) ? (n as UiScale) : "auto";
+  // Nothing chosen yet: 100%. "auto" only when the user picked it.
+  const n = raw === null ? 1 : raw === "auto" ? "auto" : Number(raw);
+  return UI_SCALES.includes(n as UiScale) ? (n as UiScale) : 1;
 }
 
 export const uiScale = signal<UiScale>(load());
