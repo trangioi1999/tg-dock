@@ -104,6 +104,7 @@ function DeployBody({ list, branches, branch, onBranch }: { list: DeployComponen
   const [filter, setFilter] = usePersistentState<DeployFilter>("deploy.filter", "all");
   const [query, setQuery] = useState("");
   const [picked, setPicked] = usePersistentState<string[]>("deploy.selected", []);
+  const [showPicked, setShowPicked] = useState(false);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [focus, setFocus] = useState<string | null>(null);
   const [batch, setBatch] = useState<{
@@ -300,9 +301,10 @@ function DeployBody({ list, branches, branch, onBranch }: { list: DeployComponen
 
       {selected.length > 0 && (
         <div class="bar-float" role="region" aria-label="Selected components">
-          <b>{selected.length} selected</b>
-          <span class="time bar-sum" title={newTags.map((t) => tagLabel(t.name, t.tag)).join("\n")}>
-            {newTags.map((t) => tagLabel(t.name, t.tag)).join(" · ")} · from {branch}
+          <b style={{ whiteSpace: "nowrap" }}>{selected.length} selected</b>
+          <SelectedChips tags={newTags} onRemove={(n) => toggle([n], false)} onMore={() => setShowPicked(true)} />
+          <span class="time" style={{ whiteSpace: "nowrap" }}>
+            from {branch}
           </span>
           <button class="btn ghost sm" onClick={() => setPicked([])}>
             Clear
@@ -319,6 +321,14 @@ function DeployBody({ list, branches, branch, onBranch }: { list: DeployComponen
       {batch && <BatchDialog batch={batch} redeploy={list.filter((c) => !hasNew(c, batch.plan.branch)).map((c) => c.name)} busy={busy} onClose={() => setBatch(null)} onConfirm={runBatch} />}
       {results && <ResultsDialog results={results} watches={watches} onClose={() => setResults(null)} />}
       {savePreset && <SavePresetDialog names={selected} onClose={() => setSavePreset(false)} />}
+      {showPicked && selected.length > 0 && (
+        <PickedDialog
+          rows={newTags.map((t) => ({ ...t, current: list.find((c) => c.name === t.name)?.latestTag, ahead: aheadOf(list.find((c) => c.name === t.name)!, branch) }))}
+          branch={branch}
+          onRemove={(n) => toggle([n], false)}
+          onClose={() => setShowPicked(false)}
+        />
+      )}
     </>
   );
 }
@@ -654,6 +664,118 @@ function RedeployDialog({ c, onClose }: { c: DeployComponent; onClose: () => voi
             ]
           )}
         </div>
+      </div>
+    </Dialog>
+  );
+}
+
+/**
+ * The new tags of the selection as chips, as many as fit on one line, then "+N" (which, like
+ * clicking the row, opens the full list).
+ */
+function SelectedChips({ tags, onRemove, onMore }: { tags: { name: string; tag: string }[]; onRemove: (name: string) => void; onMore: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState(tags.length);
+  const key = tags.map((t) => t.tag).join(" ");
+  useLayoutEffect(() => {
+    const box = ref.current;
+    if (!box) return;
+    const measure = () => {
+      // Lay out every chip, then keep those that end before the room the "+N" chip needs.
+      const chips = [...box.querySelectorAll<HTMLElement>(".selc:not(.more)")];
+      chips.forEach((c) => (c.style.display = ""));
+      const right = box.getBoundingClientRect().right;
+      let n = chips.findIndex((c, i) => c.getBoundingClientRect().right > right - (i < chips.length - 1 ? 64 : 0));
+      if (n === -1) n = chips.length;
+      chips.forEach((c, i) => (c.style.display = i < n ? "" : "none"));
+      setFit(n);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [key]);
+  const hidden = tags.length - fit;
+  return (
+    <div class="sel-chips" ref={ref}>
+      {tags.map((t) => (
+        <span key={t.name} class="selc" title={`${t.name}: ${t.tag}`}>
+          <span class="code">{tagLabel(t.name, t.tag)}</span>
+          <button class="selx" aria-label={`Unselect ${t.name}`} onClick={() => onRemove(t.name)}>
+            ×
+          </button>
+        </span>
+      ))}
+      {hidden > 0 && (
+        <button class="selc more" onClick={onMore} title="See all selected tags">
+          +{hidden}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Every selected component with its current and new tag; unselect from here too. */
+function PickedDialog({
+  rows,
+  branch,
+  onRemove,
+  onClose,
+}: {
+  rows: { name: string; tag: string; current?: string; ahead?: number }[];
+  branch: string;
+  onRemove: (name: string) => void;
+  onClose: () => void;
+}) {
+  const [filter, setFilter] = useState("");
+  const shown = rows.filter((r) => `${r.name} ${r.tag}`.toLowerCase().includes(filter.toLowerCase()));
+  return (
+    <Dialog
+      title={`${rows.length} selected · new tags from ${branch}`}
+      size="wide"
+      onClose={onClose}
+      footer={
+        <>
+          <span style={{ flex: 1 }} />
+          <button class="btn ghost sm" onClick={() => copyText(rows.map((r) => r.tag).join("\n"))}>
+            Copy all tags
+          </button>
+          <button class="btn sm" onClick={onClose}>
+            Done
+          </button>
+        </>
+      }
+    >
+      {rows.length > 8 && <input class="input" placeholder="Filter…" aria-label="Filter selected" value={filter} onInput={(e) => setFilter(e.currentTarget.value)} style={{ marginBottom: "10px" }} />}
+      <div style={{ maxHeight: "420px", overflow: "auto" }}>
+        <table class="t plan">
+          <thead>
+            <tr>
+              <th>Component</th>
+              <th>Current tag → new tag</th>
+              <th>New commits</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((r) => (
+              <tr key={r.name}>
+                <td>
+                  <b>{r.name}</b>
+                </td>
+                <td class="code tagcell">
+                  <span class="muted">{r.current ?? "—"}</span> → <span style={{ color: "var(--blue-2)" }}>{r.tag}</span>
+                </td>
+                <td>{r.ahead ? `+${r.ahead}` : <span class="muted">none (redeploy)</span>}</td>
+                <td style={{ textAlign: "right" }}>
+                  <button class="link-btn" onClick={() => onRemove(r.name)}>
+                    Remove
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </Dialog>
   );

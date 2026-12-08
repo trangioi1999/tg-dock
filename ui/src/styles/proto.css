@@ -485,13 +485,15 @@ table.t.plan td.commit { max-width: 280px; white-space: nowrap; overflow: hidden
 .stg.manual { border: 1px solid var(--line-strong); background: #fff; color: var(--ink); }
 .stg.run::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: blink 1.2s ease-in-out infinite; }
 @keyframes blink { 50% { opacity: .3; } }
-/* Action bar of a selection: pinned to the bottom of the screen while the list scrolls, above the dock. */
+/* Action bar of a selection: pinned to the bottom of the screen while the list scrolls, just above
+   the dock (or at the very bottom without it). Sticky offsets count from inside .scroll's 120px
+   bottom padding, hence the negative values. */
 .bar-float {
-  position: sticky; bottom: 100px; z-index: 4; margin-top: 16px; display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+  position: sticky; bottom: -48px; z-index: 4; margin-top: 16px; display: flex; align-items: center; gap: 12px; padding: 12px 16px;
   border-radius: 16px; background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(16px);
   border: 1px solid rgba(255, 255, 255, 0.9); box-shadow: 0 12px 32px rgba(16, 24, 40, 0.14);
 }
-.no-dock .bar-float { bottom: 16px; }
+.no-dock .bar-float { bottom: -112px; }
 
 /* review */
 .thread { display: flex; gap: 14px; padding: 16px 18px; border-radius: 18px; background: rgba(255, 255, 255, 0.8); border: 1px solid var(--line); transition: border-color .16s var(--ease), box-shadow .16s var(--ease); }
@@ -1294,4 +1296,12 @@ html[data-theme="dark"] .assignee { background: rgba(255, 255, 255, 0.08); }
 .rd-job .sdot.t-run { background: var(--blue); }
 .rd-job .sdot.t-manual { background: #f79009; }
 html[data-theme="dark"] .rd-tag:hover { background: rgba(255, 255, 255, 0.06); }
-.bar-float .bar-sum { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sel-chips { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 6px; overflow: hidden; }
+.selc { flex: none; display: inline-flex; align-items: center; gap: 2px; height: 28px; padding: 0 4px 0 10px; border-radius: 9px; background: var(--blue-soft); color: var(--blue-2); font-size: 12px; white-space: nowrap; }
+.selc .code { font-family: var(--mono); }
+.selc.more { padding: 0 10px; border: 0; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; background: #eef1f6; color: var(--ink-2); }
+.selc.more:hover { background: #e4e8ef; }
+.selx { width: 20px; height: 20px; border: 0; border-radius: 6px; background: transparent; color: currentColor; opacity: .55; font-size: 15px; line-height: 1; cursor: pointer; }
+.selx:hover { opacity: 1; background: rgba(31, 107, 255, 0.12); }
+.sel-all { flex: none; font-size: 12.5px; }
+html[data-theme="dark"] .selc.more { background: rgba(255, 255, 255, 0.08); color: var(--ink); }
