@@ -1,5 +1,6 @@
-// ⌘K palette, ⌘R refresh the current screen, ⌘, settings, ⌘1…6 switch screens (Ctrl on Windows / Linux).
+// ⌘K palette, ⌘R refresh the current screen, ⌘, settings, ⌘B collapse the sidebar, ⌘1…6 switch screens (Ctrl on Windows / Linux).
 
+import { setSideCollapsed, sideCollapsed } from "./prefs";
 import { navigate, paletteOpen, refresh, screen, SCREENS, sourcesOf } from "./store";
 
 export function installShortcuts(): () => void {
@@ -13,6 +14,9 @@ export function installShortcuts(): () => void {
     } else if (key === "r") {
       e.preventDefault();
       void refresh(sourcesOf(screen.value));
+    } else if (key === "b" && !e.shiftKey && !(e.target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable]")) {
+      e.preventDefault();
+      setSideCollapsed(!sideCollapsed.value);
     } else if (key === ",") {
       e.preventDefault();
       navigate("settings");

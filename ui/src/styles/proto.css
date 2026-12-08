@@ -119,10 +119,9 @@ button { font: inherit; color: inherit; }
 /* sidebar: a round fold button on its right edge, and the icons-only width */
 .side { position: relative; z-index: 3; }
 .brand-t { flex: 1; min-width: 0; }
-.side-fold { position: absolute; top: 26px; right: -13px; width: 26px; height: 26px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 50%; background: #fff; color: var(--muted); cursor: pointer; box-shadow: 0 2px 6px rgba(16, 24, 40, 0.08); opacity: 0; transition: opacity .16s var(--ease), color .16s var(--ease); }
-.side:hover .side-fold, .side-fold:focus-visible, .side-mini .side-fold { opacity: 1; }
-.side-fold:hover { color: var(--ink); border-color: var(--line-strong); }
-html[data-theme="dark"] .side-fold { background: #1a1e28; }
+/* Collapse / expand: a quiet row at the bottom of the menu. */
+.nav.side-fold { color: var(--muted); font-weight: 500; margin-bottom: 6px; }
+.nav.side-fold .ico { color: currentColor; }
 .window { transition: grid-template-columns .2s var(--ease); }
 .window.side-mini { grid-template-columns: 76px minmax(0, 1fr); }
 .side-mini .side { padding-left: 12px; padding-right: 12px; }
@@ -486,11 +485,13 @@ table.t.plan td.commit { max-width: 280px; white-space: nowrap; overflow: hidden
 .stg.manual { border: 1px solid var(--line-strong); background: #fff; color: var(--ink); }
 .stg.run::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: blink 1.2s ease-in-out infinite; }
 @keyframes blink { 50% { opacity: .3; } }
+/* Action bar of a selection: pinned to the bottom of the screen while the list scrolls, above the dock. */
 .bar-float {
-  position: relative; margin-top: 16px; display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+  position: sticky; bottom: 100px; z-index: 4; margin-top: 16px; display: flex; align-items: center; gap: 12px; padding: 12px 16px;
   border-radius: 16px; background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(16px);
   border: 1px solid rgba(255, 255, 255, 0.9); box-shadow: 0 12px 32px rgba(16, 24, 40, 0.14);
 }
+.no-dock .bar-float { bottom: 16px; }
 
 /* review */
 .thread { display: flex; gap: 14px; padding: 16px 18px; border-radius: 18px; background: rgba(255, 255, 255, 0.8); border: 1px solid var(--line); transition: border-color .16s var(--ease), box-shadow .16s var(--ease); }
@@ -955,7 +956,8 @@ html[data-theme="dark"] .window { background: rgba(16, 19, 27, 0.94); border-col
 html[data-theme="dark"] .side, html[data-theme="dark"] .set-nav { background: rgba(255, 255, 255, 0.03); }
 html[data-theme="dark"] .card { border-color: rgba(255, 255, 255, 0.06); }
 html[data-theme="dark"] :is(.nav:hover, .me:hover, .iconbtn:hover, .iconbtn.on, .row:hover, .item:hover, .file:hover, .col-bar:hover, .tab:hover, .seg button:hover, .sn:hover, .dir > summary:hover, .desc > summary:hover, .dgrp > .drow:hover, .drow:not(.head):hover, .repo-pick label:hover, table.t tbody tr:hover td) { background: rgba(255, 255, 255, 0.06); }
-html[data-theme="dark"] :is(.stat, .act, .tile, .chip-btn, .thread, .fcard, .desc, .mergebox, .ftree, .explain div, .fdetail, .ob-opt, .ob-check li, .repo-pick, .save-bar, .tabs, .seg, .bar-float, .dgrp.open > .drow) { background: rgba(255, 255, 255, 0.04); }
+html[data-theme="dark"] :is(.stat, .act, .tile, .chip-btn, .thread, .fcard, .desc, .mergebox, .ftree, .explain div, .fdetail, .ob-opt, .ob-check li, .repo-pick, .save-bar, .tabs, .seg, .dgrp.open > .drow) { background: rgba(255, 255, 255, 0.04); }
+html[data-theme="dark"] .bar-float { background: rgba(30, 35, 46, 0.88); border-color: rgba(255, 255, 255, 0.08); }
 html[data-theme="dark"] :is(.act:hover, .chip-btn:hover, .btn.ghost:hover) { background: rgba(255, 255, 255, 0.1); }
 html[data-theme="dark"] :is(.tab.on, .seg button.on, .sn.on) { background: rgba(255, 255, 255, 0.12); box-shadow: none; }
 html[data-theme="dark"] .chip-btn.on { background: var(--ink); color: #101828; }
@@ -1270,3 +1272,26 @@ html[data-theme="dark"] .assignee { background: rgba(255, 255, 255, 0.08); }
 
 /* buttons and code chips never break onto two lines */
 .btn, .t th { white-space: nowrap; }
+
+/* Deploy: redeploy an older tag */
+.d-act .rd-btn { color: var(--muted); opacity: .55; transition: opacity .16s var(--ease), color .16s var(--ease); }
+.drow:hover .rd-btn, .rd-btn:focus-visible { opacity: 1; }
+.d-act .rd-btn:hover { color: var(--blue-2); }
+.rd-grid { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; min-height: 280px; }
+.rd-tags { display: flex; flex-direction: column; gap: 4px; max-height: 360px; overflow: auto; padding-right: 4px; border-right: 1px solid var(--line); }
+.rd-tag { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 0; border-radius: 10px; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.rd-tag .code { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.rd-tag .time { margin-left: auto; font-size: 12px; white-space: nowrap; }
+.rd-tag:hover { background: rgba(16, 24, 40, 0.04); }
+.rd-tag.on { background: var(--blue-soft); color: var(--blue-2); }
+.rd-jobs { display: flex; flex-direction: column; gap: 14px; max-height: 360px; overflow: auto; }
+.rd-stage .wh { display: block; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: capitalize; margin-bottom: 6px; }
+.rd-job { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; }
+.rd-job + .rd-job { margin-top: 6px; }
+.rd-job .sdot { width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); }
+.rd-job .sdot.t-ok { background: #12b76a; }
+.rd-job .sdot.t-fail { background: #f04438; }
+.rd-job .sdot.t-run { background: var(--blue); }
+.rd-job .sdot.t-manual { background: #f79009; }
+html[data-theme="dark"] .rd-tag:hover { background: rgba(255, 255, 255, 0.06); }
+.bar-float .bar-sum { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { deployComponents } from "../mock/fixtures";
-import { actionLabel, applyFilter, canTag, hasNew, filterCounts, groupsOf, keepSelectable, nextAction, nextTag, pipelineLine, pipelineTone, quickPicks, tagVersion, stageLabel, flowStages } from "./deploy";
+import { actionLabel, applyFilter, canTag, hasNew, filterCounts, groupsOf, keepSelectable, nextAction, nextTag, pipelineLine, pipelineTone, quickPicks, tagLabel, stageLabel, flowStages } from "./deploy";
 
 describe("deploy helpers", () => {
   const list = deployComponents();
@@ -11,6 +11,8 @@ describe("deploy helpers", () => {
     expect(nextTag(payment, "minor")).toBe("payment-v0.3.0");
     expect(nextTag(payment, "major")).toBe("payment-v1.0.0");
     expect(nextTag({ tagPrefix: "x-v", latestVersion: undefined }, "patch")).toBe("x-v0.0.1");
+    // No prefix configured: bare version tags stay bare.
+    expect(nextTag({ tagPrefix: "", latestVersion: [3, 6, 9] }, "patch")).toBe("3.6.10");
   });
 
   it("allows a tag on any existing branch, new commits or not (a redeploy for dependencies)", () => {
@@ -69,12 +71,11 @@ describe("deploy helpers", () => {
   });
 });
 
-describe("tagVersion", () => {
-  it("keeps only the version, with a v", () => {
-    expect(tagVersion("payment-v0.2.11")).toBe("v0.2.11");
-    expect(tagVersion("gateway-1.4.3")).toBe("v1.4.3");
-    expect(tagVersion("v2.0.0-rc.1")).toBe("v2.0.0-rc.1");
-    expect(tagVersion("latest")).toBe("latest");
+describe("tagLabel", () => {
+  it("shows the real tag, adding the component only when the tag does not name it", () => {
+    expect(tagLabel("host", "host-v1.0.13")).toBe("host-v1.0.13");
+    expect(tagLabel("loan-approval", "3.6.10")).toBe("loan-approval 3.6.10");
+    expect(tagLabel("operation", "v0.0.5")).toBe("operation v0.0.5");
   });
 });
 

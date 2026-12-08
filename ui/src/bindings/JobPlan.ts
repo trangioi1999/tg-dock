@@ -4,4 +4,8 @@ import type { JobAction } from "./JobAction";
 /**
  * A job action checked against GitLab right before asking the user.
  */
-export type JobPlan = { component: string, project: string, tag: string, jobId: number, jobName: string, stage: string, action: JobAction, shortSha?: string, commitTitle?: string, };
+export type JobPlan = { component: string, project: string, tag: string, jobId: number, jobName: string, stage: string, action: JobAction, shortSha?: string, commitTitle?: string, 
+/**
+ * Running a job of a chosen (usually older) tag again: always asks before it starts.
+ */
+redeploy: boolean, };

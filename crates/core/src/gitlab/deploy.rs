@@ -8,15 +8,15 @@ use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 use ts_rs::TS;
 
-use super::mapper::{job_action, map_pipeline_ref, map_stages, st, string, uint};
+use super::mapper::{job_action, map_pipeline_ref, map_stages, redeploy_action, st, string, uint};
 use super::GitLabClient;
 use crate::config::DeployComponentConfig;
 use crate::http::{to_ui_error, RequestError};
 use crate::models::{
     BatchTagPlan, BranchAhead, Bump, DeployBranch, DeployComponent, DeployData, DeployStage,
-    JobAction, JobPlan, SkippedComponent, TagPlan, TagResult, UiError, UiErrorKind,
+    JobAction, JobPlan, SkippedComponent, TagPlan, TagResult, UiError, UiErrorKind, VersionTag,
 };
-use crate::semver::{guess_prefix, latest_tag, next_tag, LatestTag};
+use crate::semver::{guess_prefix, latest_tag, next_tag, parse_tag_version, LatestTag};
 
 /// Components loaded at the same time. Each makes up to ~3 requests at once, so this keeps
 /// a big backend (100 services) fast without flooding GitLab.
@@ -549,6 +549,122 @@ pub async fn plan_job(
         action,
         short_sha: commit.and_then(|c| st(c, "short_id")).map(str::to_string),
         commit_title: commit.and_then(|c| st(c, "title")).map(str::to_string),
+        redeploy: false,
+    })
+}
+
+/// How many tags "Redeploy an older tag" offers.
+pub const REDEPLOY_TAGS: usize = 20;
+
+/// The component's version tags, highest version first.
+pub async fn version_tag_list(
+    client: &GitLabClient,
+    c: &DeployComponentConfig,
+    cancel: &CancellationToken,
+) -> Result<Vec<VersionTag>, RequestError> {
+    let tags = client
+        .version_tags(&c.project, &c.tag_prefix, cancel)
+        .await?;
+    let mut out: Vec<(crate::models::Version, VersionTag)> = tags
+        .iter()
+        .filter_map(|t| {
+            let name = st(t, "name")?;
+            let version = parse_tag_version(name, &c.tag_prefix)?;
+            let at = t
+                .get("commit")
+                .and_then(|c| st(c, "created_at"))
+                .map(str::to_string);
+            Some((
+                version,
+                VersionTag {
+                    tag: name.to_string(),
+                    at,
+                },
+            ))
+        })
+        .collect();
+    out.sort_by_key(|x| std::cmp::Reverse(x.0));
+    Ok(out
+        .into_iter()
+        .map(|(_, t)| t)
+        .take(REDEPLOY_TAGS)
+        .collect())
+}
+
+fn check_version_tag(c: &DeployComponentConfig, tag: &str) -> Result<(), DeployError> {
+    if parse_tag_version(tag, &c.tag_prefix).is_none() {
+        return Err(DeployError::Refused(format!(
+            "{tag} không phải tag version của {}.",
+            c.name
+        )));
+    }
+    Ok(())
+}
+
+/// Stages of `tag`'s latest pipeline, each job carrying what a redeploy can do with it.
+/// `None` when the tag has no pipeline.
+pub async fn redeploy_stages(
+    client: &GitLabClient,
+    c: &DeployComponentConfig,
+    tag: &str,
+    cancel: &CancellationToken,
+) -> Result<Option<Vec<DeployStage>>, DeployError> {
+    check_version_tag(c, tag)?;
+    let pipelines = client.pipelines_for_ref(&c.project, tag, cancel).await?;
+    let Some(id) = pipelines.first().map(|p| uint(p, "id")) else {
+        return Ok(None);
+    };
+    let jobs = client.pipeline_jobs(&c.project, id, cancel).await?;
+    let mut stages = map_stages(&jobs);
+    for job in stages.iter_mut().flat_map(|s| s.jobs.iter_mut()) {
+        job.action = redeploy_action(&job.raw_status);
+    }
+    Ok(Some(stages))
+}
+
+/// Check a redeploy against GitLab now: `tag` is a version tag of the component, the job belongs
+/// to the tag's latest pipeline and can still be started or run again.
+pub async fn plan_redeploy(
+    client: &GitLabClient,
+    c: &DeployComponentConfig,
+    tag: &str,
+    job_id: u64,
+    cancel: &CancellationToken,
+) -> Result<JobPlan, DeployError> {
+    check_version_tag(c, tag)?;
+    let (pipelines, job) = tokio::try_join!(
+        client.pipelines_for_ref(&c.project, tag, cancel),
+        client.job(&c.project, job_id, cancel)
+    )?;
+    let name = string(&job, "name");
+    let job_pipeline = job.get("pipeline").map(|p| uint(p, "id"));
+    if pipelines
+        .first()
+        .map(|p| uint(p, "id"))
+        .is_none_or(|id| job_pipeline != Some(id))
+    {
+        return Err(DeployError::Refused(format!(
+            "Job {name} không thuộc pipeline mới nhất của {tag}. Hãy làm mới và thử lại."
+        )));
+    }
+    let status = string(&job, "status");
+    let Some(action) = redeploy_action(&status) else {
+        return Err(DeployError::Refused(format!(
+            "Job {name} đang ở trạng thái \"{status}\", chưa chạy lại được. Đợi nó xong rồi thử lại."
+        )));
+    };
+    let commit = job.get("commit");
+    Ok(JobPlan {
+        component: c.name.clone(),
+        project: c.project.clone(),
+        tag: tag.to_string(),
+        job_id: uint(&job, "id"),
+        job_name: name,
+        stage: string(&job, "stage"),
+        action,
+        short_sha: commit.and_then(|c| st(c, "short_id")).map(str::to_string),
+        commit_title: commit.and_then(|c| st(c, "title")).map(str::to_string),
+        redeploy: true,
     })
 }
 

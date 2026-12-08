@@ -1029,6 +1029,21 @@ pub struct JobPlan {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub commit_title: Option<String>,
+    /// Running a job of a chosen (usually older) tag again: always asks before it starts.
+    #[serde(default)]
+    pub redeploy: bool,
+}
+
+/// A version tag of a component, for "Redeploy an older tag".
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct VersionTag {
+    pub tag: String,
+    /// ISO 8601 of the tag's commit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub at: Option<String>,
 }
 
 // ---------------------------------------------------------------------------
