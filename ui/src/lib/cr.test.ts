@@ -19,3 +19,20 @@ describe("CR helpers", () => {
     expect(waitingSprints(items.find((c) => c.key === "PAY-350")!, past)).toBeUndefined();
   });
 });
+
+describe("isMine", () => {
+  const cr = (key: string, authors: string[]) => ({ key, authors }) as unknown as import("../bindings/CrItem").CrItem;
+  it("counts my MRs and epics above my Jira tasks", async () => {
+    const { isMine, myEpicKeys } = await import("./cr");
+    const jira = {
+      mine: ["T-3"],
+      issues: { "T-3": { key: "T-3", level: "subtask", parentKey: "T-2" }, "T-2": { key: "T-2", level: "standard", parentKey: "E-1" }, "E-1": { key: "E-1", level: "epic" } },
+    } as unknown as import("../bindings/JiraData").JiraData;
+    const epics = myEpicKeys(jira);
+    expect([...epics]).toEqual(["E-1"]);
+    expect(isMine(cr("E-1", []), "me", epics)).toBe(true);
+    expect(isMine(cr("E-9", ["me"]), "me", epics)).toBe(true);
+    expect(isMine(cr("E-9", ["an"]), "me", epics)).toBe(false);
+    expect(isMine(cr("E-9", ["me"]), undefined, new Set())).toBe(false);
+  });
+});

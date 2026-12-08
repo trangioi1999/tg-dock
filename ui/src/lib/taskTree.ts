@@ -66,6 +66,8 @@ export function buildRows(data: JiraData, opts: RowOptions): Row[] {
     return keys
       .map((k) => issue(data, k))
       .filter((t): t is TaskItem => matches(t))
+      // Soonest due first, undated last; done tasks after open ones.
+      .sort((a, b) => Number(a.statusCategory === "done") - Number(b.statusCategory === "done") || (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999") || a.key.localeCompare(b.key))
       .map((task) => ({ id: task.key, depth: 0, task, hasChildren: false, expanded: false, path: pathOf(task, data) }));
   }
 

@@ -19,7 +19,7 @@ export const SCREENS: { id: Exclude<Screen, "settings" | "onboarding">; label: s
   { id: "mr", label: "Merge requests", sources: ["mr"] },
   { id: "sprint", label: "Sprint", sources: ["sprint"] },
   { id: "deploy", label: "Deploy", sources: ["deploy"] },
-  { id: "crs", label: "CRs", sources: ["cr"] },
+  { id: "crs", label: "CRs", sources: ["cr", "mr", "jira"] },
   { id: "review", label: "Review LinearB", sources: ["linearb"] },
 ];
 

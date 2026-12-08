@@ -11,8 +11,8 @@ import type { CrItem } from "../bindings/CrItem";
 import type { CrMr } from "../bindings/CrMr";
 import type { CrStage } from "../bindings/CrStage";
 import { EmptyBox, SourceView, openExternal, usePersistentState } from "../components/common";
-import { Page } from "../components/layout";
-import { STAGE, STAGE_ORDER, applyCrFilter, filterCounts, releaseSprints, waitingSprints, type CrFilter } from "../lib/cr";
+import { Page, Segmented } from "../components/layout";
+import { STAGE, STAGE_ORDER, applyCrFilter, filterCounts, isMine, myEpicKeys, releaseSprints, waitingSprints, type CrFilter, type CrOwner } from "../lib/cr";
 import { board, refresh, toast } from "../store";
 
 function reload() {
@@ -55,10 +55,16 @@ function CrBody({ data }: { data: CrData }) {
   const [filter, setFilter] = usePersistentState<CrFilter>("cr.filter", "all");
   const [query, setQuery] = useState("");
   const [releasedIn, setReleasedIn] = useState("");
+  const [owner, setOwner] = usePersistentState<CrOwner>("cr.owner", "all");
   const [open, setOpen] = useState<Record<string, boolean>>({});
-  const counts = filterCounts(data.items);
-  const sprints = releaseSprints(data.items);
-  const shown = applyCrFilter(data.items, filter, query, releasedIn || undefined);
+  const me = board.value?.mr.data?.me;
+  const jira = board.value?.jira.data ?? undefined;
+  const epics = useMemo(() => myEpicKeys(jira), [jira]);
+  const mineList = useMemo(() => data.items.filter((c) => isMine(c, me, epics)), [data.items, me, epics]);
+  const pool = owner === "mine" ? mineList : data.items;
+  const counts = filterCounts(pool);
+  const sprints = releaseSprints(pool);
+  const shown = applyCrFilter(pool, filter, query, releasedIn || undefined);
   // Sprints up to the running one, oldest first: to count how long a CR has waited.
   const pastSprints = useMemo(() => data.sprints.filter((s) => s.state !== "future").map((s) => s.name), [data.sprints]);
   const FILTERS: [CrFilter, string][] = [
@@ -77,6 +83,15 @@ function CrBody({ data }: { data: CrData }) {
       )}
       <div class="card enter" style={{ padding: "16px", display: "flex", flexDirection: "column", gap: "12px" }}>
         <div class="filters">
+          <Segmented<CrOwner>
+            label="Whose CRs"
+            value={owner}
+            onChange={setOwner}
+            options={[
+              { id: "all", label: `All CRs · ${data.items.length}` },
+              { id: "mine", label: `Mine · ${mineList.length}` },
+            ]}
+          />
           <label class="search" style={{ width: "280px", height: "36px" }}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <circle cx="11" cy="11" r="7" />
@@ -117,7 +132,7 @@ function CrBody({ data }: { data: CrData }) {
           <span />
         </div>
         {shown.length === 0 && (
-          <EmptyBox icon="branch" title={data.items.length ? "No CR matches" : "No cr/<EPIC> branches found"}>
+          <EmptyBox icon="branch" title={data.items.length ? (owner === "mine" && mineList.length === 0 ? "No CR of yours: no MR by you and none of your Jira tasks under these epics" : "No CR matches") : "No cr/<EPIC> branches found"}>
             {data.items.length ? null : <span class="time">CRs come from MRs into or out of cr/&lt;EPIC-KEY&gt; branches in your GitLab groups.</span>}
           </EmptyBox>
         )}

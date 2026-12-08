@@ -34,4 +34,8 @@ releasedAt?: string, releaseBranch?: string, releasedSprint?: string,
 /**
  * Last change on any MR of the CR (ISO 8601).
  */
-updatedAt: string, };
+updatedAt: string, 
+/**
+ * GitLab usernames of everyone who opened an MR of the CR (for "my CRs").
+ */
+authors: Array<string>, };

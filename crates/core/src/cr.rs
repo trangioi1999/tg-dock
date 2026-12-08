@@ -147,6 +147,8 @@ pub struct CrItem {
     pub released_sprint: Option<String>,
     /// Last change on any MR of the CR (ISO 8601).
     pub updated_at: String,
+    /// GitLab usernames of everyone who opened an MR of the CR (for "my CRs").
+    pub authors: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -170,6 +172,8 @@ pub struct CrSourceMr {
     pub mr: IndexedMr,
     pub project: String,
     pub created_at: String,
+    /// GitLab username of the MR's author.
+    pub author: String,
 }
 
 impl CrSourceMr {
@@ -185,6 +189,10 @@ impl CrSourceMr {
             mr,
             project,
             created_at: string(raw, "created_at"),
+            author: raw
+                .get("author")
+                .map(|a| string(a, "username"))
+                .unwrap_or_default(),
         }
     }
 }
@@ -371,6 +379,13 @@ pub fn build_crs(
                 .map(|m| m.mr.updated_at.clone())
                 .max()
                 .unwrap_or_default();
+            let mut authors: Vec<String> = all
+                .iter()
+                .map(|m| m.author.clone())
+                .filter(|a| !a.is_empty())
+                .collect();
+            authors.sort();
+            authors.dedup();
             let mut work_sprints: Vec<String> = Vec::new();
             let mut feature_merges: Vec<&String> = all
                 .iter()
@@ -429,6 +444,7 @@ pub fn build_crs(
                 released_at,
                 release_branch,
                 updated_at,
+                authors,
             }
         })
         .collect();

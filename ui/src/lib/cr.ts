@@ -2,6 +2,7 @@
 
 import type { CrItem } from "../bindings/CrItem";
 import type { CrStage } from "../bindings/CrStage";
+import type { JiraData } from "../bindings/JiraData";
 
 export const STAGE: Record<CrStage, { label: string; tone: "run" | "queue" | "manual" | "ok" | "muted" }> = {
   inProgress: { label: "In progress", tone: "run" },
@@ -34,6 +35,27 @@ export function filterCounts(items: CrItem[]): Record<CrFilter, number> {
   const out = { all: 0, building: 0, develop: 0, release: 0, released: 0 };
   for (const c of items) for (const f of Object.keys(out) as CrFilter[]) if (inFilter(c, f)) out[f]++;
   return out;
+}
+
+export type CrOwner = "all" | "mine";
+
+/** Epics above my Jira tasks: a CR is mine when I work on one of its tasks. */
+export function myEpicKeys(jira: JiraData | undefined): Set<string> {
+  const out = new Set<string>();
+  if (!jira) return out;
+  for (const key of jira.mine) {
+    let t = jira.issues[key];
+    for (let i = 0; t && i < 4; i++) {
+      if (t.level === "epic") out.add(t.key);
+      t = t.parentKey ? jira.issues[t.parentKey] : undefined;
+    }
+  }
+  return out;
+}
+
+/** Mine: I opened one of its MRs, or one of my Jira tasks sits under its epic. */
+export function isMine(c: CrItem, me: string | undefined, epics: Set<string>): boolean {
+  return (!!me && c.authors.includes(me)) || epics.has(c.key);
 }
 
 /** Filter by stage, free text (key, title, repo, branch) and the sprint it was released in. */

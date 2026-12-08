@@ -743,7 +743,7 @@ html[data-theme="dark"] .theme-light-i { display: none; }
 .wf-note.t-manual { color: #5925dc; font-weight: 500; }
 .wf-note.t-fail { color: #b42318; font-weight: 500; }
 /* "no new commits" / "no develop branch" in the commits column */
-.cm-note { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 12px; background: rgba(16, 24, 40, 0.05); color: var(--ink-2); white-space: nowrap; }
+.cm-note { max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 12px; background: rgba(16, 24, 40, 0.05); color: var(--ink-2); white-space: nowrap; }
 .cm-note.warn { background: var(--amber-soft); color: #93550a; font-weight: 500; }
 .d-act { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .xp { width: 32px; height: 32px; flex: none; border: 0; border-radius: 9px; background: transparent; color: var(--muted); display: grid; place-items: center; cursor: pointer; transition: background-color .16s var(--ease); }
@@ -999,7 +999,7 @@ html[data-theme="dark"] .ibtn:hover { background: rgba(255, 255, 255, 0.1); }
 html[data-theme="dark"] .bar-float { background: rgba(30, 35, 46, 0.94); border-color: var(--line); }
 html[data-theme="dark"] .btn.danger { color: #ff8f86; }
 html[data-theme="dark"] .btn.danger:hover { background: rgba(229, 55, 43, 0.28); }
-.drow { grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1.8fr) 96px minmax(0, 1.9fr) 160px; }
+.drow { grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1.7fr) 136px minmax(0, 1.9fr) 160px; column-gap: 16px; }
 .drow > span:nth-child(3) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .tagc { white-space: nowrap; }
 .pop { background: #fff; }
@@ -1194,3 +1194,24 @@ html[data-theme="dark"] .cr-row.head { background: rgba(255, 255, 255, 0.03); }
 html[data-theme="dark"] .dgrp > .cr-row:hover, html[data-theme="dark"] .dgrp.open > .cr-row { background: rgba(255, 255, 255, 0.05); }
 html[data-theme="dark"] .cr-cell .t-ok { color: #6ce9a6; }
 html[data-theme="dark"] .cr-cell .t-queue { color: #fdb022; }
+
+/* stacked cards on a screen keep their distance */
+.screen > .card + .card { margin-top: 16px; }
+
+/* task tree: due today = dashed amber, overdue = dashed red, tomorrow = soft amber */
+.item.due-today { border: 1.5px dashed #f5a524; background: rgba(255, 245, 219, 0.55); }
+.item.due-over { border: 1.5px dashed #e5372b; background: rgba(254, 236, 235, 0.6); }
+.item.due-soon { border: 1px dashed rgba(245, 165, 36, 0.5); }
+.item.sel.due-today, .item.sel.due-over, .item.sel.due-soon { background: var(--blue-soft); }
+html[data-theme="dark"] .item.due-today { background: rgba(247, 144, 9, 0.1); }
+html[data-theme="dark"] .item.due-over { background: rgba(229, 55, 43, 0.12); }
+/* who a task is assigned to */
+.assignee { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px 0 3px; border-radius: 999px; background: rgba(16, 24, 40, 0.05); font-size: 12.5px; color: var(--ink); }
+.assignee i { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 10px; font-weight: 700; color: #fff; background: #667085; }
+.assignee.me { background: var(--blue-soft); color: var(--blue-2); }
+.assignee.me i { background: var(--blue); }
+.assignee.none { color: var(--muted); }
+.assignee small { color: var(--muted); font-size: 11.5px; }
+html[data-theme="dark"] .assignee { background: rgba(255, 255, 255, 0.08); }
+.tree-tools { gap: 8px; flex-wrap: nowrap; }
+.tree-tools .link-btn, .tree-tools .time { white-space: nowrap; }

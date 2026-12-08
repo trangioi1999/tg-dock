@@ -17,7 +17,8 @@ fn mr(
         "references": {"full": format!("{project}!{iid}")},
         "source_branch": src, "target_branch": dst, "state": state,
         "created_at": created, "updated_at": merged.unwrap_or(created), "merged_at": merged,
-        "web_url": format!("https://gl/{project}/-/merge_requests/{iid}")
+        "web_url": format!("https://gl/{project}/-/merge_requests/{iid}"),
+        "author": {"username": if iid.is_multiple_of(2) { "an" } else { "binh" }}
     }))
 }
 
@@ -149,6 +150,7 @@ fn a_cr_built_in_sprint_1_and_released_in_sprint_3() {
     assert_eq!(done.release_branch.as_deref(), Some("release/1.4"));
     assert_eq!(done.released_sprint.as_deref(), Some("Sprint 3"));
     assert_eq!(done.repos[0].merged_features, 2);
+    assert_eq!(done.authors, ["an", "binh"]);
 
     // Two repos: one merged into develop, one still open → the CR is "develop open".
     let open = &items[0];

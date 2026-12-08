@@ -441,6 +441,7 @@ export function crData(): CrData {
         startedSprint: "Sprint 42",
         workSprints: ["Sprint 42", "Sprint 43"],
         updatedAt: iso(3_600_000),
+        authors: ["tgioi", "quanghuy"],
       },
       {
         key: "BB-120",
@@ -455,6 +456,7 @@ export function crData(): CrData {
         developAt: iso(30 * DAY),
         developSprint: "Sprint 41",
         updatedAt: iso(30 * DAY),
+        authors: ["lan"],
       },
       {
         key: "BB-131",
@@ -479,6 +481,7 @@ export function crData(): CrData {
         developAt: iso(18 * DAY),
         developSprint: "Sprint 42",
         updatedAt: iso(DAY),
+        authors: ["lan"],
       },
       {
         key: "PAY-350",
@@ -506,6 +509,7 @@ export function crData(): CrData {
         releaseBranch: "release/2.3",
         releasedSprint: "Sprint 43",
         updatedAt: iso(5 * DAY),
+        authors: ["tgioi"],
       },
     ],
   };

@@ -10,14 +10,14 @@ import type { TaskItem } from "../bindings/TaskItem";
 import { Fragment } from "preact";
 import { api, asUiError } from "../api";
 import { EmptyBox, SourceView, copyText, openExternal, useFocusRequest, usePersistentState } from "../components/common";
-import { Page, Tabs } from "../components/layout";
+import { Page, Segmented, Tabs } from "../components/layout";
 import { focusItem } from "../components/Palette";
 import { Glyph } from "../components/sprite";
 import { dueInfo, dueLabel, todayKey } from "../lib/due";
 import { clockTime, formatFte, formatHours, relativeTime, shortDate, weekdayShort } from "../lib/format";
 import { pushesForKeyOn, type GitTone } from "../lib/gitLinks";
 import { rowGitChip, taskGitView, type TaskGitView } from "../lib/taskGit";
-import { ancestorsOf, buildRows, myLogs, progressOf, tabCounts, timeOf, typeLabel, type Row, type TaskTab } from "../lib/taskTree";
+import { ancestorsOf, buildRows, myLogs, progressOf, tabCounts, timeOf, typeLabel, type Row, type TaskTab, type TaskView } from "../lib/taskTree";
 import { board, navigate, refresh, toast } from "../store";
 
 const SOURCES: SourceId[] = ["jira", "gitlab", "sprint"];
@@ -91,8 +91,9 @@ function TasksBody(props: {
   const { data, gitlab } = props;
   const [query, setQuery] = usePersistentState("tasks.query", "");
   const [collapsed, setCollapsed] = usePersistentState<Record<string, boolean>>("tasks.collapsed", {});
+  const [view, setView] = usePersistentState<TaskView>("tasks.view", "tree");
   const today = todayKey();
-  const rows = useMemo(() => buildRows(data, { tab: props.tab, view: "tree", query, collapsed, today }), [data, props.tab, query, collapsed, today]);
+  const rows = useMemo(() => buildRows(data, { tab: props.tab, view, query, collapsed, today }), [data, props.tab, view, query, collapsed, today]);
   const gitViews = useMemo(() => {
     const out = new Map<string, TaskGitView>();
     if (!gitlab) return out;
@@ -122,12 +123,25 @@ function TasksBody(props: {
             {epics} epics, {stories} stories
           </span>
           <span class="grow" />
-          <button class="link-btn" onClick={() => setAll(true)}>
-            Expand all
-          </button>
-          <button class="link-btn" onClick={() => setAll(false)}>
-            Collapse all
-          </button>
+          {view === "tree" && (
+            <>
+              <button class="link-btn" onClick={() => setAll(true)} title="Expand all">
+                Expand
+              </button>
+              <button class="link-btn" onClick={() => setAll(false)} title="Collapse all">
+                Collapse
+              </button>
+            </>
+          )}
+          <Segmented<TaskView>
+            label="Show tasks as"
+            value={view}
+            onChange={setView}
+            options={[
+              { id: "tree", label: "Tree" },
+              { id: "list", label: "List" },
+            ]}
+          />
         </div>
         <div role="tree" aria-label="Jira tasks">
           {data.mine.length === 0 ? (
@@ -194,7 +208,7 @@ function TaskRow(props: { row: Row; data: JiraData; git?: TaskGitView; selected:
         <i key={i} class="tree-guide" style={{ left: `${-1 - 31 * (i + 1)}px` }} />
       ))}
       <div
-        class={`item ${props.selected ? "sel" : ""}`}
+        class={`item ${props.selected ? "sel" : ""} ${DUE_CLASS[due?.state ?? ""] ?? ""}`}
         style={{ opacity: !mine && leaf ? 0.6 : 1 }}
         role="treeitem"
         aria-level={row.depth + 1}
@@ -237,7 +251,7 @@ function TaskRow(props: { row: Row; data: JiraData; git?: TaskGitView; selected:
               {due && <span class={`pill ${due.state === "overdue" ? "red" : due.state === "today" ? "amber" : "grey"}`}>{dueLabel(due, task.dueDate!)}</span>}
               {linearb && <span class="pill violet">LinearB {linearb.count}</span>}
               {chip && !linearb && <span class={`pill ${TONE_PILL[chip.tone]}`}>{chip.text}</span>}
-              {!mine && task.assignee && <span class="pill grey">{task.assignee}</span>}
+              {!mine && task.assignee && <Assignee name={task.assignee} />}
             </div>
           )}
         </div>
@@ -246,6 +260,28 @@ function TaskRow(props: { row: Row; data: JiraData; git?: TaskGitView; selected:
         </span>
       </div>
     </div>
+  );
+}
+
+/** Border tone of a tree row by due date: today dashed amber, overdue dashed red. */
+const DUE_CLASS: Record<string, string> = { today: "due-today", overdue: "due-over", tomorrow: "due-soon" };
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  // Vietnamese names put the given name last: "Trần Văn Giỏi" → "G".
+  return (parts.length > 1 ? parts[parts.length - 1][0] : parts[0][0]).toUpperCase();
+}
+
+/** Who a task is assigned to: avatar initial + full name, "(you)" when mine. */
+function Assignee(props: { name?: string | null; me?: boolean }) {
+  if (!props.name) return <span class="assignee none" title="Assignee">Not assigned</span>;
+  return (
+    <span class={`assignee ${props.me ? "me" : ""}`} title={`Assignee: ${props.name}`}>
+      <i>{initials(props.name)}</i>
+      {props.name}
+      {props.me && <small>(you)</small>}
+    </span>
   );
 }
 
@@ -259,7 +295,6 @@ function TaskDetail(props: { task: TaskItem; data: JiraData; gitlab?: GitLabData
   const { spent, estimate } = timeOf(task);
   const git = gitlab ? taskGitView(task, data, gitlab) : undefined;
   const ideMr = git?.mrs.find((m) => m.mr.state === "opened")?.mr ?? git?.mrs[0]?.mr;
-  const assigned = mine ? `${typeLabel(task)} assigned to you` : task.assignee ? `Assigned to ${task.assignee}` : "Not assigned";
   const crumbClass = (t: TaskItem) => (t.level === "epic" ? "epic" : t.level === "subtask" ? "sub" : "us");
   const crumbTag = (t: TaskItem) => (t.level === "epic" ? "EPIC" : t.level === "subtask" ? "" : "US");
 
@@ -296,7 +331,7 @@ function TaskDetail(props: { task: TaskItem; data: JiraData; gitlab?: GitLabData
             {due.state === "overdue" ? ", overdue" : ""}
           </span>
         )}
-        <span class="pill grey">{assigned}</span>
+        <Assignee name={task.assignee} me={mine} />
       </div>
       <div class="tiles">
         <div class="tile">
