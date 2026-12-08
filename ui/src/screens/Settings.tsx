@@ -1151,7 +1151,7 @@ function DeployPanel({ d }: { d: Draft }) {
                 <td>
                   <span class="code">{c.project}</span>
                 </td>
-                <td>
+                <td style={{ whiteSpace: "nowrap" }}>
                   <span class="code">{c.tagPrefix}</span>
                 </td>
                 <td>{groupOf(c.project)}</td>

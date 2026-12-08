@@ -643,7 +643,7 @@ textarea.input { height: 76px; padding: 10px 12px; font-family: var(--mono); fon
 .sn .state { margin-left: auto; font-size: 11.5px; font-weight: 500; }
 .sn .state.ok { color: #027a48; }
 .sn .state.warn { color: #b54708; }
-.set-panel { display: flex; flex-direction: column; gap: 20px; max-width: 920px; }
+.set-panel { display: flex; flex-direction: column; gap: 20px; max-width: 1280px; }
 .set-panel[hidden] { display: none; }
 .panel-h { display: flex; align-items: center; gap: 14px; }
 .panel-h .ci { width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; flex: none; }
@@ -1215,3 +1215,6 @@ html[data-theme="dark"] .item.due-over { background: rgba(229, 55, 43, 0.12); }
 html[data-theme="dark"] .assignee { background: rgba(255, 255, 255, 0.08); }
 .tree-tools { gap: 8px; flex-wrap: nowrap; }
 .tree-tools .link-btn, .tree-tools .time { white-space: nowrap; }
+
+/* buttons and code chips never break onto two lines */
+.btn, .t th { white-space: nowrap; }
