@@ -263,6 +263,35 @@ impl JiraClient {
         Ok(items(&page, "values"))
     }
 
+    /// Every sprint of a board (active, closed and future), following pagination (max 1000).
+    pub async fn board_sprints(
+        &self,
+        board_id: u64,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<Value>, RequestError> {
+        let mut out: Vec<Value> = Vec::new();
+        loop {
+            let page = self
+                .get(
+                    &format!("/rest/agile/1.0/board/{board_id}/sprint"),
+                    &[
+                        ("state", Some("active,closed,future".into())),
+                        ("startAt", Some(out.len().to_string())),
+                        ("maxResults", Some("50".into())),
+                    ],
+                    cancel,
+                )
+                .await?;
+            let values = items(&page, "values");
+            let last = page.get("isLast").and_then(Value::as_bool).unwrap_or(true);
+            let n = values.len();
+            out.extend(values);
+            if last || n == 0 || out.len() >= 1000 {
+                return Ok(out);
+            }
+        }
+    }
+
     pub async fn board(
         &self,
         board_id: u64,

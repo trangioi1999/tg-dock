@@ -202,6 +202,7 @@ fn tray_summary_and_entries() {
         linearb: SourceState::default(),
         sprint: SourceState::default(),
         deploy: SourceState::default(),
+        cr: SourceState::default(),
         context: BoardContext {
             jql: String::new(),
             jira_host: String::new(),

@@ -36,7 +36,7 @@ export function createMock(options: MockOptions = {}): Handler {
   }
   const full = fx.readyBoard();
   const idle = { status: "idle" as const };
-  const state: BoardState = { jira: idle, gitlab: idle, mr: idle, linearb: idle, sprint: idle, deploy: idle, context: full.context };
+  const state: BoardState = { jira: idle, gitlab: idle, mr: idle, linearb: idle, sprint: idle, deploy: idle, cr: idle, context: full.context };
   const loaded = new Set<SourceId>();
   const plans = new Map<string, unknown>();
   let runs: ReviewRun[] = [];

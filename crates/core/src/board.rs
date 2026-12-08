@@ -15,6 +15,7 @@ use tokio_util::sync::CancellationToken;
 use ts_rs::TS;
 
 use crate::config::{deploy_missing, gitlab_missing, jira_missing, sprint_missing, Config};
+use crate::cr::{load_crs, CrData, CrLoadOptions};
 use crate::gitlab::dashboard::{load_dashboard, LinkOptions};
 use crate::gitlab::deploy::load_deploy;
 use crate::gitlab::linearb::load_linearb;
@@ -30,13 +31,14 @@ use crate::models::{
     SourceId, SourceState, SourceStatus, SprintReport, UiError,
 };
 
-pub const ALL_SOURCES: [SourceId; 6] = [
+pub const ALL_SOURCES: [SourceId; 7] = [
     SourceId::Jira,
     SourceId::Gitlab,
     SourceId::Mr,
     SourceId::Linearb,
     SourceId::Sprint,
     SourceId::Deploy,
+    SourceId::Cr,
 ];
 
 pub use crate::secrets::TokenKind;
@@ -58,6 +60,7 @@ pub enum SourceData {
     Mr(MergeRequestLists),
     Linearb(LinearbData),
     Deploy(DeployData),
+    Cr(CrData),
     /// `None` when the board has no active sprint.
     Sprint(Option<SprintReport>),
 }
@@ -82,6 +85,7 @@ pub struct BoardState {
     pub linearb: SourceState<LinearbData>,
     pub sprint: SourceState<Option<SprintReport>>,
     pub deploy: SourceState<DeployData>,
+    pub cr: SourceState<CrData>,
     pub context: BoardContext,
 }
 
@@ -261,6 +265,13 @@ impl BoardService {
                     None
                 }
             }),
+            cr: typed(&get(SourceId::Cr), |d| {
+                if let SourceData::Cr(x) = d {
+                    Some(x.clone())
+                } else {
+                    None
+                }
+            }),
             context: BoardContext {
                 jql: config.jira.jql.clone(),
                 jira_host: host_of(&config.jira.base_url),
@@ -372,7 +383,7 @@ impl BoardService {
             SourceId::Jira => jira_missing(config, self.has_token(TokenKind::Jira)),
             SourceId::Sprint => sprint_missing(config, self.has_token(TokenKind::Jira)),
             // The LinearB bot always has a name (config falls back to the default).
-            SourceId::Gitlab | SourceId::Mr | SourceId::Linearb => {
+            SourceId::Gitlab | SourceId::Mr | SourceId::Linearb | SourceId::Cr => {
                 gitlab_missing(config, self.has_token(TokenKind::Gitlab))
             }
             SourceId::Deploy => deploy_missing(config, self.has_token(TokenKind::Gitlab)),
@@ -573,6 +584,23 @@ impl BoardService {
                 )
                 .await?,
             )),
+            SourceId::Cr => {
+                // Jira only adds titles and sprints: CRs still show from GitLab without it.
+                let jira = jira_missing(config, self.has_token(TokenKind::Jira))
+                    .is_empty()
+                    .then(|| self.jira_client(config));
+                let options = CrLoadOptions {
+                    group_ids: &config.gitlab.group_ids,
+                    project_ids: &config.gitlab.project_ids,
+                    jira: jira.as_ref(),
+                    board_id: config.sprint.board_id,
+                    jira_base_url: &config.jira.base_url,
+                    now: (self.deps.clock)(),
+                };
+                Ok(SourceData::Cr(
+                    load_crs(&self.gitlab_client(config), &options, cancel).await?,
+                ))
+            }
             SourceId::Sprint => {
                 let client = self.jira_client(config);
                 // FTE needs my GitLab pushes; without GitLab the sprint still shows hours.
@@ -747,5 +775,6 @@ pub fn source_name(source: SourceId) -> &'static str {
         SourceId::Linearb => "linearb",
         SourceId::Sprint => "sprint",
         SourceId::Deploy => "deploy",
+        SourceId::Cr => "cr",
     }
 }

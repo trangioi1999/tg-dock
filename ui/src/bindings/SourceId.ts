@@ -3,4 +3,4 @@
 /**
  * Data sources the board loads independently.
  */
-export type SourceId = "jira" | "gitlab" | "mr" | "linearb" | "sprint" | "deploy";
+export type SourceId = "jira" | "gitlab" | "mr" | "linearb" | "sprint" | "deploy" | "cr";

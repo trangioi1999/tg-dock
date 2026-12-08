@@ -27,6 +27,7 @@ pub enum SourceId {
     Linearb,
     Sprint,
     Deploy,
+    Cr,
 }
 
 /// Literal `"jira"` tag on Jira items.

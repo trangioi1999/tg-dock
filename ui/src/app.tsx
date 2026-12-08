@@ -154,7 +154,7 @@ function SignOutConfirm() {
       if (has?.jira) await api.tokenClear("jira");
       if (has?.gitlab) await api.tokenClear("gitlab");
       await loadSettings();
-      await refresh(["jira", "gitlab", "mr", "linearb", "sprint", "deploy"]);
+      await refresh(["jira", "gitlab", "mr", "linearb", "sprint", "deploy", "cr"]);
       toast("Signed out of Jira and GitLab", "ok");
     } catch (e) {
       toast(asUiError(e).message, "error");

@@ -11,7 +11,7 @@ import type { Theme } from "./bindings/Theme";
 import { api, asUiError } from "./api";
 import { nextAction } from "./lib/deploy";
 
-export type Screen = "home" | "tasks" | "mr" | "sprint" | "deploy" | "review" | "settings" | "onboarding";
+export type Screen = "home" | "tasks" | "mr" | "sprint" | "deploy" | "crs" | "review" | "settings" | "onboarding";
 
 export const SCREENS: { id: Exclude<Screen, "settings" | "onboarding">; label: string; sources: SourceId[] }[] = [
   { id: "home", label: "Home", sources: ["jira", "mr", "sprint", "linearb", "deploy"] },
@@ -19,6 +19,7 @@ export const SCREENS: { id: Exclude<Screen, "settings" | "onboarding">; label: s
   { id: "mr", label: "Merge requests", sources: ["mr"] },
   { id: "sprint", label: "Sprint", sources: ["sprint"] },
   { id: "deploy", label: "Deploy", sources: ["deploy"] },
+  { id: "crs", label: "CRs", sources: ["cr"] },
   { id: "review", label: "Review LinearB", sources: ["linearb"] },
 ];
 

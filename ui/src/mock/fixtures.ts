@@ -2,6 +2,8 @@
 
 import type { BoardState } from "../bindings/BoardState";
 import type { Config } from "../bindings/Config";
+import type { CrData } from "../bindings/CrData";
+import type { CrMr } from "../bindings/CrMr";
 import type { DeployComponent } from "../bindings/DeployComponent";
 import type { DeployStage } from "../bindings/DeployStage";
 import type { JiraData } from "../bindings/JiraData";
@@ -337,6 +339,7 @@ export function readyBoard(): BoardState {
     linearb: ready(linearbData()),
     sprint: ready(sprintReport()),
     deploy: ready({ components: deployComponents() }),
+    cr: ready(crData()),
     context: { jql: config().jira.jql, jiraHost: "acme.atlassian.net", gitlabHost: "gitlab.acme.vn" },
   };
 }
@@ -399,4 +402,111 @@ export function agentDiff(): string {
     "+});",
     "",
   ].join("\n");
+}
+
+/** CRs over four sprints: one released two sprints after it was built, others still waiting. */
+export function crData(): CrData {
+  const sprints = [
+    { id: 41, name: "Sprint 41", state: "closed", startAt: iso(42 * DAY), endAt: iso(28 * DAY) },
+    { id: 42, name: "Sprint 42", state: "closed", startAt: iso(28 * DAY), endAt: iso(14 * DAY) },
+    { id: 43, name: "Sprint 43", state: "active", startAt: iso(14 * DAY), endAt: iso(-1 * DAY) },
+    { id: 44, name: "Sprint 44", state: "future", startAt: iso(-1 * DAY), endAt: iso(-15 * DAY) },
+  ];
+  const m = (iid: number, project: string, src: string, dst: string, state: CrMr["state"], days: number, sprint: string, merged = state === "merged"): CrMr => ({
+    reference: `${project}!${iid}`,
+    title: `${src} → ${dst}`,
+    url: `${GITLAB}/${project}/-/merge_requests/${iid}`,
+    sourceBranch: src,
+    targetBranch: dst,
+    state,
+    createdAt: iso((days + 1) * DAY),
+    mergedAt: merged ? iso(days * DAY) : undefined,
+    sprint,
+  });
+  return {
+    historyDays: 180,
+    sprints,
+    items: [
+      {
+        key: "PAY-400",
+        summary: "Hoàn tiền một phần",
+        jiraStatus: "In Progress",
+        jiraUrl: "https://acme.atlassian.net/browse/PAY-400",
+        stage: "developOpen",
+        repos: [
+          { project: "bb/payment-service", crBranch: "cr/PAY-400", stage: "developOpen", mergedFeatures: 3, openFeatures: 2, develop: m(470, "bb/payment-service", "cr/PAY-400", "develop", "opened", 1, "Sprint 43", false) },
+          { project: "bb/api-gateway", crBranch: "cr/PAY-400", stage: "inProgress", mergedFeatures: 1, openFeatures: 0 },
+        ],
+        startedAt: iso(20 * DAY),
+        startedSprint: "Sprint 42",
+        workSprints: ["Sprint 42", "Sprint 43"],
+        updatedAt: iso(3_600_000),
+      },
+      {
+        key: "BB-120",
+        summary: "Đối soát tồn kho hằng đêm",
+        jiraStatus: "Ready for release",
+        jiraUrl: "https://acme.atlassian.net/browse/BB-120",
+        stage: "inDevelop",
+        repos: [{ project: "bb/inventory", crBranch: "cr/BB-120", stage: "inDevelop", mergedFeatures: 4, openFeatures: 0, develop: m(455, "bb/inventory", "cr/BB-120", "develop", "merged", 30, "Sprint 41") }],
+        startedAt: iso(40 * DAY),
+        startedSprint: "Sprint 41",
+        workSprints: ["Sprint 41"],
+        developAt: iso(30 * DAY),
+        developSprint: "Sprint 41",
+        updatedAt: iso(30 * DAY),
+      },
+      {
+        key: "BB-131",
+        summary: "Job đối soát thanh toán",
+        jiraStatus: "Ready for release",
+        jiraUrl: "https://acme.atlassian.net/browse/BB-131",
+        stage: "releaseOpen",
+        repos: [
+          {
+            project: "bb/inventory",
+            crBranch: "cr/BB-131",
+            stage: "releaseOpen",
+            mergedFeatures: 2,
+            openFeatures: 0,
+            develop: m(465, "bb/inventory", "cr/BB-131", "develop", "merged", 18, "Sprint 42"),
+            release: m(480, "bb/inventory", "cr/BB-131", "release/2.4", "opened", 1, "Sprint 43", false),
+          },
+        ],
+        startedAt: iso(26 * DAY),
+        startedSprint: "Sprint 42",
+        workSprints: ["Sprint 42"],
+        developAt: iso(18 * DAY),
+        developSprint: "Sprint 42",
+        updatedAt: iso(DAY),
+      },
+      {
+        key: "PAY-350",
+        summary: "Phí ship theo vùng",
+        jiraStatus: "Done",
+        jiraUrl: "https://acme.atlassian.net/browse/PAY-350",
+        stage: "released",
+        repos: [
+          {
+            project: "bb/payment-service",
+            crBranch: "cr/PAY-350",
+            stage: "released",
+            mergedFeatures: 5,
+            openFeatures: 0,
+            develop: m(430, "bb/payment-service", "cr/PAY-350", "develop", "merged", 33, "Sprint 41"),
+            release: m(460, "bb/payment-service", "resolve/PAY-350-conflict", "release/2.3", "merged", 5, "Sprint 43"),
+          },
+        ],
+        startedAt: iso(41 * DAY),
+        startedSprint: "Sprint 41",
+        workSprints: ["Sprint 41"],
+        developAt: iso(33 * DAY),
+        developSprint: "Sprint 41",
+        releasedAt: iso(5 * DAY),
+        releaseBranch: "release/2.3",
+        releasedSprint: "Sprint 43",
+        updatedAt: iso(5 * DAY),
+      },
+    ],
+  };
 }
