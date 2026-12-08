@@ -189,6 +189,21 @@ async fn fill_component(
     Ok(())
 }
 
+/// Stages of the latest pipeline of `tag` (for automation); `None` when there is no pipeline.
+pub async fn tag_pipeline_stages(
+    client: &GitLabClient,
+    project: &str,
+    tag: &str,
+    cancel: &CancellationToken,
+) -> Result<Option<Vec<DeployStage>>, RequestError> {
+    let pipelines = client.pipelines_for_ref(project, tag, cancel).await?;
+    let Some(id) = pipelines.first().map(|p| uint(p, "id")) else {
+        return Ok(None);
+    };
+    let jobs = client.pipeline_jobs(project, id, cancel).await?;
+    Ok(Some(map_stages(&jobs)))
+}
+
 // Stages are extra detail: without them the row still shows the pipeline's overall status.
 async fn load_stages(
     client: &GitLabClient,

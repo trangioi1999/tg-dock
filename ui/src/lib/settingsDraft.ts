@@ -19,6 +19,8 @@ export const DRAFT_KEYS = [
   "deploy.components",
   "deploy.branches",
   "deploy.presets",
+  "deploy.autoRetry",
+  "deploy.autoRunStages",
   "repos",
   "review.linearbBot",
   "review.worktreeRoot",

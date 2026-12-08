@@ -1,14 +1,20 @@
 //! Deploy writes (spec §6.6). Each write is planned from what GitLab says now, handed to the UI
-//! with a plan id, and run only from the stored plan within five minutes. One tag and one job are
-//! confirmed with an OS dialog; a batch is confirmed in the app's own dialog. After a tag is
-//! created its pipeline is watched and reported on `deploy://watch`.
+//! with a plan id, and run only from the stored plan within five minutes. One tag and starting a
+//! manual job are confirmed with an OS dialog (a retry runs at once); a batch is confirmed in the
+//! app's own dialog. After a tag is created or a job is run, its pipeline is watched, reported on
+//! `deploy://watch`, and may be moved on automatically (Settings > Deploy > Automation).
 
 use serde_json::json;
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tg_dock_core::config::{DeployComponentConfig, DeployPreset};
+
+use tg_dock_core::gitlab::auto::next_auto_step;
 use tg_dock_core::gitlab::deploy::{
     create_batch, create_planned_tag, plan_batch, plan_job, plan_tag, run_planned_job,
+    tag_pipeline_stages,
 };
 use tg_dock_core::gitlab::mapper::map_pipeline_ref;
 use tg_dock_core::gitlab::watch::{watch_after_job, watch_tag_pipeline};
@@ -95,7 +101,25 @@ fn watch(app: &AppHandle, client: GitLabClient, plan: &TagPlan) {
         &plan.project,
         &plan.tag_name,
         false,
+        HashMap::new(),
     );
+}
+
+/// One live watch per tag: a newer watch of the same tag (after a job was run) replaces the older
+/// one, so a pipeline is never acted on twice.
+fn watch_generation(project: &str, tag: &str, bump: bool) -> u64 {
+    static GENERATIONS: OnceLock<Mutex<HashMap<(String, String), u64>>> = OnceLock::new();
+    let mut map = GENERATIONS
+        .get_or_init(Default::default)
+        .lock()
+        .expect("watch generations");
+    let g = map
+        .entry((project.to_string(), tag.to_string()))
+        .or_insert(0);
+    if bump {
+        *g += 1;
+    }
+    *g
 }
 
 /// Watch a tag's pipeline: right after the tag was created, or (`after_job`) after a manual job
@@ -107,8 +131,10 @@ fn watch_ref(
     project: &str,
     tag: &str,
     after_job: bool,
+    retries: HashMap<String, u32>,
 ) {
     let app = app.clone();
+    let generation = watch_generation(project, tag, true);
     let base = TagWatch {
         component: component.to_string(),
         project: project.to_string(),
@@ -123,6 +149,9 @@ fn watch_ref(
         let fetch = || {
             let (client, project, tag, cancel) =
                 (client.clone(), project.clone(), tag.clone(), cancel.clone());
+            if watch_generation(&project, &tag, false) != generation {
+                cancel.cancel();
+            }
             async move {
                 let list = client.pipelines_for_ref(&project, &tag, &cancel).await?;
                 Ok(list.first().map(map_pipeline_ref))
@@ -145,7 +174,18 @@ fn watch_ref(
                         .map_or("none", |p| p.raw_status.as_str())
                 ));
                 reload_deploy(&state);
-                crate::system::on_tag_watch(&app, &update);
+                if update.done {
+                    // Failed or waiting for a manual job: maybe a step to take on its own.
+                    let (app, client, retries) = (app.clone(), client.clone(), retries.clone());
+                    let update = update.clone();
+                    tauri::async_runtime::spawn(async move {
+                        if !auto_step(&app, client, &update, retries).await {
+                            crate::system::on_tag_watch(&app, &update);
+                        }
+                    });
+                } else {
+                    crate::system::on_tag_watch(&app, &update);
+                }
             }
         };
         if after_job {
@@ -154,6 +194,79 @@ fn watch_ref(
             watch_tag_pipeline(base, fetch, &cancel, on_update).await;
         }
     });
+}
+
+/// Retry the failed job or start the chosen manual stage of a watched pipeline that just stopped,
+/// as set in Settings > Deploy. Checked against GitLab like a click on Run; true when a job was
+/// started (and is being watched again).
+async fn auto_step(
+    app: &AppHandle,
+    client: GitLabClient,
+    update: &TagWatch,
+    mut retries: HashMap<String, u32>,
+) -> bool {
+    let state = app.state::<AppState>();
+    let config = state.config().deploy;
+    if config.auto_retry == 0 && config.auto_run_stages.is_empty() {
+        return false;
+    }
+    let Some(c) = config
+        .components
+        .iter()
+        .find(|c| c.name == update.component)
+        .cloned()
+    else {
+        return false;
+    };
+    let cancel = CancellationToken::new();
+    let stages = match tag_pipeline_stages(&client, &c.project, &update.tag, &cancel).await {
+        Ok(Some(s)) => s,
+        Ok(None) => return false,
+        Err(e) => {
+            (state.log)(&format!("[deploy] auto: {} stages: {}", update.tag, e));
+            return false;
+        }
+    };
+    let Some(step) = next_auto_step(
+        &stages,
+        config.auto_retry,
+        &config.auto_run_stages,
+        &retries,
+    ) else {
+        return false;
+    };
+    let started = match plan_job(&client, &c, step.job_id, step.action, &cancel).await {
+        Ok(plan) => run_planned_job(&client, &plan)
+            .await
+            .map_err(|e| e.to_string()),
+        Err(e) => Err(e.to_ui(&client, &c.project).message),
+    };
+    if let Err(e) = started {
+        (state.log)(&format!(
+            "[deploy] auto: {} job {} not started: {e}",
+            update.tag, step.job_name
+        ));
+        return false;
+    }
+    (state.log)(&format!(
+        "[deploy] auto: {} {:?} job {} ({})",
+        update.tag, step.action, step.job_name, step.stage
+    ));
+    crate::system::on_auto_step(app, update, &step, config.auto_retry);
+    if step.action == JobAction::Retry {
+        retries.insert(step.job_name.clone(), step.attempt);
+    }
+    reload_deploy(&state);
+    watch_ref(
+        app,
+        client,
+        &update.component,
+        &update.project,
+        &update.tag,
+        true,
+        retries,
+    );
+    true
 }
 
 #[tauri::command]
@@ -308,7 +421,8 @@ pub async fn deploy_run_job(
         "{verb} job {} (stage {}) của {} ở tag {}?",
         plan.job_name, plan.stage, plan.component, plan.tag
     );
-    if !confirm(&app, "Chạy job deploy", text, verb).await? {
+    // A retry of a failed job runs straight away; starting a manual job still asks first.
+    if plan.action == JobAction::Play && !confirm(&app, "Chạy job deploy", text, verb).await? {
         return Ok(false);
     }
     let client = state.board.gitlab_for_actions()?;
@@ -331,6 +445,7 @@ pub async fn deploy_run_job(
         &plan.project,
         &plan.tag,
         true,
+        HashMap::new(),
     );
     Ok(true)
 }

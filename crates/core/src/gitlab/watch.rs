@@ -1,4 +1,4 @@
-//! Watch the pipeline of a tag that was just created (spec §6.6): every 20 s for up to 15 minutes,
+//! Watch the pipeline of a tag that was just created (spec §6.6): every 10 s for up to 2 hours,
 //! reporting each status change, until it finishes or waits for a manual job.
 
 use std::future::Future;
@@ -9,8 +9,8 @@ use tokio_util::sync::CancellationToken;
 use crate::http::RequestError;
 use crate::models::{PipelineRef, PipelineStatus, TagWatch};
 
-pub const WATCH_EVERY: Duration = Duration::from_secs(20);
-pub const WATCH_FOR: Duration = Duration::from_secs(15 * 60);
+pub const WATCH_EVERY: Duration = Duration::from_secs(10);
+pub const WATCH_FOR: Duration = Duration::from_secs(2 * 60 * 60);
 
 /// Statuses after which there is nothing more to wait for.
 pub fn is_settled(status: PipelineStatus) -> bool {
@@ -40,8 +40,12 @@ pub async fn watch_tag_pipeline<F, Fut>(
     watch_pipeline(base, false, fetch, cancel, on_update).await
 }
 
-/// Like [`watch_tag_pipeline`], for a pipeline whose manual job was just started: GitLab may still
-/// report it as `manual` for a moment, so that stop doesn't count until the pipeline has moved on.
+/// How long, after a job was started, the pipeline's old stop (`manual`, `failed`) may still show.
+pub const STALE_FOR: Duration = Duration::from_secs(30);
+
+/// Like [`watch_tag_pipeline`], for a pipeline whose job was just started or retried: GitLab may
+/// still report the old stop (`manual`, `failed`) for a moment, so a stop doesn't count until the
+/// pipeline has moved on (or [`STALE_FOR`] has passed, in case the job ended between two polls).
 pub async fn watch_after_job<F, Fut>(
     base: TagWatch,
     fetch: F,
@@ -56,7 +60,7 @@ pub async fn watch_after_job<F, Fut>(
 
 async fn watch_pipeline<F, Fut>(
     base: TagWatch,
-    mut skip_manual: bool,
+    mut skip_stale: bool,
     mut fetch: F,
     cancel: &CancellationToken,
     mut on_update: impl FnMut(TagWatch),
@@ -73,11 +77,12 @@ async fn watch_pipeline<F, Fut>(
         }
         if let Ok(pipeline) = fetch().await {
             let status = pipeline.as_ref().map(|p| p.status);
-            if skip_manual && status.is_some_and(|s| s != PipelineStatus::Manual) {
-                skip_manual = false;
+            if skip_stale
+                && (status.is_some_and(|s| !is_settled(s)) || start.elapsed() >= STALE_FOR)
+            {
+                skip_stale = false;
             }
-            let settled = !(skip_manual && status == Some(PipelineStatus::Manual))
-                && status.is_some_and(is_settled);
+            let settled = !skip_stale && status.is_some_and(is_settled);
             if first || pipeline != last || settled {
                 first = false;
                 last = pipeline.clone();

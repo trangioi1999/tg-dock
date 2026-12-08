@@ -205,6 +205,30 @@ impl Notifier {
     }
 }
 
+/// TG Dock started a job on its own: a retry after a failure, or a stage set to run by itself.
+pub fn auto_notice(
+    watch: &TagWatch,
+    step: &crate::gitlab::auto::AutoStep,
+    retry_limit: u32,
+    cfg: &NotifyConfig,
+) -> Option<Notice> {
+    let title = match step.action {
+        crate::models::JobAction::Retry if cfg.tag_pipeline_failed => format!(
+            "{} lỗi ở {} · đã tự chạy lại ({}/{})",
+            watch.tag, step.job_name, step.attempt, retry_limit
+        ),
+        crate::models::JobAction::Play if cfg.tag_pipeline_manual => {
+            format!("Đã tự chạy {} cho {}", step.job_name, watch.tag)
+        }
+        _ => return None,
+    };
+    Some(Notice {
+        title,
+        body: format!("{} · {}", watch.component, watch.project),
+        target: NavTarget::focus("deploy", watch.component.clone()),
+    })
+}
+
 /// The watched pipeline (of a tag tg-dock created, or after a job it ran) settled: it failed,
 /// finished, or stopped at a manual job that someone has to run. Each kind has its own toggle.
 pub fn tag_notice(watch: &TagWatch, cfg: &NotifyConfig) -> Option<Notice> {

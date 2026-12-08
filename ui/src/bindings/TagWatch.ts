@@ -10,6 +10,6 @@ export type TagWatch = { component: string, project: string, tag: string, pipeli
  */
 done: boolean, 
 /**
- * 15 minutes passed without it finishing.
+ * The watch time (2 hours) passed without it finishing.
  */
 timedOut: boolean, };

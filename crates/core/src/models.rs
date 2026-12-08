@@ -996,7 +996,7 @@ pub struct TagWatch {
     pub pipeline: Option<PipelineRef>,
     /// The pipeline finished (or waits for a manual job).
     pub done: bool,
-    /// 15 minutes passed without it finishing.
+    /// The watch time (2 hours) passed without it finishing.
     pub timed_out: bool,
 }
 

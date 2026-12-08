@@ -2,4 +2,13 @@
 import type { DeployComponentConfig } from "./DeployComponentConfig";
 import type { DeployPreset } from "./DeployPreset";
 
-export type DeployConfig = { branches: Array<string>, components: Array<DeployComponentConfig>, presets: Array<DeployPreset>, };
+export type DeployConfig = { branches: Array<string>, components: Array<DeployComponentConfig>, presets: Array<DeployPreset>, 
+/**
+ * Run a failed job of a watched pipeline again on its own, up to this many times (0–3).
+ */
+autoRetry: number, 
+/**
+ * Stages (or job names) whose manual job TG Dock starts on its own once the pipeline reaches
+ * them, e.g. ["uat"]. Only for pipelines TG Dock watches.
+ */
+autoRunStages: Array<string>, };

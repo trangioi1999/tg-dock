@@ -309,6 +309,8 @@ export function config(): Config {
       branches: ["develop", "master"],
       components: deployComponents().map((c) => ({ name: c.name, project: c.project, tagPrefix: c.tagPrefix, icon: c.icon, color: c.color })),
       presets: [{ name: "Thanh toán", components: ["payment", "gateway", "refund-worker"] }],
+      autoRetry: 1,
+      autoRunStages: ["uat"],
     },
     repos: [{ path: "~/code/payment-service", project: "bb/payment-service" }],
     review: { linearbBot: "linearb-bot", worktreeRoot: "~/.tg-dock/worktrees", ide: "code" },

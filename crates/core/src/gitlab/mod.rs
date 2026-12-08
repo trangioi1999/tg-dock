@@ -1,5 +1,6 @@
 //! GitLab: REST client, mapping and loaders (dashboard, MRs, LinearB, deploy).
 
+pub mod auto;
 pub mod client;
 pub mod dashboard;
 pub mod deploy;

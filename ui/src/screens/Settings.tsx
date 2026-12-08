@@ -1112,6 +1112,18 @@ function DeployPanel({ d }: { d: Draft }) {
           <Chips k="deploy.branches" d={d} placeholder="Add branch…" label="Add branch" />
         </Field>
       </div>
+      <div class="card">
+        <h3 style={{ margin: "0 0 4px", fontSize: "15px", fontWeight: 600 }}>Automation</h3>
+        <p class="muted" style={{ margin: "0 0 14px", fontSize: "13px" }}>
+          For pipelines TG Dock watches: tags you create here and jobs you run here. Each step is checked against GitLab first and you get a notification.
+        </p>
+        <Field label="Retry a failed job automatically (times, 0 = off)" k="deploy.autoRetry" id="f-auto-retry" hint="Up to 3. Jobs allowed to fail are left alone.">
+          <NumberInput k="deploy.autoRetry" d={d} id="f-auto-retry" min={0} max={3} width="96px" />
+        </Field>
+        <Field label="Run these manual stages automatically" k="deploy.autoRunStages" style={{ marginTop: "16px" }} hint="Stage or job name, e.g. dev, uat or deploy-uat. When the pipeline reaches one of them, TG Dock presses run for you. Leave prod out unless you mean it.">
+          <Chips k="deploy.autoRunStages" d={d} placeholder="Add stage…" label="Add stage" />
+        </Field>
+      </div>
       <div class="card" style={{ padding: 0, overflow: "hidden" }}>
         <table class="t">
           <thead>

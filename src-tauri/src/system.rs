@@ -11,10 +11,11 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Emitter, Manager, Runtime, WindowEvent};
 use tauri_plugin_notification::NotificationExt;
 use tg_dock_core::board::{SourceChange, SourceData};
+use tg_dock_core::gitlab::auto::AutoStep;
 use tg_dock_core::models::{ReviewRun, SourceId, SourceStatus, TagWatch};
 use tg_dock_core::notify::{
-    poll_tick, synced_label, tag_notice, tray_entries, tray_summary, tray_tooltip, NavTarget,
-    Notice, Notifier, TrayEntry,
+    auto_notice, poll_tick, synced_label, tag_notice, tray_entries, tray_summary, tray_tooltip,
+    NavTarget, Notice, Notifier, TrayEntry,
 };
 use tg_dock_core::secrets::TokenKind;
 
@@ -365,6 +366,16 @@ pub fn on_runs(app: &AppHandle, runs: &[ReviewRun]) {
 }
 
 /// A tag pipeline watch ended.
+/// TG Dock started a job of a watched pipeline on its own.
+pub fn on_auto_step(app: &AppHandle, watch: &TagWatch, step: &AutoStep, retry_limit: u32) {
+    let Some(state) = app.try_state::<AppState>() else {
+        return;
+    };
+    if let Some(n) = auto_notice(watch, step, retry_limit, &state.config().notify) {
+        notify(app, vec![n]);
+    }
+}
+
 pub fn on_tag_watch(app: &AppHandle, watch: &TagWatch) {
     let Some(state) = app.try_state::<AppState>() else {
         return;

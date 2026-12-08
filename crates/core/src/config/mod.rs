@@ -166,6 +166,13 @@ pub struct DeployConfig {
     pub branches: Vec<String>,
     pub components: Vec<DeployComponentConfig>,
     pub presets: Vec<DeployPreset>,
+    /// Run a failed job of a watched pipeline again on its own, up to this many times (0–3).
+    #[serde(default)]
+    pub auto_retry: u32,
+    /// Stages (or job names) whose manual job TG Dock starts on its own once the pipeline reaches
+    /// them, e.g. ["uat"]. Only for pipelines TG Dock watches.
+    #[serde(default)]
+    pub auto_run_stages: Vec<String>,
 }
 
 /// A local checkout and the GitLab project it belongs to.
@@ -372,6 +379,8 @@ impl Config {
                 branches: deploy_branches(get("deploy.branches")),
                 components: clean_components(get("deploy.components")).unwrap_or_default(),
                 presets: clean_presets(get("deploy.presets")).unwrap_or_default(),
+                auto_retry: num(get("deploy.autoRetry"), 0.0, 0.0, 3.0).round() as u32,
+                auto_run_stages: clean_list(get("deploy.autoRunStages")),
             },
             repos: clean_repos(get("repos")).unwrap_or_default(),
             review: ReviewConfig {

@@ -298,7 +298,7 @@ function useWatches(): Record<string, TagWatch> {
       if (w.done && w.pipeline?.status === "failed") toast(`Pipeline of ${w.tag} failed`, "error");
       else if (w.done && w.pipeline?.status === "success") toast(`Pipeline of ${w.tag} finished`, "ok");
       else if (w.done && w.pipeline?.status === "manual") toast(`${w.tag} is waiting for you to run the next step`, "info");
-      else if (w.timedOut) toast(w.pipeline ? `Pipeline of ${w.tag} is still running after 15 minutes` : `GitLab didn't start a pipeline for ${w.tag}`, "info");
+      else if (w.timedOut) toast(w.pipeline ? `Pipeline of ${w.tag} is still running after 2 hours` : `GitLab didn't start a pipeline for ${w.tag}`, "info");
     });
   }
   return watchState.value;
@@ -420,7 +420,7 @@ function ComponentRow(props: { c: DeployComponent; branch: string; bump: Bump; s
           {watch && watch.tag !== c.latestTag && (
             <span class="wf-note" style={{ marginTop: 0, marginBottom: "4px" }}>
               <span class="tagc new">{watch.tag}</span> {watch.pipeline ? `pipeline ${watch.pipeline.rawStatus}` : "waiting for the pipeline…"}
-              {watch.timedOut ? ", over 15 min" : ""}
+              {watch.timedOut ? ", over 2 hours" : ""}
             </span>
           )}
           {c.stages?.length ? <StageFlow stages={c.stages} /> : null}
@@ -667,7 +667,7 @@ function ResultsDialog({ results, watches, onClose }: { results: TagResult[]; wa
         })}
       </ul>
       <p class="muted" style={{ margin: 0 }}>
-        TG Dock checks the new tags' pipelines every 20 seconds for 15 minutes and tells you if one fails.
+        TG Dock checks the new tags' pipelines every 10 seconds (for up to 2 hours) and notifies you when one fails, finishes or waits for you.
       </p>
     </Dialog>
   );

@@ -42,6 +42,8 @@ pub const PATCH_KEYS: &[&str] = &[
     "deploy.components",
     "deploy.branches",
     "deploy.presets",
+    "deploy.autoRetry",
+    "deploy.autoRunStages",
     "repos",
     "review.linearbBot",
     "review.worktreeRoot",
@@ -380,6 +382,18 @@ fn check(key: &str, v: &Value) -> Checked {
                 branches.push(b.to_string());
             }
             Ok(json!(unique(branches)))
+        }
+        "deploy.autoRetry" => integer(v)
+            .filter(|n| (0.0..=3.0).contains(n))
+            .map(|n| json!(n as u64))
+            .ok_or("Số lần tự chạy lại phải từ 0 đến 3."),
+        "deploy.autoRunStages" => {
+            let err = "Danh sách stage tự chạy không hợp lệ.";
+            let items = v.as_array().ok_or(err)?;
+            if !items.iter().all(Value::is_string) {
+                return Err(err);
+            }
+            Ok(json!(clean_list(v)))
         }
         "deploy.presets" => clean_presets(v)
             .map(|p| serde_json::to_value(p).expect("presets serialize"))
