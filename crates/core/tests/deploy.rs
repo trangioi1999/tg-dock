@@ -410,7 +410,7 @@ async fn plans_from_gitlab_and_refuses_when_a_newer_tag_appeared() {
     assert_eq!(
         *f.posted.lock().unwrap(),
         vec![
-            json!({"tag_name": "host-v0.2.3", "ref": "a1c9e2f0000", "message": "Deploy host-v0.2.3 from develop (tg-dock)"})
+            json!({"tag_name": "host-v0.2.3", "ref": "a1c9e2f0000", "message": "Deploy host-v0.2.3 from develop"})
         ]
     );
 

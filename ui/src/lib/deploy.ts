@@ -6,6 +6,7 @@ import type { DeployComponent } from "../bindings/DeployComponent";
 import type { DeployJob } from "../bindings/DeployJob";
 import type { DeployPreset } from "../bindings/DeployPreset";
 import type { DeployStage } from "../bindings/DeployStage";
+import type { TagWatch } from "../bindings/TagWatch";
 import { pipelineSummary } from "./pipeline";
 
 export type DeployFilter = "all" | "ahead" | "selected" | "failed";
@@ -155,10 +156,17 @@ export function jobElapsed(j: DeployJob, now = Date.now()): string | undefined {
   return s >= 60 ? `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s` : `${s}s`;
 }
 
-/** One line under the stage chips. */
-export function pipelineLine(c: DeployComponent): string {
+/** One line under the stage chips. `watch` is TG Dock's watch of a tag it just created. */
+export function pipelineLine(c: DeployComponent, watch?: TagWatch): string {
   if (!c.latestTag) return "No tag yet";
-  if (!c.pipeline) return "No pipeline for this tag";
+  if (!c.pipeline) {
+    // GitLab takes a few seconds to start a tag pipeline: don't call a fresh tag "no pipeline".
+    if (watch && watch.tag === c.latestTag) {
+      if (watch.pipeline) return `Pipeline ${watch.pipeline.rawStatus}…`;
+      return watch.timedOut || watch.done ? "GitLab didn't start a pipeline for this tag" : "Waiting for GitLab to start the pipeline…";
+    }
+    return "No pipeline for this tag";
+  }
   if (!c.stages?.length) return c.pipeline.rawStatus;
   const open = c.stages.find((s) => s.status !== "success" && s.status !== "skipped");
   if (!open) return `Deployed through ${stageLabel(c.stages[c.stages.length - 1].name)}`;

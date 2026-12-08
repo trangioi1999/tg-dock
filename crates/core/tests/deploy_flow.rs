@@ -85,6 +85,7 @@ async fn watch_reports_changes_until_the_pipeline_finishes() {
     assert_eq!(
         statuses,
         vec![
+            None,
             Some(PipelineStatus::Pending),
             Some(PipelineStatus::Running),
             Some(PipelineStatus::Failed)

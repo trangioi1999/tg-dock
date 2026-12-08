@@ -46,6 +46,16 @@ describe("deploy helpers", () => {
     const gw = list.find((c) => c.name === "gateway")!;
     expect(actionLabel(nextAction(gw.stages)!)).toBe("Retry dev");
   });
+
+  it("says a tag TG Dock just created is waiting for its pipeline, not that it has none", () => {
+    const fresh = { ...payment, pipeline: undefined, stages: undefined };
+    const watch = { component: "payment", project: payment.project, tag: payment.latestTag!, pipeline: undefined, done: false, timedOut: false };
+    expect(pipelineLine(fresh)).toBe("No pipeline for this tag");
+    expect(pipelineLine(fresh, watch)).toBe("Waiting for GitLab to start the pipeline…");
+    expect(pipelineLine(fresh, { ...watch, pipeline: { status: "pending", rawStatus: "pending" } })).toBe("Pipeline pending…");
+    expect(pipelineLine(fresh, { ...watch, timedOut: true })).toBe("GitLab didn't start a pipeline for this tag");
+    expect(pipelineLine(fresh, { ...watch, tag: "payment-v0.0.1" })).toBe("No pipeline for this tag");
+  });
 });
 
 describe("tagVersion", () => {

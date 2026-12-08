@@ -337,7 +337,7 @@ pub async fn plan_tag(
 }
 
 pub fn tag_message(plan: &TagPlan) -> String {
-    format!("Deploy {} from {} (tg-dock)", plan.tag_name, plan.branch)
+    format!("Deploy {} from {}", plan.tag_name, plan.branch)
 }
 
 /// Create the planned tag after checking that nobody made a newer tag and the branch did not move.

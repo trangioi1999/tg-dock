@@ -24,8 +24,10 @@ pub fn is_settled(status: PipelineStatus) -> bool {
     )
 }
 
-/// Poll `fetch` (the newest pipeline of the tag) and call `on_update` whenever the status changes,
-/// and once at the end (`done` or `timedOut`). Fetch errors are skipped; the next poll tries again.
+/// Poll `fetch` (the newest pipeline of the tag) and call `on_update` after the first successful
+/// poll (even when GitLab has no pipeline yet, so the UI can say it is waiting for one), whenever
+/// the status changes, and once at the end (`done` or `timedOut`). Fetch errors are skipped; the
+/// next poll tries again.
 pub async fn watch_tag_pipeline<F, Fut>(
     base: TagWatch,
     mut fetch: F,
@@ -37,13 +39,15 @@ pub async fn watch_tag_pipeline<F, Fut>(
 {
     let start = tokio::time::Instant::now();
     let mut last: Option<PipelineRef> = None;
+    let mut first = true;
     loop {
         if cancel.is_cancelled() {
             return;
         }
         if let Ok(pipeline) = fetch().await {
             let settled = pipeline.as_ref().is_some_and(|p| is_settled(p.status));
-            if pipeline != last || settled {
+            if first || pipeline != last || settled {
+                first = false;
                 last = pipeline.clone();
                 on_update(TagWatch {
                     pipeline,

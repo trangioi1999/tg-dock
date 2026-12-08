@@ -4,7 +4,8 @@
 // Every write is planned from GitLab first.
 
 import { Fragment } from "preact";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { signal } from "@preact/signals";
+import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api, asUiError } from "../api";
 import type { BatchTagPlan } from "../bindings/BatchTagPlan";
 import type { Bump } from "../bindings/Bump";
@@ -285,19 +286,21 @@ function DeployBody({ list, branches, branch, onBranch }: { list: DeployComponen
 }
 
 /** Latest pipeline report per component for tags created in this session. */
+// Watches live outside the screen so leaving Deploy and coming back keeps "waiting for the pipeline".
+const watchState = signal<Record<string, TagWatch>>({});
+let watching = false;
+
 function useWatches(): Record<string, TagWatch> {
-  const [watches, setWatches] = useState<Record<string, TagWatch>>({});
-  useEffect(() => {
-    let off: (() => void) | undefined;
-    on("deploy://watch", (w) => {
-      setWatches((prev) => ({ ...prev, [w.component]: w }));
+  if (!watching) {
+    watching = true;
+    void on("deploy://watch", (w) => {
+      watchState.value = { ...watchState.value, [w.component]: w };
       if (w.done && w.pipeline?.status === "failed") toast(`Pipeline of ${w.tag} failed`, "error");
       else if (w.done && w.pipeline?.status === "success") toast(`Pipeline of ${w.tag} finished`, "ok");
-      else if (w.timedOut) toast(`Pipeline of ${w.tag} is still running after 15 minutes`, "info");
-    }).then((u) => (off = u));
-    return () => off?.();
-  }, []);
-  return watches;
+      else if (w.timedOut) toast(w.pipeline ? `Pipeline of ${w.tag} is still running after 15 minutes` : `GitLab didn't start a pipeline for ${w.tag}`, "info");
+    });
+  }
+  return watchState.value;
 }
 
 const CopyIcon = () => (
@@ -411,7 +414,7 @@ function ComponentRow(props: { c: DeployComponent; branch: string; bump: Bump; s
           )}
         </span>
         <span>
-          {watch && (
+          {watch && watch.tag !== c.latestTag && (
             <span class="wf-note" style={{ marginTop: 0, marginBottom: "4px" }}>
               <span class="tagc new">{watch.tag}</span> {watch.pipeline ? `pipeline ${watch.pipeline.rawStatus}` : "waiting for the pipeline…"}
               {watch.timedOut ? ", over 15 min" : ""}
@@ -419,7 +422,7 @@ function ComponentRow(props: { c: DeployComponent; branch: string; bump: Bump; s
           )}
           {c.stages?.length ? <StageFlow stages={c.stages} /> : null}
           <span class="wf-note" style={failed ? { color: "#b42318" } : undefined}>
-            {pipelineLine(c)}
+            {pipelineLine(c, watch)}
           </span>
         </span>
         <span class="d-act">
@@ -575,6 +578,7 @@ function BatchDialog({ batch, redeploy, busy, onClose, onConfirm }: { batch: { p
   return (
     <Dialog
       title={`Create ${plan.items.length} tags from ${plan.branch}?`}
+      size="wide"
       onClose={onClose}
       footer={
         <>
@@ -590,7 +594,7 @@ function BatchDialog({ batch, redeploy, busy, onClose, onConfirm }: { batch: { p
         </>
       }
     >
-      <table class="t">
+      <table class="t plan">
         <thead>
           <tr>
             <th>Component</th>
@@ -609,10 +613,10 @@ function BatchDialog({ batch, redeploy, busy, onClose, onConfirm }: { batch: { p
                   </span>
                 )}
               </td>
-              <td class="code">
+              <td class="code tagcell">
                 <span class="muted">{i.previousTag ?? "—"}</span> → <span style={{ color: "var(--blue-2)" }}>{i.tagName}</span>
               </td>
-              <td>
+              <td class="commit" title={i.commitTitle}>
                 <span class="code muted">{i.shortSha}</span> {i.commitTitle}
               </td>
             </tr>

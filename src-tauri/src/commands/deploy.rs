@@ -113,8 +113,12 @@ fn watch(app: &AppHandle, client: GitLabClient, plan: &TagPlan) {
             &cancel,
             |update| {
                 let _ = app.emit(WATCH_EVENT, &update);
+                let state = app.state::<AppState>();
+                if update.pipeline.is_some() && !(update.done || update.timed_out) {
+                    // The pipeline appeared or moved on: refresh the board so the stage chips follow.
+                    reload_deploy(&state);
+                }
                 if update.done || update.timed_out {
-                    let state = app.state::<AppState>();
                     (state.log)(&format!(
                         "[deploy] {} pipeline {}",
                         update.tag,

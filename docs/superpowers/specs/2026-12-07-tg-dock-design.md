@@ -347,7 +347,7 @@ Không có repo → nút đưa sang Cài đặt → Repo trên máy.
 - **Tạo một tag**: `deploy_plan(component, branch, bump)` → `TagPlan` tính từ GitLab lúc đó (không tin dữ liệu từ giao diện)
   → hộp xác nhận hệ điều hành → `deploy_create(plan_id)`: đọc lại tag, nếu tag mới nhất khác `previous_tag` thì dừng;
   đọc lại head nhánh, nếu khác `sha` thì dừng → `POST /projects/:id/repository/tags` (`tag_name`, `ref=<sha>`,
-  `message="Deploy <tag> from <branch> (tg-dock)"`).
+  `message="Deploy <tag> from <branch>"`).
 - **Tạo nhiều tag**: `deploy_plan_batch(components, branch, bump)` → `BatchTagPlan` (bỏ qua có lý do) → hộp xác nhận
   trong app (bảng: thành phần, tag cũ → tag mới, commit) → `deploy_create_batch(plan_id)`: làm tuần tự từng thành phần
   với cùng phép kiểm tra lại; một thành phần dừng/lỗi không chặn thành phần khác; trả kết quả từng dòng.

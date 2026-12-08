@@ -434,6 +434,11 @@ table.t td { padding: 10px 12px; border-top: 1px solid var(--line); }
 table.t tbody tr { cursor: pointer; transition: background-color .16s var(--ease); }
 table.t tbody tr:hover td { background: rgba(255, 255, 255, 0.9); }
 table.t .r { text-align: right; }
+/* plan tables in dialogs: read-only rows, tags never break at the hyphen, commit on one line */
+table.t.plan tbody tr { cursor: default; }
+table.t.plan td { font-size: 13px; vertical-align: middle; }
+table.t.plan td.tagcell { white-space: nowrap; font-size: 12px; }
+table.t.plan td.commit { max-width: 280px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); }
 .reason { display: flex; gap: 10px; padding: 12px 14px; border-radius: 12px; margin-top: 8px; }
 
 /* deploy */
@@ -940,6 +945,8 @@ html[data-theme="dark"] .col-bar i.future { background: repeating-linear-gradien
 .dlg-b { padding: 8px 20px 16px; overflow: auto; display: flex; flex-direction: column; gap: 14px; }
 .dlg-f { display: flex; align-items: center; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--line); }
 .dlg-f .grow { flex: 1; }
+.dlg-f .btn { white-space: nowrap; flex-shrink: 0; }
+.dlg-f .time { white-space: normal; }
 .pk-tools { display: flex; gap: 8px; align-items: center; }
 .pk-tools .search { flex: 1; width: auto; height: 38px; }
 .pk-list { display: flex; flex-direction: column; border-radius: 14px; border: 1px solid var(--line); max-height: 320px; overflow: auto; }
