@@ -103,6 +103,7 @@ pub fn run() {
             commands::deploy::deploy_run_job,
             commands::deploy::deploy_tags,
             commands::deploy::deploy_tag_stages,
+            commands::deploy::deploy_tag_branches,
             commands::deploy::deploy_plan_redeploy,
             commands::deploy::deploy_presets_save,
             commands::review::review_runs,

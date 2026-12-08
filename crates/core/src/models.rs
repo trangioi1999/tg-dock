@@ -1040,6 +1040,13 @@ pub struct JobPlan {
 #[ts(export)]
 pub struct VersionTag {
     pub tag: String,
+    /// Commit the tag points at.
+    pub sha: String,
+    /// Branch the tag was made from, when its message says so ("Deploy x from develop", as
+    /// TG Dock writes it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub branch: Option<String>,
     /// ISO 8601 of the tag's commit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]

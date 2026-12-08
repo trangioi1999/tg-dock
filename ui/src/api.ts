@@ -68,6 +68,7 @@ export interface Commands {
   deploy_run_job: [{ planId: string }, boolean];
   deploy_tags: [{ component: string }, VersionTag[]];
   deploy_tag_stages: [{ component: string; tag: string }, RedeployStage[] | null];
+  deploy_tag_branches: [{ component: string; sha: string }, string[]];
   deploy_plan_redeploy: [{ component: string; tag: string; jobId: number }, Planned<JobPlan>];
   deploy_presets_save: [{ presets: DeployPreset[] }, PatchResult];
   review_runs: [{}, ReviewRun[]];
@@ -153,6 +154,7 @@ export const api = {
   deployRunJob: (planId: string) => call("deploy_run_job", { planId }),
   deployTags: (component: string) => call("deploy_tags", { component }),
   deployTagStages: (component: string, tag: string) => call("deploy_tag_stages", { component, tag }),
+  deployTagBranches: (component: string, sha: string) => call("deploy_tag_branches", { component, sha }),
   deployPlanRedeploy: (component: string, tag: string, jobId: number) => call("deploy_plan_redeploy", { component, tag, jobId }),
   deployPresetsSave: (presets: DeployPreset[]) => call("deploy_presets_save", { presets }),
   reviewRuns: () => call("review_runs", {}),

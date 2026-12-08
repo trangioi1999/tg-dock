@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { BoardState } from "../bindings/BoardState";
 import type { TaskItem } from "../bindings/TaskItem";
 import type { DeployComponent } from "../bindings/DeployComponent";
-import { greeting, myFirstName, reached, todayTasks } from "./Home";
+import { greeting, myDisplayName, reached, todayTasks } from "./Home";
 
 const task = (key: string, extra: Partial<TaskItem>): TaskItem =>
   ({ key, title: key, status: "To Do", statusCategory: "todo", level: "subtask", updatedAt: "", url: "", source: "cloud", ...extra }) as TaskItem;
@@ -15,10 +15,12 @@ describe("home", () => {
     expect(greeting(20)).toBe("Good evening");
   });
 
-  it("takes my given name from an MR I appear in", () => {
-    const b = { mr: { data: { me: "tgioi", review: [{ author: { username: "lan", name: "Phạm Lan" }, reviewers: [{ username: "tgioi", name: "Trần Giỏi" }] }], assigned: [], created: [] } } } as unknown as BoardState;
-    expect(myFirstName(b)).toBe("Giỏi");
-    expect(myFirstName(null)).toBeUndefined();
+  it("greets me by my full name from an MR I appear in, else by my GitLab username", () => {
+    const b = { mr: { data: { me: "tgioi", review: [{ author: { username: "lan", name: "Phạm Lan" }, reviewers: [{ username: "tgioi", name: "Trần  Giỏi" }] }], assigned: [], created: [] } } } as unknown as BoardState;
+    expect(myDisplayName(b)).toBe("Trần Giỏi");
+    const none = { mr: { data: { me: "gioitv", review: [], assigned: [], created: [] } } } as unknown as BoardState;
+    expect(myDisplayName(none)).toBe("gioitv");
+    expect(myDisplayName(null)).toBeUndefined();
   });
 
   it("lists overdue, then due today, then in progress; skips done and later work", () => {

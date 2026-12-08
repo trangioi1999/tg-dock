@@ -5,6 +5,15 @@
  */
 export type VersionTag = { tag: string, 
 /**
+ * Commit the tag points at.
+ */
+sha: string, 
+/**
+ * Branch the tag was made from, when its message says so ("Deploy x from develop", as
+ * TG Dock writes it).
+ */
+branch?: string, 
+/**
  * ISO 8601 of the tag's commit.
  */
 at?: string, };

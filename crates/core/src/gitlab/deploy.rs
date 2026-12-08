@@ -578,6 +578,12 @@ pub async fn version_tag_list(
                 version,
                 VersionTag {
                     tag: name.to_string(),
+                    sha: t
+                        .get("commit")
+                        .and_then(|c| st(c, "id"))
+                        .unwrap_or_default()
+                        .to_string(),
+                    branch: st(t, "message").and_then(branch_in_message),
                     at,
                 },
             ))
@@ -589,6 +595,33 @@ pub async fn version_tag_list(
         .map(|(_, t)| t)
         .take(REDEPLOY_TAGS)
         .collect())
+}
+
+/// "Deploy host-v1.2.3 from develop" → "develop": the branch a tag message names.
+pub fn branch_in_message(message: &str) -> Option<String> {
+    let rest = message
+        .lines()
+        .next()?
+        .trim()
+        .rsplit_once(" from ")?
+        .1
+        .trim();
+    (!rest.is_empty() && !rest.contains(char::is_whitespace)).then(|| rest.to_string())
+}
+
+/// Branches that hold a tag's commit, the configured deploy branches first (develop, master…),
+/// then the rest by name.
+pub async fn tag_branches(
+    client: &GitLabClient,
+    c: &DeployComponentConfig,
+    sha: &str,
+    preferred: &[String],
+    cancel: &CancellationToken,
+) -> Result<Vec<String>, RequestError> {
+    let mut names = client.commit_branches(&c.project, sha, cancel).await?;
+    let rank = |n: &String| preferred.iter().position(|p| p == n).unwrap_or(usize::MAX);
+    names.sort_by(|a, b| rank(a).cmp(&rank(b)).then_with(|| a.cmp(b)));
+    Ok(names)
 }
 
 fn check_version_tag(c: &DeployComponentConfig, tag: &str) -> Result<(), DeployError> {

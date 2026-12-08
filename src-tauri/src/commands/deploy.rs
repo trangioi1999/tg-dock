@@ -14,7 +14,7 @@ use tg_dock_core::config::{DeployComponentConfig, DeployPreset};
 use tg_dock_core::gitlab::auto::next_auto_step;
 use tg_dock_core::gitlab::deploy::{
     create_batch, create_planned_tag, plan_batch, plan_job, plan_redeploy, plan_tag,
-    redeploy_stages, run_planned_job, tag_pipeline_stages, version_tag_list,
+    redeploy_stages, run_planned_job, tag_branches, tag_pipeline_stages, version_tag_list,
 };
 use tg_dock_core::gitlab::mapper::map_pipeline_ref;
 use tg_dock_core::gitlab::watch::{watch_after_job, watch_tag_pipeline};
@@ -434,6 +434,27 @@ pub async fn deploy_tag_stages(
     redeploy_stages(&client, &c, &tag, &CancellationToken::new())
         .await
         .map_err(|e| e.to_ui(&client, &c.project))
+}
+
+/// Branches that hold a tag's commit, deploy branches first.
+#[tauri::command]
+pub async fn deploy_tag_branches(
+    state: State<'_, AppState>,
+    component: String,
+    sha: String,
+) -> Result<Vec<String>, UiError> {
+    let c = self::component(&state, &component)?;
+    let client = state.board.gitlab_for_actions()?;
+    let preferred = state.config().deploy.branches;
+    tag_branches(&client, &c, &sha, &preferred, &CancellationToken::new())
+        .await
+        .map_err(|e| {
+            to_ui_error(
+                &e,
+                &format!("GitLab ({})", c.project),
+                client.http().timeout(),
+            )
+        })
 }
 
 /// Check that a job of `tag`'s pipeline can be started or run again now.

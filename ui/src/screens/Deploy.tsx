@@ -557,6 +557,7 @@ function RedeployDialog({ c, onClose }: { c: DeployComponent; onClose: () => voi
   // The first stage builds and tests; deploying means the later ones (dev, uat…).
   const [allJobs, setAllJobs] = useState(false);
   const shown = stages && stages.length > 1 && !allJobs ? stages.slice(1) : stages;
+  const picked = tags?.find((t) => t.tag === tag);
 
   useEffect(() => {
     api
@@ -624,7 +625,10 @@ function RedeployDialog({ c, onClose }: { c: DeployComponent; onClose: () => voi
           ) : (
             tags.map((t) => (
               <button key={t.tag} role="option" aria-selected={t.tag === tag} class={`rd-tag ${t.tag === tag ? "on" : ""}`} onClick={() => setTag(t.tag)}>
-                <span class="code">{t.tag}</span>
+                <span class="rd-tag-t">
+                  <span class="code">{t.tag}</span>
+                  {t.branch && <small>from {t.branch}</small>}
+                </span>
                 {t.tag === c.latestTag && <span class="pill grey">current</span>}
                 <span class="time">{t.at ? relativeTime(t.at) : ""}</span>
               </button>
@@ -632,6 +636,7 @@ function RedeployDialog({ c, onClose }: { c: DeployComponent; onClose: () => voi
           )}
         </div>
         <div class="rd-jobs">
+          {picked && <TagOrigin component={c.name} tag={picked} />}
           {!tag ? null : stages === undefined ? (
             <span class="time">Reading the pipeline of {tag}…</span>
           ) : stages === null || stages.length === 0 ? (
@@ -640,7 +645,6 @@ function RedeployDialog({ c, onClose }: { c: DeployComponent; onClose: () => voi
             [
               ...shown!.map((s) => (
                 <div key={s.name} class="rd-stage">
-                  <span class="wh">{s.name}</span>
                   {s.jobs.map((j) => (
                     <div key={j.id} class="rd-job">
                       <span class={`sdot t-${st(j.status)}`} />
@@ -780,6 +784,53 @@ function PickedDialog({
         </table>
       </div>
     </Dialog>
+  );
+}
+
+/** Where a tag came from: the branch its message names, else the branches holding its commit. */
+function TagOrigin({ component, tag }: { component: string; tag: VersionTag }) {
+  const [branches, setBranches] = useState<string[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setBranches(null);
+    setFailed(false);
+    if (tag.branch || !tag.sha) return;
+    let live = true;
+    api
+      .deployTagBranches(component, tag.sha)
+      .then((b) => live && setBranches(b))
+      .catch(() => live && setFailed(true));
+    return () => {
+      live = false;
+    };
+  }, [tag.tag]);
+  let text: preact.ComponentChildren;
+  if (tag.branch)
+    text = (
+      <>
+        Tagged from <b class="code">{tag.branch}</b>
+      </>
+    );
+  else if (failed) text = "Couldn't read which branches hold this tag.";
+  else if (!branches) text = "Finding the branch…";
+  else if (!branches.length) text = "Its commit is on no branch any more.";
+  else
+    text = (
+      <>
+        Commit is on <b class="code">{branches.slice(0, 3).join(", ")}</b>
+        {branches.length > 3 && <span title={branches.slice(3).join("\n")}> +{branches.length - 3} more</span>}
+      </>
+    );
+  return (
+    <div class="rd-origin">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <circle cx="6" cy="5" r="2" />
+        <circle cx="6" cy="19" r="2" />
+        <circle cx="18" cy="8" r="2" />
+        <path d="M6 7v10M18 10c0 4-6 3-11.5 7" />
+      </svg>
+      <span>{text}</span>
+    </div>
   );
 }
 

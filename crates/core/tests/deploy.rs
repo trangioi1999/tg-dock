@@ -811,3 +811,50 @@ async fn bare_version_tags_keep_no_prefix() {
         .unwrap();
     assert_eq!(plan.tag_name, "3.6.10");
 }
+
+#[test]
+fn reads_the_branch_a_tag_message_names() {
+    assert_eq!(
+        branch_in_message("Deploy host-v1.2.3 from develop").as_deref(),
+        Some("develop")
+    );
+    assert_eq!(
+        branch_in_message("Deploy 3.6.10 from release/1.2\n\nmore").as_deref(),
+        Some("release/1.2")
+    );
+    assert_eq!(branch_in_message("hotfix for prod"), None);
+    assert_eq!(branch_in_message("from "), None);
+}
+
+#[tokio::test]
+async fn lists_tag_branch_from_message_and_branches_holding_its_commit() {
+    let t = Arc::new(
+        FakeTransport::new()
+            .on(Method::Get, "/api/v4/projects/bb%2Fhost/repository/tags", |_, _| {
+                json!([
+                    {"name": "host-v0.2.4", "message": "Deploy host-v0.2.4 from master", "commit": {"id": "c4"}},
+                    {"name": "host-v0.2.3", "message": "", "commit": {"id": "c3"}}
+                ])
+            })
+            .on(Method::Get, "/api/v4/projects/bb%2Fhost/repository/commits/c3/refs", |_, _| {
+                json!([{"type": "branch", "name": "uat"}, {"type": "branch", "name": "master"}, {"type": "branch", "name": "develop"}])
+            }),
+    );
+    let c = client(&t);
+    let list = version_tag_list(&c, &host(), &none()).await.unwrap();
+    assert_eq!(
+        (list[0].branch.as_deref(), list[0].sha.as_str()),
+        (Some("master"), "c4")
+    );
+    assert_eq!(list[1].branch, None);
+    let branches = tag_branches(
+        &c,
+        &host(),
+        "c3",
+        &["develop".into(), "master".into()],
+        &none(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(branches, ["develop", "master", "uat"]);
+}

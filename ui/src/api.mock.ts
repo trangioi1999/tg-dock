@@ -388,7 +388,17 @@ export function createMock(options: MockOptions = {}): Handler {
       const c = fx.deployComponents().find((x) => x.name === component || component.startsWith(`${x.name}-`));
       if (!c?.latestVersion) return [];
       const [ma, mi, pa] = c.latestVersion;
-      return Array.from({ length: Math.min(pa + 1, 8) }, (_, i) => ({ tag: `${c.tagPrefix}${ma}.${mi}.${pa - i}`, at: new Date(Date.now() - (i + 1) * 2 * 86_400_000).toISOString() }));
+      return Array.from({ length: Math.min(pa + 1, 8) }, (_, i) => ({
+        tag: `${c.tagPrefix}${ma}.${mi}.${pa - i}`,
+        sha: `sha${i}`,
+        // Tags TG Dock made say their branch; older ones (here every third) do not.
+        branch: i % 3 === 2 ? undefined : i % 2 ? "master" : "develop",
+        at: new Date(Date.now() - (i + 1) * 2 * 86_400_000).toISOString(),
+      }));
+    },
+    deploy_tag_branches: async () => {
+      await sleep(delay);
+      return ["develop", "master", "uat", "release/1.4"];
     },
     deploy_tag_stages: async ({ component }) => {
       await sleep(delay);
