@@ -303,7 +303,9 @@ function Panel({ tab, view, d }: { tab: SettingsTab; view: SettingsView; d: Draf
           <Toggle k="notify.mrReviewNew" d={d} label="New MR needs your review" />
           <Toggle k="notify.linearbNew" d={d} label="New LinearB comment on your MR" />
           <Toggle k="notify.agentDone" d={d} label="Agent finished" />
-          <Toggle k="notify.tagPipelineFailed" d={d} label="Pipeline failed on a tag you created" />
+          <Toggle k="notify.tagPipelineFailed" d={d} label="Deploy pipeline failed" />
+          <Toggle k="notify.tagPipelineManual" d={d} label="Deploy pipeline waits for you to run the next step" />
+          <Toggle k="notify.tagPipelineSuccess" d={d} label="Deploy pipeline finished" />
         </div>
       );
     case "system":

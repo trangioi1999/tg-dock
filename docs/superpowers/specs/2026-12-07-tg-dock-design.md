@@ -139,7 +139,7 @@ Windows: `%APPDATA%\dev.tgdock.app\`). Ghi nguyên tử (ghi file tạm rồi re
   },
   "ui": { "theme": "system" },
   "system": { "tray": true, "launchAtLogin": false, "pollMinutes": 10 },
-  "notify": { "linearbNew": true, "agentDone": true, "tagPipelineFailed": true }
+  "notify": { "linearbNew": true, "agentDone": true, "tagPipelineFailed": true, "tagPipelineSuccess": true, "tagPipelineManual": true }
 }
 ```
 

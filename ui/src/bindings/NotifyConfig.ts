@@ -2,6 +2,14 @@
 
 export type NotifyConfig = { linearbNew: boolean, agentDone: boolean, tagPipelineFailed: boolean, 
 /**
+ * The pipeline of a tag tg-dock created (or of a job it ran) finished successfully.
+ */
+tagPipelineSuccess: boolean, 
+/**
+ * That pipeline stopped at a manual job: someone has to press run.
+ */
+tagPipelineManual: boolean, 
+/**
  * A new MR waits for my review.
  */
 mrReviewNew: boolean, };

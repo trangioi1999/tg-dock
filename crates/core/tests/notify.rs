@@ -116,16 +116,37 @@ fn agent_finished_or_failed() {
         .is_empty());
 }
 
+fn watch(status: &str, done: bool) -> TagWatch {
+    serde_json::from_value(json!({"component": "gw", "project": "bb/gw", "tag": "gw-v3.1.4", "pipeline": {"status": status, "rawStatus": status}, "done": done, "timedOut": false})).unwrap()
+}
+
 #[test]
 fn failed_tag_pipeline() {
-    let watch = |status: &str, done: bool| -> TagWatch {
-        serde_json::from_value(json!({"component": "gw", "project": "bb/gw", "tag": "gw-v3.1.4", "pipeline": {"status": status, "rawStatus": status}, "done": done, "timedOut": false})).unwrap()
-    };
     let n = tag_notice(&watch("failed", true), &cfg()).unwrap();
     assert_eq!(n.title, "Pipeline gw-v3.1.4 lỗi");
     assert_eq!(n.target, NavTarget::focus("deploy", "gw"));
-    assert!(tag_notice(&watch("success", true), &cfg()).is_none());
     assert!(tag_notice(&watch("failed", false), &cfg()).is_none());
+    assert!(tag_notice(&watch("running", true), &cfg()).is_none());
+}
+
+#[test]
+fn tag_pipeline_success_and_manual_stops_notify_with_their_own_toggles() {
+    let done = tag_notice(&watch("success", true), &cfg()).unwrap();
+    assert_eq!(done.title, "Pipeline gw-v3.1.4 chạy xong");
+    let manual = tag_notice(&watch("manual", true), &cfg()).unwrap();
+    assert_eq!(
+        manual.title,
+        "gw-v3.1.4 đang chờ bạn bấm chạy bước tiếp theo"
+    );
+    assert_eq!(manual.target, NavTarget::focus("deploy", "gw"));
+    let off = NotifyConfig {
+        tag_pipeline_success: false,
+        tag_pipeline_manual: false,
+        ..cfg()
+    };
+    assert!(tag_notice(&watch("success", true), &off).is_none());
+    assert!(tag_notice(&watch("manual", true), &off).is_none());
+    assert!(tag_notice(&watch("failed", true), &off).is_some());
 }
 
 fn t(s: &str) -> DateTime<Utc> {

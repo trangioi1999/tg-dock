@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use tg_dock_core::gitlab::watch::{watch_tag_pipeline, WATCH_EVERY, WATCH_FOR};
+use tg_dock_core::gitlab::watch::{watch_after_job, watch_tag_pipeline, WATCH_EVERY, WATCH_FOR};
 use tg_dock_core::models::{PipelineRef, PipelineStatus, TagWatch};
 use tg_dock_core::plans::{PlanError, PlanStore, PLAN_TTL};
 use tokio_util::sync::CancellationToken;
@@ -109,4 +109,36 @@ async fn watch_gives_up_after_fifteen_minutes() {
     assert!(start.elapsed() >= WATCH_FOR - WATCH_EVERY);
     assert_eq!(updates.len(), 2);
     assert!(updates[1].timed_out && !updates[1].done);
+}
+
+#[tokio::test(start_paused = true)]
+async fn after_a_job_the_old_manual_stop_is_ignored_until_the_pipeline_moves() {
+    let script = Arc::new(Mutex::new(vec![
+        Some(pipe(PipelineStatus::Manual)),
+        Some(pipe(PipelineStatus::Running)),
+        Some(pipe(PipelineStatus::Manual)),
+    ]));
+    let mut updates = Vec::new();
+    watch_after_job(
+        base(),
+        || {
+            let s = script.clone();
+            async move { Ok(s.lock().unwrap().remove(0)) }
+        },
+        &CancellationToken::new(),
+        |u| updates.push(u),
+    )
+    .await;
+    let seen: Vec<_> = updates
+        .iter()
+        .map(|u| (u.pipeline.as_ref().map(|p| p.status), u.done))
+        .collect();
+    assert_eq!(
+        seen,
+        vec![
+            (Some(PipelineStatus::Manual), false),
+            (Some(PipelineStatus::Running), false),
+            (Some(PipelineStatus::Manual), true),
+        ]
+    );
 }

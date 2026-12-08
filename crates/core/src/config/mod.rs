@@ -239,6 +239,10 @@ pub struct SystemConfig {
     pub poll_minutes: u32,
 }
 
+fn yes() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 #[serde(rename_all = "camelCase")]
@@ -246,6 +250,12 @@ pub struct NotifyConfig {
     pub linearb_new: bool,
     pub agent_done: bool,
     pub tag_pipeline_failed: bool,
+    /// The pipeline of a tag tg-dock created (or of a job it ran) finished successfully.
+    #[serde(default = "yes")]
+    pub tag_pipeline_success: bool,
+    /// That pipeline stopped at a manual job: someone has to press run.
+    #[serde(default = "yes")]
+    pub tag_pipeline_manual: bool,
     /// A new MR waits for my review.
     pub mr_review_new: bool,
 }
@@ -418,6 +428,8 @@ impl Config {
                 linearb_new: bool_or(get("notify.linearbNew"), true),
                 agent_done: bool_or(get("notify.agentDone"), true),
                 tag_pipeline_failed: bool_or(get("notify.tagPipelineFailed"), true),
+                tag_pipeline_success: bool_or(get("notify.tagPipelineSuccess"), true),
+                tag_pipeline_manual: bool_or(get("notify.tagPipelineManual"), true),
                 mr_review_new: bool_or(get("notify.mrReviewNew"), true),
             },
         }

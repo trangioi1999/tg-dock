@@ -30,6 +30,33 @@ pub fn is_settled(status: PipelineStatus) -> bool {
 /// next poll tries again.
 pub async fn watch_tag_pipeline<F, Fut>(
     base: TagWatch,
+    fetch: F,
+    cancel: &CancellationToken,
+    on_update: impl FnMut(TagWatch),
+) where
+    F: FnMut() -> Fut,
+    Fut: Future<Output = Result<Option<PipelineRef>, RequestError>>,
+{
+    watch_pipeline(base, false, fetch, cancel, on_update).await
+}
+
+/// Like [`watch_tag_pipeline`], for a pipeline whose manual job was just started: GitLab may still
+/// report it as `manual` for a moment, so that stop doesn't count until the pipeline has moved on.
+pub async fn watch_after_job<F, Fut>(
+    base: TagWatch,
+    fetch: F,
+    cancel: &CancellationToken,
+    on_update: impl FnMut(TagWatch),
+) where
+    F: FnMut() -> Fut,
+    Fut: Future<Output = Result<Option<PipelineRef>, RequestError>>,
+{
+    watch_pipeline(base, true, fetch, cancel, on_update).await
+}
+
+async fn watch_pipeline<F, Fut>(
+    base: TagWatch,
+    mut skip_manual: bool,
     mut fetch: F,
     cancel: &CancellationToken,
     mut on_update: impl FnMut(TagWatch),
@@ -45,7 +72,12 @@ pub async fn watch_tag_pipeline<F, Fut>(
             return;
         }
         if let Ok(pipeline) = fetch().await {
-            let settled = pipeline.as_ref().is_some_and(|p| is_settled(p.status));
+            let status = pipeline.as_ref().map(|p| p.status);
+            if skip_manual && status.is_some_and(|s| s != PipelineStatus::Manual) {
+                skip_manual = false;
+            }
+            let settled = !(skip_manual && status == Some(PipelineStatus::Manual))
+                && status.is_some_and(is_settled);
             if first || pipeline != last || settled {
                 first = false;
                 last = pipeline.clone();

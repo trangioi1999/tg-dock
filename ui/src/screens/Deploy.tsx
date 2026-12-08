@@ -297,6 +297,7 @@ function useWatches(): Record<string, TagWatch> {
       watchState.value = { ...watchState.value, [w.component]: w };
       if (w.done && w.pipeline?.status === "failed") toast(`Pipeline of ${w.tag} failed`, "error");
       else if (w.done && w.pipeline?.status === "success") toast(`Pipeline of ${w.tag} finished`, "ok");
+      else if (w.done && w.pipeline?.status === "manual") toast(`${w.tag} is waiting for you to run the next step`, "info");
       else if (w.timedOut) toast(w.pipeline ? `Pipeline of ${w.tag} is still running after 15 minutes` : `GitLab didn't start a pipeline for ${w.tag}`, "info");
     });
   }

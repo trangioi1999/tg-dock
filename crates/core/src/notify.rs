@@ -205,17 +205,25 @@ impl Notifier {
     }
 }
 
-/// The pipeline of a tag tg-dock created has failed.
+/// The watched pipeline (of a tag tg-dock created, or after a job it ran) settled: it failed,
+/// finished, or stopped at a manual job that someone has to run. Each kind has its own toggle.
 pub fn tag_notice(watch: &TagWatch, cfg: &NotifyConfig) -> Option<Notice> {
-    if !cfg.tag_pipeline_failed || !watch.done {
+    if !watch.done {
         return None;
     }
     let pipeline = watch.pipeline.as_ref()?;
-    if pipeline.status != PipelineStatus::Failed {
-        return None;
-    }
+    let title = match pipeline.status {
+        PipelineStatus::Failed if cfg.tag_pipeline_failed => format!("Pipeline {} lỗi", watch.tag),
+        PipelineStatus::Success if cfg.tag_pipeline_success => {
+            format!("Pipeline {} chạy xong", watch.tag)
+        }
+        PipelineStatus::Manual if cfg.tag_pipeline_manual => {
+            format!("{} đang chờ bạn bấm chạy bước tiếp theo", watch.tag)
+        }
+        _ => return None,
+    };
     Some(Notice {
-        title: format!("Pipeline {} lỗi", watch.tag),
+        title,
         body: format!("{} · {}", watch.component, watch.project),
         target: NavTarget::focus("deploy", watch.component.clone()),
     })

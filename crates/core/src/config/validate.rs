@@ -57,6 +57,8 @@ pub const PATCH_KEYS: &[&str] = &[
     "notify.linearbNew",
     "notify.agentDone",
     "notify.tagPipelineFailed",
+    "notify.tagPipelineSuccess",
+    "notify.tagPipelineManual",
     "notify.mrReviewNew",
 ];
 
@@ -427,6 +429,8 @@ fn check(key: &str, v: &Value) -> Checked {
         | "notify.linearbNew"
         | "notify.agentDone"
         | "notify.tagPipelineFailed"
+        | "notify.tagPipelineSuccess"
+        | "notify.tagPipelineManual"
         | "notify.mrReviewNew" => check_bool(v),
         _ => unreachable!("check() is only called for PATCH_KEYS"),
     }

@@ -34,6 +34,8 @@ export const DRAFT_KEYS = [
   "notify.linearbNew",
   "notify.agentDone",
   "notify.tagPipelineFailed",
+  "notify.tagPipelineSuccess",
+  "notify.tagPipelineManual",
   "notify.mrReviewNew",
 ] as const;
 

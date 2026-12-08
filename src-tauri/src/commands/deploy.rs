@@ -11,7 +11,7 @@ use tg_dock_core::gitlab::deploy::{
     create_batch, create_planned_tag, plan_batch, plan_job, plan_tag, run_planned_job,
 };
 use tg_dock_core::gitlab::mapper::map_pipeline_ref;
-use tg_dock_core::gitlab::watch::watch_tag_pipeline;
+use tg_dock_core::gitlab::watch::{watch_after_job, watch_tag_pipeline};
 use tg_dock_core::gitlab::GitLabClient;
 use tg_dock_core::http::to_ui_error;
 use tg_dock_core::models::{
@@ -88,11 +88,31 @@ fn reload_deploy(state: &AppState) {
 
 /// Watch the new tag's pipeline in the background and report it to the UI.
 fn watch(app: &AppHandle, client: GitLabClient, plan: &TagPlan) {
+    watch_ref(
+        app,
+        client,
+        &plan.component,
+        &plan.project,
+        &plan.tag_name,
+        false,
+    );
+}
+
+/// Watch a tag's pipeline: right after the tag was created, or (`after_job`) after a manual job
+/// of it was started, so the next stop (failed, done, or the next manual job) is reported too.
+fn watch_ref(
+    app: &AppHandle,
+    client: GitLabClient,
+    component: &str,
+    project: &str,
+    tag: &str,
+    after_job: bool,
+) {
     let app = app.clone();
     let base = TagWatch {
-        component: plan.component.clone(),
-        project: plan.project.clone(),
-        tag: plan.tag_name.clone(),
+        component: component.to_string(),
+        project: project.to_string(),
+        tag: tag.to_string(),
         pipeline: None,
         done: false,
         timed_out: false,
@@ -100,39 +120,39 @@ fn watch(app: &AppHandle, client: GitLabClient, plan: &TagPlan) {
     tauri::async_runtime::spawn(async move {
         let cancel = CancellationToken::new();
         let (project, tag) = (base.project.clone(), base.tag.clone());
-        watch_tag_pipeline(
-            base,
-            || {
-                let (client, project, tag, cancel) =
-                    (client.clone(), project.clone(), tag.clone(), cancel.clone());
-                async move {
-                    let list = client.pipelines_for_ref(&project, &tag, &cancel).await?;
-                    Ok(list.first().map(map_pipeline_ref))
-                }
-            },
-            &cancel,
-            |update| {
-                let _ = app.emit(WATCH_EVENT, &update);
-                let state = app.state::<AppState>();
-                if update.pipeline.is_some() && !(update.done || update.timed_out) {
-                    // The pipeline appeared or moved on: refresh the board so the stage chips follow.
-                    reload_deploy(&state);
-                }
-                if update.done || update.timed_out {
-                    (state.log)(&format!(
-                        "[deploy] {} pipeline {}",
-                        update.tag,
-                        update
-                            .pipeline
-                            .as_ref()
-                            .map_or("none", |p| p.raw_status.as_str())
-                    ));
-                    reload_deploy(&state);
-                    crate::system::on_tag_watch(&app, &update);
-                }
-            },
-        )
-        .await;
+        let fetch = || {
+            let (client, project, tag, cancel) =
+                (client.clone(), project.clone(), tag.clone(), cancel.clone());
+            async move {
+                let list = client.pipelines_for_ref(&project, &tag, &cancel).await?;
+                Ok(list.first().map(map_pipeline_ref))
+            }
+        };
+        let on_update = |update: TagWatch| {
+            let _ = app.emit(WATCH_EVENT, &update);
+            let state = app.state::<AppState>();
+            if update.pipeline.is_some() && !(update.done || update.timed_out) {
+                // The pipeline appeared or moved on: refresh the board so the stage chips follow.
+                reload_deploy(&state);
+            }
+            if update.done || update.timed_out {
+                (state.log)(&format!(
+                    "[deploy] {} pipeline {}",
+                    update.tag,
+                    update
+                        .pipeline
+                        .as_ref()
+                        .map_or("none", |p| p.raw_status.as_str())
+                ));
+                reload_deploy(&state);
+                crate::system::on_tag_watch(&app, &update);
+            }
+        };
+        if after_job {
+            watch_after_job(base, fetch, &cancel, on_update).await;
+        } else {
+            watch_tag_pipeline(base, fetch, &cancel, on_update).await;
+        }
     });
 }
 
@@ -304,6 +324,14 @@ pub async fn deploy_run_job(
         plan.project, plan.job_id, plan.action
     ));
     reload_deploy(&state);
+    watch_ref(
+        &app,
+        client,
+        &plan.component,
+        &plan.project,
+        &plan.tag,
+        true,
+    );
     Ok(true)
 }
 
