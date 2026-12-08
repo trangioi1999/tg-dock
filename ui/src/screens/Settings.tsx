@@ -28,7 +28,7 @@ import { Glyph } from "../components/sprite";
 import { clockTime } from "../lib/format";
 import { componentFor, prefixLabel, SWATCHES, uniqueProjects } from "../lib/setup";
 import { changedKeys, formatBytes, patchOf, splitItems, tabOf, toDraft, type Draft, type DraftKey, type SettingsTab } from "../lib/settingsDraft";
-import { setShowDock, showDock } from "../prefs";
+import { setShowDock, setSideCollapsed, showDock, sideCollapsed } from "../prefs";
 import { setUiScale, uiScale, UI_SCALES, type UiScale } from "../scale";
 import { board, loadSettings, navigate, patchSettings, settings, toast } from "../store";
 
@@ -1683,6 +1683,13 @@ function SystemPanel({ view, d }: { view: SettingsView; d: Draft }) {
           </Field>
         </div>
         <label class="sw" style={{ marginTop: "8px" }}>
+          <span class="t">
+            <b>Compact sidebar</b>
+            <small>Show only the icons; names appear on hover. The button at the top of the sidebar does the same. Applies right away</small>
+          </span>
+          <input type="checkbox" checked={sideCollapsed.value} onChange={(e) => setSideCollapsed(e.currentTarget.checked)} />
+        </label>
+        <label class="sw">
           <span class="t">
             <b>Dock at the bottom</b>
             <small>The bar of screen icons at the bottom of the window. Every screen is in the sidebar too. Applies right away</small>

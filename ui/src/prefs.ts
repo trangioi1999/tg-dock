@@ -16,3 +16,13 @@ export function setShowDock(on: boolean): void {
   showDock.value = on;
   localStorage.setItem(DOCK_KEY, on ? "1" : "0");
 }
+
+const SIDE_KEY = "tg-dock.sideCollapsed";
+
+/** The sidebar shrunk to its icons (labels show as tooltips). */
+export const sideCollapsed = signal<boolean>(stored(SIDE_KEY) === "1");
+
+export function setSideCollapsed(on: boolean): void {
+  sideCollapsed.value = on;
+  localStorage.setItem(SIDE_KEY, on ? "1" : "0");
+}

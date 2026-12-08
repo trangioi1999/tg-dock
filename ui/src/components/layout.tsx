@@ -11,6 +11,7 @@ import { board, navigate, paletteOpen, railCounts, refresh, resolvedTheme, scree
 import { useTick } from "./common";
 import { BellButton } from "./Notifications";
 import { Glyph, type GlyphName } from "./sprite";
+import { setSideCollapsed, sideCollapsed } from "../prefs";
 
 export const NAV: { id: Exclude<Screen, "onboarding">; label: string; glyph: GlyphName }[] = [
   { id: "home", label: "Home", glyph: "home" },
@@ -62,41 +63,62 @@ export function Side({ onMenu }: { onMenu: () => void }) {
   const s = settings.value;
   const sync = syncState();
   const connected = [s?.hasToken.jira && "Jira", s?.hasToken.gitlab && "GitLab"].filter(Boolean).join(" · ");
+  const mini = sideCollapsed.value;
   return (
     <aside class="side" data-tauri-drag-region>
       <div class="brand" data-tauri-drag-region>
         <img src="/logo.svg" alt="" />
-        <div>
+        <div class="brand-t">
           <b>TG Dock</b>
           <small>Developer Workflow Hub</small>
         </div>
+        <button
+          class="side-fold"
+          aria-label={mini ? "Expand sidebar" : "Collapse sidebar"}
+          title={mini ? "Expand sidebar" : "Collapse sidebar to icons"}
+          aria-expanded={!mini}
+          onClick={() => setSideCollapsed(!mini)}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="3" />
+            <path d="M9 4v16" />
+            <path d={mini ? "M13 10l2 2-2 2" : "M16 10l-2 2 2 2"} />
+          </svg>
+        </button>
       </div>
       {NAV.map((n) => {
         const c = counts[n.id];
         return (
-          <button key={n.id} class={`nav ${current === n.id ? "on" : ""}`} aria-current={current === n.id ? "page" : undefined} onClick={() => navigate(n.id)}>
+          <button
+            key={n.id}
+            class={`nav ${current === n.id ? "on" : ""}`}
+            aria-current={current === n.id ? "page" : undefined}
+            aria-label={mini ? (c ? `${n.label}, ${c}` : n.label) : undefined}
+            title={mini ? n.label : undefined}
+            onClick={() => navigate(n.id)}
+          >
             <span class="ico">
               <Glyph name={n.glyph} size={20} />
             </span>
-            {n.label}
+            <span class="lb">{n.label}</span>
             {c ? <span class={`n ${HOT[n.id] ? "hot" : ""}`}>{c}</span> : null}
           </button>
         );
       })}
       <div class="grow" />
-      <button class="me" onClick={onMenu} aria-haspopup="menu">
+      <button class="me" onClick={onMenu} aria-haspopup="menu" title={mini ? (who.name ?? who.username ?? "Account") : undefined}>
         <div class="avatar">{(who.name ?? who.username ?? "?").slice(0, 1).toUpperCase()}</div>
-        <div style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
+        <div class="me-t" style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
           <b class="ellipsis">{who.name ?? "TG Dock"}</b>
           <small>{who.username ? `@${who.username}` : "Not signed in"}</small>
         </div>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#667085" stroke-width="2" aria-hidden="true">
+        <svg class="me-c" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#667085" stroke-width="2" aria-hidden="true">
           <path d="M6 9l6 6 6-6" />
         </svg>
       </button>
-      <div class={`conn ${sync.error ? "bad" : connected ? "" : "off"}`}>
+      <div class={`conn ${sync.error ? "bad" : connected ? "" : "off"}`} title={mini ? (sync.error ? "Some sources failed to sync" : connected ? `Connected to ${connected}` : "Not connected yet") : undefined}>
         <span class="dot" />
-        <span>
+        <span class="conn-t">
           {sync.error ? "Some sources failed to sync" : connected ? `Connected to ${connected}` : "Not connected yet"}
           {sync.latest && (
             <>

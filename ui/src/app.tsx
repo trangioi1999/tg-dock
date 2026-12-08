@@ -6,7 +6,7 @@ import { NotificationsPop, notifOpen } from "./components/Notifications";
 import { resolveNavigate } from "./lib/nav";
 import { ErrorBox } from "./components/common";
 import { ConfirmDialog, Dock, Side, Toasts, Top, toggleTheme } from "./components/layout";
-import { showDock } from "./prefs";
+import { showDock, sideCollapsed } from "./prefs";
 import { Sprite } from "./components/sprite";
 import { effectiveScale } from "./scale";
 import { on } from "./events";
@@ -93,7 +93,7 @@ export function App() {
   const Onboarding = SCREEN_VIEWS.onboarding;
   const behind = current === "onboarding" ? SCREEN_VIEWS.home : View;
   return (
-    <div class="window" style={{ "--ui-scale": String(effectiveScale.value) }}>
+    <div class={`window ${sideCollapsed.value ? "side-mini" : ""}`} style={{ "--ui-scale": String(effectiveScale.value) }}>
       <Sprite />
       <Side onMenu={() => setMenu(!menu)} />
       <section class="main">

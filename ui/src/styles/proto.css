@@ -116,6 +116,24 @@ button { font: inherit; color: inherit; }
 }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px rgba(18, 183, 106, 0.18); }
 
+/* sidebar: a round fold button on its right edge, and the icons-only width */
+.side { position: relative; z-index: 3; }
+.brand-t { flex: 1; min-width: 0; }
+.side-fold { position: absolute; top: 26px; right: -13px; width: 26px; height: 26px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 50%; background: #fff; color: var(--muted); cursor: pointer; box-shadow: 0 2px 6px rgba(16, 24, 40, 0.08); opacity: 0; transition: opacity .16s var(--ease), color .16s var(--ease); }
+.side:hover .side-fold, .side-fold:focus-visible, .side-mini .side-fold { opacity: 1; }
+.side-fold:hover { color: var(--ink); border-color: var(--line-strong); }
+html[data-theme="dark"] .side-fold { background: #1a1e28; }
+.window { transition: grid-template-columns .2s var(--ease); }
+.window.side-mini { grid-template-columns: 76px minmax(0, 1fr); }
+.side-mini .side { padding-left: 12px; padding-right: 12px; }
+.side-mini .brand { justify-content: center; padding: 0 0 20px; }
+.side-mini :is(.brand-t, .nav .lb, .me-t, .me-c, .conn-t) { display: none; }
+.side-mini .nav { position: relative; justify-content: center; padding: 0; }
+.side-mini .nav .n { position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; margin: 0; }
+.side-mini .me { justify-content: center; padding: 8px 0; }
+.side-mini .conn { justify-content: center; padding: 10px 0; }
+@media (prefers-reduced-motion: reduce) { .window, .side-fold { transition: none; } }
+
 /* ---------- main ---------- */
 .main { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
 .top { display: flex; align-items: center; gap: 12px; padding: 16px 24px 12px; }
