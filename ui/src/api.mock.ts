@@ -8,6 +8,7 @@ import type { ReviewRun } from "./bindings/ReviewRun";
 import type { SourceId } from "./bindings/SourceId";
 import type { SourceState } from "./bindings/SourceState";
 import { emitLocal } from "./events";
+import type { JiraTransition } from "./bindings/JiraTransition";
 import * as fx from "./mock/fixtures";
 import { nextTag } from "./lib/deploy";
 
@@ -149,6 +150,26 @@ export function createMock(options: MockOptions = {}): Handler {
       { id: 34, name: "BB board", type: "scrum" },
       { id: 12, name: "Payment Kanban", type: "kanban" },
     ],
+    jira_transitions: async ({ key }) => {
+      await sleep(delay);
+      const cat = (full.jira.data?.issues[key]?.statusCategory ?? "todo") as string;
+      const all: JiraTransition[] = [
+        { id: "11", name: "To Do", toStatus: "To Do", toCategory: "todo", hasScreen: false },
+        { id: "21", name: "Start progress", toStatus: "In Progress", toCategory: "inprogress", hasScreen: false },
+        { id: "31", name: "Done", toStatus: "Done", toCategory: "done", hasScreen: false },
+      ];
+      return all.filter((t) => t.toCategory !== cat);
+    },
+    jira_transition: async ({ key, transitionId }) => {
+      await sleep(delay);
+      const t = (await impl.jira_transitions!({ key })).find((x) => x.id === transitionId);
+      if (!t) throw { kind: "conflict", message: `${key} không còn chuyển được sang trạng thái này. Tải lại rồi thử lại.` };
+      const issues = full.jira.data?.issues;
+      if (issues?.[key]) issues[key] = { ...issues[key], status: t.toStatus, statusCategory: t.toCategory };
+      loaded.delete("jira");
+      void load(["jira"], true);
+      return t;
+    },
     gitlab_projects: () => [
       { path: "bb/payment-gateway", name: "payment-gateway" },
       { path: "bb/payment-service", name: "payment-service" },

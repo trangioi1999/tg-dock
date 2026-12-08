@@ -82,6 +82,8 @@ pub fn run() {
             commands::settings::jira_boards,
             commands::settings::gitlab_projects,
             commands::settings::deploy_detect_prefixes,
+            commands::jira::jira_transitions,
+            commands::jira::jira_transition,
             commands::settings::import_taskpilot,
             commands::settings::config_import_file,
             commands::mr::mr_detail,

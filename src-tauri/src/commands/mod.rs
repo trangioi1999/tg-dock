@@ -2,6 +2,7 @@
 
 pub mod board;
 pub mod deploy;
+pub mod jira;
 pub mod local;
 pub mod mr;
 pub mod review;

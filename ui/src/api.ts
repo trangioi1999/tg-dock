@@ -10,6 +10,7 @@ import type { BatchTagPlan } from "./bindings/BatchTagPlan";
 import type { Bump } from "./bindings/Bump";
 import type { CleanResult } from "./bindings/CleanResult";
 import type { DeployPreset } from "./bindings/DeployPreset";
+import type { JiraTransition } from "./bindings/JiraTransition";
 import type { JobAction } from "./bindings/JobAction";
 import type { JobPlan } from "./bindings/JobPlan";
 import type { Planned } from "./bindings/Planned";
@@ -44,6 +45,8 @@ export interface Commands {
   token_clear: [{ source: TokenSource }, null];
   connection_test: [{}, ConnectionCheck[]];
   jira_boards: [{}, BoardOption[]];
+  jira_transitions: [{ key: string }, JiraTransition[]];
+  jira_transition: [{ key: string; transitionId: string }, JiraTransition];
   gitlab_projects: [{ groupIds: string[] }, ProjectOption[]];
   deploy_detect_prefixes: [{ projects: string[] }, TagGuess[]];
   mr_detail: [{ projectId: number; iid: number }, MrDetail];
@@ -123,6 +126,8 @@ export const api = {
   tokenClear: (source: TokenSource) => call("token_clear", { source }),
   connectionTest: () => call("connection_test", {}),
   jiraBoards: () => call("jira_boards", {}),
+  jiraTransitions: (key: string) => call("jira_transitions", { key }),
+  jiraTransition: (key: string, transitionId: string) => call("jira_transition", { key, transitionId }),
   gitlabProjects: (groupIds: string[]) => call("gitlab_projects", { groupIds }),
   deployDetectPrefixes: (projects: string[]) => call("deploy_detect_prefixes", { projects }),
   mrDetail: (projectId: number, iid: number) => call("mr_detail", { projectId, iid }),

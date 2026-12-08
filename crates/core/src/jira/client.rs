@@ -1,6 +1,6 @@
 //! Jira REST client for Cloud (API v3, email + API token) and Server/Data Center (API v2, PAT).
-//! Translated from `task-pilot/src/sources/jira/jiraClient.ts` (transitions and issue detail
-//! for Start are dropped).
+//! Translated from `task-pilot/src/sources/jira/jiraClient.ts` (issue detail for Start is
+//! dropped); status transitions are the one thing written back.
 
 use std::collections::HashSet;
 
@@ -245,6 +245,48 @@ impl JiraClient {
             }
         }
         Ok(worklogs)
+    }
+
+    /// Status changes the issue's workflow allows from its current status, for this user.
+    pub async fn transitions(
+        &self,
+        key: &str,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<Value>, RequestError> {
+        let v = self
+            .get(
+                &format!(
+                    "/rest/api/{}/issue/{}/transitions",
+                    self.api_version(),
+                    encode_component(key)
+                ),
+                &[],
+                cancel,
+            )
+            .await?;
+        Ok(items(&v, "transitions"))
+    }
+
+    /// Move the issue through a transition (an id from `transitions`). Not retried.
+    pub async fn do_transition(
+        &self,
+        key: &str,
+        transition_id: &str,
+        cancel: &CancellationToken,
+    ) -> Result<(), RequestError> {
+        let url = build_url(
+            &self.base_url,
+            &format!(
+                "/rest/api/{}/issue/{}/transitions",
+                self.api_version(),
+                encode_component(key)
+            ),
+            &[],
+        )?;
+        let headers = [("Authorization".to_string(), self.auth_header())];
+        let body = serde_json::json!({ "transition": { "id": transition_id } });
+        self.http.post_json(&url, &headers, &body, cancel).await?;
+        Ok(())
     }
 
     /// Active sprints of a board (Agile API, same on Cloud and Server).

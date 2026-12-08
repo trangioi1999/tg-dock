@@ -356,3 +356,100 @@ async fn load_still_returns_my_issues_when_enrichment_fails() {
     );
     assert!(logs.lock().unwrap()[0].contains("Could not load parent"));
 }
+
+fn transitions_body() -> Value {
+    json!({"transitions": [
+        {"id": "21", "name": "Start progress", "hasScreen": false,
+         "to": {"name": "In Progress", "statusCategory": {"key": "indeterminate"}}},
+        {"id": 31, "name": "Close", "hasScreen": true,
+         "to": {"name": "Done", "statusCategory": {"key": "done"}}},
+        {"name": "no id"}
+    ]})
+}
+
+#[tokio::test]
+async fn lists_the_transitions_an_issue_allows() {
+    use tg_dock_core::jira::status::*;
+    let t = Arc::new(FakeTransport::new().on(
+        Method::Get,
+        "/rest/api/3/issue/BB-1948/transitions",
+        |_, _| transitions_body(),
+    ));
+    let c = client(
+        t,
+        JiraDeployment::Cloud,
+        "https://x.atlassian.net",
+        "a@b.c",
+        "t",
+    );
+    let list = list_transitions(&c, "BB-1948", &none()).await.unwrap();
+    assert_eq!(
+        list,
+        vec![
+            JiraTransition {
+                id: "21".into(),
+                name: "Start progress".into(),
+                to_status: "In Progress".into(),
+                to_category: StatusCategory::Inprogress,
+                has_screen: false,
+            },
+            JiraTransition {
+                id: "31".into(),
+                name: "Close".into(),
+                to_status: "Done".into(),
+                to_category: StatusCategory::Done,
+                has_screen: true,
+            },
+        ]
+    );
+}
+
+#[tokio::test]
+async fn moves_an_issue_only_through_an_offered_transition() {
+    use tg_dock_core::jira::status::*;
+    let t = Arc::new(
+        FakeTransport::new()
+            .on(Method::Get, "/rest/api/2/issue/BB-1/transitions", |_, _| {
+                transitions_body()
+            })
+            .on(
+                Method::Post,
+                "/rest/api/2/issue/BB-1/transitions",
+                |_, _| HttpResponse {
+                    status: 204,
+                    headers: Default::default(),
+                    body: String::new(),
+                },
+            ),
+    );
+    let c = client(
+        t.clone(),
+        JiraDeployment::Server,
+        "https://jira.acme.vn",
+        "",
+        "pat",
+    );
+    let moved = transition_issue(&c, "BB-1", "31", &none()).await.unwrap();
+    assert_eq!(moved.map(|m| m.to_status), Some("Done".into()));
+    let post = t
+        .calls()
+        .into_iter()
+        .find(|r| r.method == Method::Post)
+        .unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(post.body.as_deref().unwrap()).unwrap(),
+        json!({"transition": {"id": "31"}})
+    );
+    // A transition the workflow no longer offers is not sent.
+    assert_eq!(
+        transition_issue(&c, "BB-1", "99", &none()).await.unwrap(),
+        None
+    );
+    assert_eq!(
+        t.calls()
+            .iter()
+            .filter(|r| r.method == Method::Post)
+            .count(),
+        1
+    );
+}

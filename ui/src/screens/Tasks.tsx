@@ -1,8 +1,9 @@
 // Tasks: my Jira tasks as Epic → US → sub-task (or a flat list) on the left, the selected task on
 // the right: breadcrumbs, time logged, my logs, today's FTE and the merge flow built from GitLab.
 
-import { useMemo } from "preact/hooks";
+import { useEffect, useMemo, useState } from "preact/hooks";
 import type { GitLabData } from "../bindings/GitLabData";
+import type { JiraTransition } from "../bindings/JiraTransition";
 import type { JiraData } from "../bindings/JiraData";
 import type { SourceId } from "../bindings/SourceId";
 import type { SprintReport } from "../bindings/SprintReport";
@@ -17,6 +18,7 @@ import { dueInfo, dueLabel, todayKey } from "../lib/due";
 import { clockTime, formatFte, formatHours, relativeTime, shortDate, weekdayShort } from "../lib/format";
 import { pushesForKeyOn, type GitTone } from "../lib/gitLinks";
 import { rowGitChip, taskGitView, type TaskGitView } from "../lib/taskGit";
+import { childrenOf, statusHint, transitionFor, type StatusHint } from "../lib/taskStatus";
 import { ancestorsOf, buildRows, myLogs, progressOf, tabCounts, timeOf, typeLabel, type Row, type TaskTab, type TaskView } from "../lib/taskTree";
 import { board, navigate, refresh, toast } from "../store";
 
@@ -324,7 +326,7 @@ function TaskDetail(props: { task: TaskItem; data: JiraData; gitlab?: GitLabData
       </div>
       <h2 class="detail-title">{task.title}</h2>
       <div class="tags" style={{ margin: 0 }}>
-        <span class={`pill ${CAT_PILL[task.statusCategory]}`}>{task.status}</span>
+        <StatusMenu task={task} />
         {due && (
           <span class={`pill ${due.state === "overdue" ? "red" : due.state === "today" ? "amber" : "grey"}`}>
             Due {shortDate(task.dueDate!)}
@@ -333,6 +335,7 @@ function TaskDetail(props: { task: TaskItem; data: JiraData; gitlab?: GitLabData
         )}
         <Assignee name={task.assignee} me={mine} />
       </div>
+      <StatusHintBox task={task} hint={statusHint(task, childrenOf(task, data))} />
       <div class="tiles">
         <div class="tile">
           <span>Logged / estimate</span>
@@ -354,6 +357,118 @@ function TaskDetail(props: { task: TaskItem; data: JiraData; gitlab?: GitLabData
       ) : (
         <p class="muted">{props.gitlabStatus === "unconfigured" ? "Connect GitLab to see the branch, MR and merge flow for this task." : "Waiting for GitLab…"}</p>
       )}
+    </div>
+  );
+}
+
+/** Move an issue to another status; the change is checked against the workflow first. */
+async function moveIssue(task: TaskItem, t: JiraTransition): Promise<boolean> {
+  try {
+    const moved = await api.jiraTransition(task.key, t.id);
+    toast(`${task.key} → ${moved.toStatus}`, "ok");
+    return true;
+  } catch (e) {
+    const err = asUiError(e);
+    // A transition with a screen may need fields only Jira can ask for.
+    toast(t.hasScreen ? `${err.message} This status may need more fields: change it in Jira.` : err.message, "error", 8000);
+    return false;
+  }
+}
+
+/** The status pill, as a menu of the statuses Jira allows next. */
+function StatusMenu({ task }: { task: TaskItem }) {
+  const [open, setOpen] = useState(false);
+  const [list, setList] = useState<JiraTransition[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    setOpen(false);
+    setList(null);
+  }, [task.key, task.status]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onDown = (e: MouseEvent) => !(e.target as HTMLElement).closest(".st-menu") && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("mousedown", onDown);
+    return () => (window.removeEventListener("keydown", onKey), window.removeEventListener("mousedown", onDown));
+  }, [open]);
+  const toggle = async () => {
+    if (open) return setOpen(false);
+    setOpen(true);
+    setError(null);
+    try {
+      setList(await api.jiraTransitions(task.key));
+    } catch (e) {
+      setError(asUiError(e).message);
+    }
+  };
+  const pick = async (t: JiraTransition) => {
+    setBusy(true);
+    if (await moveIssue(task, t)) setOpen(false);
+    setBusy(false);
+  };
+  return (
+    <span class="st-menu">
+      <button class={`pill ${CAT_PILL[task.statusCategory]} st-btn`} aria-haspopup="menu" aria-expanded={open} title="Change status" disabled={busy} onClick={toggle}>
+        {busy ? "Moving…" : task.status}
+        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </button>
+      {open && (
+        <div class="pop st-pop" role="menu" aria-label={`Change status of ${task.key}`}>
+          {error ? (
+            <p class="st-note" style={{ color: "#b42318" }}>
+              {error}
+            </p>
+          ) : !list ? (
+            <p class="st-note">Loading statuses…</p>
+          ) : list.length === 0 ? (
+            <p class="st-note">No status change is open to you here. Try it in Jira.</p>
+          ) : (
+            list.map((t) => (
+              <button key={t.id} class="um" role="menuitem" disabled={busy} onClick={() => pick(t)}>
+                <span class={`sdot cat-${t.toCategory}`} />
+                <span style={{ flex: 1 }}>{t.toStatus}</span>
+                {t.name !== t.toStatus && <small class="muted">{t.name}</small>}
+              </button>
+            ))
+          )}
+          <div class="um-sep" role="separator" />
+          <button class="um" role="menuitem" onClick={() => (setOpen(false), openExternal(task.url))}>
+            Open in Jira
+          </button>
+        </div>
+      )}
+    </span>
+  );
+}
+
+/** "All 4 subtasks are done · Move to Done": for stories and epics whose status lags behind. */
+function StatusHintBox({ task, hint }: { task: TaskItem; hint: StatusHint | null }) {
+  const [busy, setBusy] = useState(false);
+  if (!hint) return null;
+  const label = hint.target === "done" ? "Done" : "In Progress";
+  const apply = async () => {
+    setBusy(true);
+    try {
+      const t = transitionFor(await api.jiraTransitions(task.key), hint.target);
+      if (!t) toast(`Jira offers no move to ${label} from "${task.status}". Change it in Jira.`, "info", 8000);
+      else await moveIssue(task, t);
+    } catch (e) {
+      toast(asUiError(e).message, "error");
+    }
+    setBusy(false);
+  };
+  return (
+    <div class={`st-hint ${hint.target}`}>
+      <span>
+        {hint.reason}, but {task.key} is still <b>{task.status}</b>.
+      </span>
+      <button class="btn sm" disabled={busy} onClick={apply}>
+        {busy ? "Moving…" : `Move to ${label}`}
+      </button>
     </div>
   );
 }

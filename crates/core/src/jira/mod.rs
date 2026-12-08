@@ -4,6 +4,7 @@ pub mod adf;
 pub mod client;
 pub mod mapper;
 pub mod sprint;
+pub mod status;
 pub mod tasks;
 
 pub use client::JiraClient;
