@@ -382,6 +382,13 @@ function LogWorkDialog({ task, report, onClose }: { task: TaskItem; report: Spri
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Statuses Jira allows next; "" keeps the current one.
+  const [moves, setMoves] = useState<JiraTransition[] | null>(null);
+  const [moveTo, setMoveTo] = useState("");
+  useEffect(() => {
+    api.jiraTransitions(task.key).then(setMoves, () => setMoves([]));
+  }, [task.key]);
+  const move = moves?.find((t) => t.id === moveTo);
   const seconds = parseDuration(time);
   const end = endEdit ?? (seconds ? (endTime(start, seconds) ?? "") : "");
   const pastMidnight = !!seconds && !endTime(start, seconds);
@@ -405,7 +412,15 @@ function LogWorkDialog({ task, report, onClose }: { task: TaskItem; report: Spri
     setError(null);
     try {
       await api.jiraLogWork(task.key, jiraStarted(date, start), seconds!, comment.trim() || null);
-      toast(`Logged ${formatDuration(seconds!)} on ${task.key}`, "ok");
+      if (move) {
+        try {
+          await api.jiraTransition(task.key, move.id);
+          toast(`Logged ${formatDuration(seconds!)} on ${task.key} and moved it to ${move.toStatus}`, "ok");
+        } catch (e) {
+          // The time is logged; only the move failed. Close so it is not logged twice.
+          toast(`Logged ${formatDuration(seconds!)} on ${task.key}, but couldn't move it to ${move.toStatus}: ${asUiError(e).message}`, "error", 10000);
+        }
+      } else toast(`Logged ${formatDuration(seconds!)} on ${task.key}`, "ok");
       onClose();
     } catch (e) {
       setError(asUiError(e).message);
@@ -428,7 +443,7 @@ function LogWorkDialog({ task, report, onClose }: { task: TaskItem; report: Spri
             Cancel
           </button>
           <button class="btn sm" disabled={!ok || busy} onClick={send}>
-            {busy ? "Logging…" : seconds ? `Log ${formatDuration(seconds)}` : "Log work"}
+            {busy ? "Logging…" : seconds ? `Log ${formatDuration(seconds)}${move ? ` & move to ${move.toStatus}` : ""}` : "Log work"}
           </button>
         </>
       }
@@ -484,6 +499,24 @@ function LogWorkDialog({ task, report, onClose }: { task: TaskItem; report: Spri
       <div class="field">
         <label for="lw-comment">Comment (optional)</label>
         <textarea id="lw-comment" class="input" rows={3} placeholder="What you worked on" value={comment} onInput={(e) => setComment(e.currentTarget.value)} />
+      </div>
+      <div class="field">
+        <label>Then move to</label>
+        <div class="lw-chips" role="radiogroup" aria-label="Status after logging">
+          <button role="radio" aria-checked={moveTo === ""} class={`chip-btn ${moveTo === "" ? "on" : ""}`} onClick={() => setMoveTo("")}>
+            Keep {task.status}
+          </button>
+          {moves === null ? (
+            <span class="time">Loading statuses…</span>
+          ) : (
+            moves.map((t) => (
+              <button key={t.id} role="radio" aria-checked={moveTo === t.id} class={`chip-btn ${moveTo === t.id ? "on" : ""}`} title={t.hasScreen ? "Jira may ask for more fields on this one" : t.name} onClick={() => setMoveTo(t.id)}>
+                <span class={`sdot cat-${t.toCategory}`}/>
+                {t.toStatus}
+              </button>
+            ))
+          )}
+        </div>
       </div>
     </Dialog>
   );
