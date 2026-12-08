@@ -41,7 +41,7 @@ describe("setup from scanned repos", () => {
 describe("deploy components from repos", () => {
   const existing = [{ name: "pay", project: "bb/pay-service", tagPrefix: "pay-v", icon: null, color: null }];
 
-  it("uses the detected prefix, an empty one for bare tags, and name-v without tags", () => {
+  it("uses the detected prefix, otherwise an empty one", () => {
     const rows = componentRows(["bb/pay-service", "bb/inventory", "bb/pay-api", "bb/worker"], existing, [
       { project: "bb/inventory", prefix: "", latest: "2.0.0" },
       { project: "bb/pay-api", prefix: "api-v", latest: "api-v1.0.0" },
@@ -51,7 +51,7 @@ describe("deploy components from repos", () => {
       ["pay", "pay-v", true],
       ["inventory", "", false],
       ["pay-api", "api-v", false], // "pay" is taken
-      ["worker", "worker-v", false],
+      ["worker", "", false],
     ]);
     expect([...defaultComponentPicks(rows)]).toEqual(["bb/inventory", "bb/pay-api"]);
   });

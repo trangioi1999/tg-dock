@@ -1338,7 +1338,7 @@ function ComponentDialog({ initial, groups, taken, takenProjects, onClose, onSav
   // Adding several projects at once: one editable row per project.
   const [batch, setBatch] = useState<DeployComponentConfig[] | null>(null);
   const latest = board.value?.deploy.data?.components.find((x) => x.project === c.project && x.tagPrefix === c.tagPrefix)?.latestTag;
-  const setName = (name: string) => setC({ ...c, name, tagPrefix: prefixTouched ? c.tagPrefix : name ? `${name}-v` : "" });
+  const setName = (name: string) => setC({ ...c, name });
 
   const rows = batch ?? [c];
   const names = rows.map((r) => r.name.trim());
@@ -1368,7 +1368,7 @@ function ComponentDialog({ initial, groups, taken, takenProjects, onClose, onSav
       {batch ? (
         <>
           <p class="time" style={{ margin: 0 }}>
-            Names and tag prefixes come from the project names. Change any that differ from your tags.
+            Names come from the project names. Tag prefixes start empty (tags like 1.4.0); fill one in where your tags look like payment-v1.4.0.
           </p>
           <table class="t batch-t">
             <colgroup>
@@ -1445,14 +1445,14 @@ function ComponentDialog({ initial, groups, taken, takenProjects, onClose, onSav
                 id="cd-prefix"
                 class="input"
                 style={{ fontFamily: "var(--mono)", fontSize: "13px" }}
-                placeholder="payment-v"
+                placeholder="none: 1.2.3"
                 value={c.tagPrefix}
                 onInput={(e) => {
                   setPrefixTouched(true);
                   setC({ ...c, tagPrefix: e.currentTarget.value });
                 }}
               />
-              <small>Filled from the name. Leave empty if your tags are just numbers, like 1.4.0</small>
+              <small>Empty: tags are just numbers, like 1.4.0. Set one if your tags look like payment-v1.4.0</small>
             </div>
           </div>
           <div class="two">

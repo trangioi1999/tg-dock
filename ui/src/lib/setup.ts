@@ -76,13 +76,13 @@ export const SWATCHES = [
   ["#667085", "Grey"],
 ] as const;
 
-/** A component for a project: "bb/payment/payment-service" → "payment", tags "payment-v". */
+/** A component for a project: "bb/payment/payment-service" → "payment". The tag prefix starts empty (tags like "1.4.0"). */
 export function componentFor(project: string, i: number, taken: string[] = []): DeployComponentConfig {
   const last = project.split("/").pop() ?? project;
   const short = last.replace(/[-_](service|svc|app|api)$/i, "") || last;
   // Fall back to the full project name when the short one is already used.
   const name = taken.includes(short) ? last : short;
-  return { name, project, tagPrefix: `${name}-v`, icon: null, color: SWATCHES[i % SWATCHES.length][0] };
+  return { name, project, tagPrefix: "", icon: null, color: SWATCHES[i % SWATCHES.length][0] };
 }
 
 /** One row of "deploy components from repos": the component to add and what GitLab said. */
@@ -94,8 +94,8 @@ export interface RepoComponentRow {
 }
 
 /**
- * Rows for `projects`: names from the project, tag prefix from its tags when GitLab knows it
- * (`""` for bare "1.2.3" tags), otherwise "name-v".
+ * Rows for `projects`: names from the project, tag prefix from its tags when GitLab knows it,
+ * otherwise empty (bare "1.2.3" tags).
  */
 export function componentRows(projects: string[], existing: DeployComponentConfig[], guesses: TagGuess[] | null): RepoComponentRow[] {
   const taken = existing.map((c) => c.name);

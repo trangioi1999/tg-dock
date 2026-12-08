@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { componentFor } from "./Settings";
 
 describe("adding several projects", () => {
-  it("names a component after its project and fills the tag prefix", () => {
-    expect(componentFor("bb/payment/payment-service", 0)).toMatchObject({ name: "payment", project: "bb/payment/payment-service", tagPrefix: "payment-v" });
-    expect(componentFor("bb/payment/refund-worker", 1)).toMatchObject({ name: "refund-worker", tagPrefix: "refund-worker-v" });
+  it("names a component after its project and leaves the tag prefix empty", () => {
+    expect(componentFor("bb/payment/payment-service", 0)).toMatchObject({ name: "payment", project: "bb/payment/payment-service", tagPrefix: "" });
+    expect(componentFor("bb/payment/refund-worker", 1)).toMatchObject({ name: "refund-worker", tagPrefix: "" });
     expect(componentFor("api", 2).name).toBe("api");
   });
   it("uses the full project name when the short one is taken", () => {
