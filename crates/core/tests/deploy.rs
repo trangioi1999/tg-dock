@@ -612,3 +612,77 @@ fn defaults_icon_color_and_group() {
     assert_eq!(group_of("bb/team/host"), "bb/team");
     assert_eq!(group_of("42"), "");
 }
+
+#[tokio::test]
+async fn bare_number_tags_are_read_without_a_search() {
+    let t = Arc::new(
+        FakeTransport::new()
+            .on(
+                Method::Get,
+                "/api/v4/projects/bb%2Fhost/repository/tags",
+                |_, _| tags(&["1.2.9", "1.2.10", "host-v9.0.0"]),
+            )
+            .on(
+                Method::Get,
+                "/api/v4/projects/bb%2Fhost/pipelines",
+                |_, _| json!([]),
+            ),
+    );
+    let data = load_deploy(
+        &client(&t),
+        &[component("host", "bb/host", "")],
+        &[],
+        &none(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(data.components[0].latest_tag.as_deref(), Some("1.2.10"));
+    let url = &t.call_urls()[0];
+    assert!(!url.query_pairs().any(|(k, _)| k == "search"), "{url}");
+}
+
+#[tokio::test]
+async fn detects_tag_prefixes_per_project() {
+    let t = Arc::new(
+        FakeTransport::new()
+            .on(
+                Method::Get,
+                "/api/v4/projects/bb%2Fpay/repository/tags",
+                |_, _| tags(&["pay-v1.2.9", "pay-v1.2.10", "nightly"]),
+            )
+            .on(
+                Method::Get,
+                "/api/v4/projects/bb%2Fbare/repository/tags",
+                |_, _| tags(&["2.0.0", "1.9.0"]),
+            )
+            .on(
+                Method::Get,
+                "/api/v4/projects/bb%2Fnew/repository/tags",
+                |_, _| tags(&[]),
+            )
+            .on(
+                Method::Get,
+                "/api/v4/projects/bb%2Fgone/repository/tags",
+                |_, _| status(404),
+            ),
+    );
+    let projects: Vec<String> = ["bb/pay", "bb/bare", "bb/new", "bb/gone"]
+        .map(String::from)
+        .to_vec();
+    let g = detect_tag_prefixes(&client(&t), &projects, &none()).await;
+    assert_eq!(g.len(), 4);
+    assert_eq!(
+        (g[0].prefix.as_deref(), g[0].latest.as_deref()),
+        (Some("pay-v"), Some("pay-v1.2.10"))
+    );
+    assert_eq!(
+        (g[1].prefix.as_deref(), g[1].latest.as_deref()),
+        (Some(""), Some("2.0.0"))
+    );
+    assert_eq!(
+        (g[2].prefix.as_deref(), g[2].error.as_deref()),
+        (None, None)
+    );
+    assert_eq!(g[3].project, "bb/gone");
+    assert!(g[3].error.is_some());
+}

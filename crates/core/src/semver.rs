@@ -1,4 +1,5 @@
 //! Version tags like "host-v0.2.2": a per-component prefix followed by MAJOR.MINOR.PATCH.
+//! The prefix may be empty, for projects whose tags are just "1.4.0".
 //! Translated from `task-pilot/src/shared/semver.ts`.
 
 use std::cmp::Ordering;
@@ -11,6 +12,10 @@ use crate::models::{Bump, Version};
 // ASCII digits only, like JavaScript's `\d` (Rust's `\d` also matches other scripts' digits).
 static VERSION_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^([0-9]+)\.([0-9]+)\.([0-9]+)$").expect("valid regex"));
+
+// Anything (shortest first), then X.Y.Z at the very end: "pay-v1.2.3" → "pay-v", "1.2.3" → "".
+static TAG_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^(.*?)[0-9]+\.[0-9]+\.[0-9]+$").expect("valid regex"));
 
 /// Highest-version tag for a prefix.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -72,4 +77,24 @@ pub fn next_tag(prefix: &str, latest: Option<Version>, bump: Bump) -> String {
         "{prefix}{}",
         format_version(&bump_version(latest.unwrap_or([0, 0, 0]), bump))
     )
+}
+
+/// The prefix a project's version tags use, guessed from its tags (newest first): the prefix
+/// most tags share, the newest one on a tie. `Some("")` when tags are bare "1.2.3";
+/// `None` when no tag ends in X.Y.Z.
+pub fn guess_prefix<'a, I: IntoIterator<Item = &'a str>>(tags: I) -> Option<String> {
+    // (prefix, count) in order of first sight, so the newest prefix wins a tie.
+    let mut seen: Vec<(String, usize)> = Vec::new();
+    for tag in tags {
+        let Some(caps) = TAG_RE.captures(tag) else {
+            continue;
+        };
+        let prefix = &caps[1];
+        match seen.iter_mut().find(|(p, _)| p == prefix) {
+            Some((_, n)) => *n += 1,
+            None => seen.push((prefix.to_string(), 1)),
+        }
+    }
+    let best = seen.iter().map(|(_, n)| *n).max()?;
+    seen.into_iter().find(|(_, n)| *n == best).map(|(p, _)| p)
 }

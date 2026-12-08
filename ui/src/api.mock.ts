@@ -154,6 +154,16 @@ export function createMock(options: MockOptions = {}): Handler {
       { path: "bb/payment-service", name: "payment-service" },
       { path: "bb/refund-worker", name: "refund-worker" },
     ],
+    deploy_detect_prefixes: async ({ projects }) => {
+      await sleep(delay);
+      return projects.map((project) => {
+        const last = project.split("/").pop() ?? project;
+        if (last === "inventory") return { project, prefix: "", latest: "2.14.0" };
+        if (last.includes("worker")) return { project };
+        const name = last.replace(/[-_](service|svc|app|api)$/i, "");
+        return { project, prefix: `${name}-v`, latest: `${name}-v1.${last.length}.0` };
+      });
+    },
     import_taskpilot: async () => {
       await sleep(delay);
       config = { ...config, jira: { ...config.jira, baseUrl: "https://acme.atlassian.net", email: "gioi@acme.vn" }, gitlab: { ...config.gitlab, groupIds: ["bb"] } };
@@ -170,6 +180,8 @@ export function createMock(options: MockOptions = {}): Handler {
       return [
         { path: "~/code/payment-service", remote: "git@gitlab.acme.vn:bb/payment-service.git", project: "bb/payment-service", known: true },
         { path: "~/code/inventory", remote: "git@gitlab.acme.vn:bb/inventory.git", project: "bb/inventory", known: true },
+        { path: "~/code/refund-worker", remote: "git@gitlab.acme.vn:bb/refund-worker.git", project: "bb/refund-worker", known: false },
+        { path: "~/code/notes", remote: undefined, project: undefined, known: false },
         { path: "~/code/dotfiles", remote: "git@github.com:me/dotfiles.git", project: "me/dotfiles", known: false },
       ];
     },

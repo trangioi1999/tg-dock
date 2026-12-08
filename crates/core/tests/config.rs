@@ -133,6 +133,20 @@ fn validates_deploy_patches() {
     assert!(validate_patch(&json!({"deploy.components": [host]}))
         .errors
         .is_empty());
+    // Tags that are just "1.2.3" have no prefix.
+    assert!(validate_patch(
+        &json!({"deploy.components": [{"name": "host", "project": "bb/host", "tagPrefix": ""}]})
+    )
+    .errors
+    .is_empty());
+    assert_eq!(
+        validate_patch(
+            &json!({"deploy.components": [{"name": "host", "project": "bb/host", "tagPrefix": "a b"}]})
+        )
+        .errors
+        .len(),
+        1
+    );
     assert_eq!(
         validate_patch(
             &json!({"deploy.components": [{"name": "host", "project": "", "tagPrefix": "host-v"}]})

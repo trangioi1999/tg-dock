@@ -23,9 +23,12 @@ import type { WorktreeUsage } from "../bindings/WorktreeUsage";
 import { Skeleton } from "../components/common";
 import { ConfirmDialog, Dialog, me, Page, Segmented } from "../components/layout";
 import { CompIcon } from "../components/CompIcon";
+import { PickTools, RepoComponentTable, useRepoComponents } from "../components/RepoComponents";
 import { Glyph } from "../components/sprite";
 import { clockTime } from "../lib/format";
+import { componentFor, prefixLabel, SWATCHES, uniqueProjects } from "../lib/setup";
 import { changedKeys, formatBytes, patchOf, splitItems, tabOf, toDraft, type Draft, type DraftKey, type SettingsTab } from "../lib/settingsDraft";
+import { setShowDock, showDock } from "../prefs";
 import { setUiScale, uiScale, UI_SCALES, type UiScale } from "../scale";
 import { board, loadSettings, navigate, patchSettings, settings, toast } from "../store";
 
@@ -470,6 +473,8 @@ function JiraPanel({ view, d }: { view: SettingsView; d: Draft }) {
 
 function GitlabPanel({ view, d }: { view: SettingsView; d: Draft }) {
   const [picking, setPicking] = useState(false);
+  const watched = (d["gitlab.projectIds"] as string[]) ?? [];
+  const repoProjects = uniqueProjects(((d.repos as RepoLink[]) ?? []).map((r) => r.project));
   return (
     <>
       <div class="card">
@@ -491,6 +496,16 @@ function GitlabPanel({ view, d }: { view: SettingsView; d: Draft }) {
               Browse…
             </button>
           </div>
+          {repoProjects.length > 0 && (
+            <button
+              class="link-btn accent"
+              style={{ marginTop: "8px", fontSize: "13px" }}
+              disabled={repoProjects.every((p) => watched.includes(p))}
+              onClick={() => set("gitlab.projectIds", uniqueProjects([...watched, ...repoProjects]))}
+            >
+              Add all {repoProjects.length} projects from Local repos
+            </button>
+          )}
         </Field>
       </div>
       {picking && (
@@ -908,6 +923,13 @@ function ReposPanel({ view, d }: { view: SettingsView; d: Draft }) {
               No git repos found (up to 3 levels deep).
             </p>
           ) : (
+            <>
+            <PickTools
+              total={found.filter((c) => c.project).length}
+              picked={picked.size}
+              onAll={() => setPicked(new Set(found.filter((c) => c.project).map((c) => c.path)))}
+              onNone={() => setPicked(new Set())}
+            />
             <div class="pk-list">
               {found.map((c) => (
                 <label key={c.path} style={c.project ? undefined : { opacity: 0.55 }}>
@@ -929,6 +951,7 @@ function ReposPanel({ view, d }: { view: SettingsView; d: Draft }) {
                 </label>
               ))}
             </div>
+            </>
           )}
         </Dialog>
       )}
@@ -1088,15 +1111,6 @@ function SprintPanel({ d }: { d: Draft }) {
 
 // ---------- Deploy ----------
 
-const SWATCHES = [
-  ["#f2640c", "Orange"],
-  ["#12b76a", "Green"],
-  ["#1f6bff", "Blue"],
-  ["#7a5af8", "Violet"],
-  ["#e5372b", "Red"],
-  ["#0ea5e9", "Sky"],
-  ["#667085", "Grey"],
-] as const;
 const COMP_ICONS = ["box", "card", "shield", "database", "server", "cloud", "globe", "lock", "bolt"];
 
 function DeployPanel({ d }: { d: Draft }) {
@@ -1104,6 +1118,8 @@ function DeployPanel({ d }: { d: Draft }) {
   const presets = (d["deploy.presets"] as DeployPreset[]) ?? [];
   const [editing, setEditing] = useState<number | "new" | null>(null);
   const [removing, setRemoving] = useState<number | null>(null);
+  const [fromRepos, setFromRepos] = useState(false);
+  const repoProjects = uniqueProjects(((d.repos as RepoLink[]) ?? []).map((r) => r.project));
   const updatePreset = (i: number, patch: Partial<DeployPreset>) => set("deploy.presets", presets.map((p, j) => (j === i ? { ...p, ...patch } : p)));
   return (
     <>
@@ -1133,9 +1149,16 @@ function DeployPanel({ d }: { d: Draft }) {
               <th>Tag prefix</th>
               <th>Group</th>
               <th class="r" style={{ paddingRight: "20px" }}>
-                <button class="btn sm" onClick={() => setEditing("new")}>
-                  Add component
-                </button>
+                <div class="row-acts" style={{ justifyContent: "flex-end" }}>
+                  {repoProjects.length > 0 && (
+                    <button class="btn ghost sm" onClick={() => setFromRepos(true)}>
+                      From repos…
+                    </button>
+                  )}
+                  <button class="btn sm" onClick={() => setEditing("new")}>
+                    Add component
+                  </button>
+                </div>
               </th>
             </tr>
           </thead>
@@ -1152,7 +1175,7 @@ function DeployPanel({ d }: { d: Draft }) {
                   <span class="code">{c.project}</span>
                 </td>
                 <td style={{ whiteSpace: "nowrap" }}>
-                  <span class="code">{c.tagPrefix}</span>
+                  <span class="code" title={`Tags look like ${prefixLabel(c.tagPrefix)}`}>{c.tagPrefix || "(none)"}</span>
                 </td>
                 <td>{groupOf(c.project)}</td>
                 <td class="r" style={{ paddingRight: "20px" }}>
@@ -1229,6 +1252,18 @@ function DeployPanel({ d }: { d: Draft }) {
           }}
         />
       )}
+      {fromRepos && (
+        <FromReposDialog
+          projects={repoProjects}
+          existing={components}
+          onClose={() => setFromRepos(false)}
+          onAdd={(list) => {
+            set("deploy.components", [...components, ...list]);
+            toast(`Added ${list.length} ${list.length === 1 ? "component" : "components"}`, "ok");
+            setFromRepos(false);
+          }}
+        />
+      )}
       {removing !== null && (
         <ConfirmDialog
           title={`Remove ${components[removing]?.name || "this component"}?`}
@@ -1265,13 +1300,35 @@ function groupOf(project: string): string {
   return i > 0 ? project.slice(0, i) : "—";
 }
 
-/** A component for a project picked in bulk: "bb/payment/payment-service" → "payment", tags "payment-v". */
-export function componentFor(project: string, i: number, taken: string[] = []): DeployComponentConfig {
-  const last = project.split("/").pop() ?? project;
-  const short = last.replace(/[-_](service|svc|app|api)$/i, "") || last;
-  // Fall back to the full project name when the short one is already used.
-  const name = taken.includes(short) ? last : short;
-  return { name, project, tagPrefix: `${name}-v`, icon: null, color: SWATCHES[i % SWATCHES.length][0] };
+export { componentFor };
+
+/** Components for the projects in Local repos, tag prefixes read from GitLab. */
+function FromReposDialog({ projects, existing, onClose, onAdd }: { projects: string[]; existing: DeployComponentConfig[]; onClose: () => void; onAdd: (list: DeployComponentConfig[]) => void }) {
+  const view = settings.value;
+  const s = useRepoComponents(projects, existing, !!view?.hasToken.gitlab);
+  return (
+    <Dialog
+      title="Components from local repos"
+      size="wide"
+      onClose={onClose}
+      footer={
+        <>
+          <span class="grow" />
+          <button class="btn ghost sm" onClick={onClose}>
+            Cancel
+          </button>
+          <button class="btn sm" disabled={!s.chosen.length || s.clashes.size > 0} onClick={() => onAdd(s.chosen)}>
+            Add {s.chosen.length || ""} {s.chosen.length === 1 ? "component" : "components"}
+          </button>
+        </>
+      }
+    >
+      <p class="time" style={{ margin: 0 }}>
+        Projects with version tags are ticked. The prefix is read from their newest tags; change any that differ.
+      </p>
+      <RepoComponentTable s={s} />
+    </Dialog>
+  );
 }
 
 function ComponentDialog({ initial, groups, taken, takenProjects, onClose, onSave }: { initial?: DeployComponentConfig; groups: string[]; taken: string[]; takenProjects: string[]; onClose: () => void; onSave: (list: DeployComponentConfig[]) => void }) {
@@ -1286,7 +1343,8 @@ function ComponentDialog({ initial, groups, taken, takenProjects, onClose, onSav
   const rows = batch ?? [c];
   const names = rows.map((r) => r.name.trim());
   const dupe = (n: string, i: number) => !!n && (taken.includes(n) || names.indexOf(n) !== i);
-  const valid = rows.length > 0 && rows.every((r, i) => r.name.trim() && r.project.trim() && r.tagPrefix.trim() && !dupe(r.name.trim(), i));
+  // An empty tag prefix is fine: tags that are just "1.2.3".
+  const valid = rows.length > 0 && rows.every((r, i) => r.name.trim() && r.project.trim() && !/\s/.test(r.tagPrefix.trim()) && !dupe(r.name.trim(), i));
   const save = () => onSave(rows.map((r) => ({ ...r, name: r.name.trim(), project: r.project.trim(), tagPrefix: r.tagPrefix.trim() })));
   const editRow = (i: number, patch: Partial<DeployComponentConfig>) => setBatch(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
@@ -1347,7 +1405,7 @@ function ComponentDialog({ initial, groups, taken, takenProjects, onClose, onSav
                     />
                   </td>
                   <td>
-                    <input class="input" aria-label={`Tag prefix for ${r.project}`} style={{ fontFamily: "var(--mono)", fontSize: "13px" }} value={r.tagPrefix} onInput={(e) => editRow(i, { tagPrefix: e.currentTarget.value })} />
+                    <input class="input" aria-label={`Tag prefix for ${r.project}`} placeholder="none: 1.2.3" style={{ fontFamily: "var(--mono)", fontSize: "13px" }} value={r.tagPrefix} onInput={(e) => editRow(i, { tagPrefix: e.currentTarget.value })} />
                   </td>
                   <td class="r">
                     <button class="ibtn del" aria-label={`Leave out ${r.project}`} title="Leave out" onClick={() => setBatch(batch.length > 1 ? batch.filter((_, j) => j !== i) : null)}>
@@ -1394,7 +1452,7 @@ function ComponentDialog({ initial, groups, taken, takenProjects, onClose, onSav
                   setC({ ...c, tagPrefix: e.currentTarget.value });
                 }}
               />
-              <small>Filled from the name, change it if your tags differ</small>
+              <small>Filled from the name. Leave empty if your tags are just numbers, like 1.4.0</small>
             </div>
           </div>
           <div class="two">
@@ -1624,6 +1682,13 @@ function SystemPanel({ view, d }: { view: SettingsView; d: Draft }) {
             <Segmented<string> label="Interface size" value={String(uiScale.value)} onChange={(v) => setUiScale((v === "auto" ? "auto" : Number(v)) as UiScale)} options={UI_SCALES.map((s) => ({ id: String(s), label: SCALE_LABEL[String(s)] }))} />
           </Field>
         </div>
+        <label class="sw" style={{ marginTop: "8px" }}>
+          <span class="t">
+            <b>Dock at the bottom</b>
+            <small>The bar of screen icons at the bottom of the window. Every screen is in the sidebar too. Applies right away</small>
+          </span>
+          <input type="checkbox" checked={showDock.value} onChange={(e) => setShowDock(e.currentTarget.checked)} />
+        </label>
         <Toggle k="system.tray" d={d} label="Menu bar icon" hint="Closing the window keeps the app running to refresh and notify" />
         <Toggle k="system.launchAtLogin" d={d} label="Launch at login" />
         <div class="two" style={{ marginTop: "8px" }}>

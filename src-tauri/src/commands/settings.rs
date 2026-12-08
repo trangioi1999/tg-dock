@@ -1,6 +1,7 @@
 use serde_json::Value;
 use tauri::State;
 use tg_dock_core::board::ConnectionCheck;
+use tg_dock_core::gitlab::deploy::{detect_tag_prefixes, TagGuess};
 use tg_dock_core::http::to_ui_error;
 use tg_dock_core::models::{SourceId, UiError, UiErrorKind};
 use tg_dock_core::options::{list_boards, list_projects, BoardOption, ProjectOption};
@@ -85,6 +86,16 @@ pub async fn gitlab_projects(
     list_projects(&client, &group_ids, &CancellationToken::new())
         .await
         .map_err(|e| to_ui_error(&e, "GitLab", state.board.timeout()))
+}
+
+/// Guess the tag prefix of each project from its newest tags (setup and Settings → Deploy).
+#[tauri::command]
+pub async fn deploy_detect_prefixes(
+    state: State<'_, AppState>,
+    projects: Vec<String>,
+) -> Result<Vec<TagGuess>, UiError> {
+    let client = state.board.gitlab_for_actions()?;
+    Ok(detect_tag_prefixes(&client, &projects, &CancellationToken::new()).await)
 }
 
 #[derive(Debug, Clone, serde::Serialize, ts_rs::TS)]

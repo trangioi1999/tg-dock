@@ -1,5 +1,7 @@
-// First-run guide, a popup over Home: Jira → GitLab → local repos → LinearB & agent → ready.
-// Each step saves its settings, sends a typed token once and checks the connection before moving on.
+// First-run guide, a popup over Home: local repos → GitLab → Jira → deploy → LinearB & agent → ready.
+// Repos come first: their origins fill in GitLab (host, groups, projects to watch) and the deploy
+// components, so a team with a hundred repos does not type each one. Each step saves its settings,
+// sends a typed token once and checks the connection before moving on.
 
 import { Fragment, type ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
@@ -9,8 +11,10 @@ import type { ConnectionCheck } from "../bindings/ConnectionCheck";
 import type { RepoCandidate } from "../bindings/RepoCandidate";
 import { openExternal } from "../components/common";
 import { Segmented } from "../components/layout";
+import { PickTools, RepoComponentTable, useRepoComponents } from "../components/RepoComponents";
 import { Glyph } from "../components/sprite";
 import { splitItems } from "../lib/settingsDraft";
+import { defaultPicks, mergeFound, suggestGitlab, uniqueProjects } from "../lib/setup";
 import { loadSettings, navigate, patchSettings, settings, toast } from "../store";
 
 const Folder = ({ size = 22 }: { size?: number }) => (
@@ -31,12 +35,16 @@ const Scan = () => (
 );
 
 const STEPS: { label: string; icon: (s: number) => ComponentChildren }[] = [
-  { label: "Jira", icon: (s) => <Glyph name="jira" size={s} /> },
-  { label: "GitLab", icon: (s) => <Glyph name="lab" size={s} /> },
   { label: "Local repos", icon: (s) => <Folder size={s - 2} /> },
+  { label: "GitLab", icon: (s) => <Glyph name="lab" size={s} /> },
+  { label: "Jira", icon: (s) => <Glyph name="jira" size={s} /> },
+  { label: "Deploy", icon: (s) => <Glyph name="rocket" size={s} /> },
   { label: "LinearB & agent", icon: (s) => <Glyph name="bot" size={s} /> },
-  { label: "Ready", icon: (s) => <Glyph name="rocket" size={s} /> },
+  { label: "Ready", icon: (s) => <Tick size={s - 4} color="#12b76a" width={2.6} /> },
 ];
+const [REPOS, GITLAB, JIRA, DEPLOY, AGENT, READY] = [0, 1, 2, 3, 4, 5];
+/** Above this many projects, watching every pipeline is opt-in: each one is a request on every refresh. */
+const WATCH_DEFAULT_MAX = 15;
 
 export function Onboarding() {
   const view = settings.value;
@@ -61,8 +69,12 @@ export function Onboarding() {
   const [agent, setAgent] = useState<"claude" | "kiro">("claude");
   const [model, setModel] = useState("");
   const [found, setFound] = useState<RepoCandidate[] | null>(null);
-  const [scannedDir, setScannedDir] = useState<string | null>(null);
+  const [scannedDirs, setScannedDirs] = useState<string[]>([]);
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [repoFilter, setRepoFilter] = useState("");
+  const [prefilled, setPrefilled] = useState(false);
+  const [watch, setWatch] = useState<boolean | null>(null);
+  const [deployOpened, setDeployOpened] = useState(false);
   const [agents, setAgents] = useState<AgentDetect | null>(null);
   const [seeded, setSeeded] = useState(false);
 
@@ -79,8 +91,23 @@ export function Onboarding() {
     setSeeded(true);
   }, [c, seeded]);
 
+  // Projects of the repos picked in step 1; the ones already linked when the scan was skipped.
+  const pickedRepos = (found ?? []).filter((x) => picked.has(x.path) && x.project);
+  const projects = uniqueProjects(pickedRepos.length ? pickedRepos.map((x) => x.project!) : (c?.repos ?? []).map((r) => r.project));
+  const watchOn = watch ?? projects.length <= WATCH_DEFAULT_MAX;
+  const comps = useRepoComponents(projects, c?.deploy.components ?? [], deployOpened && !!view?.hasToken.gitlab && !!c?.gitlab.baseUrl);
+
   useEffect(() => {
-    if (step === 3 && !agents) api.agentDetect().then(setAgents, () => undefined);
+    if (step === AGENT && !agents) api.agentDetect().then(setAgents, () => undefined);
+    if (step === DEPLOY) setDeployOpened(true);
+    // GitLab: fill what the repos' origins tell us, unless it is set already.
+    if (step === GITLAB && pickedRepos.length) {
+      const s = suggestGitlab(pickedRepos);
+      let filled = false;
+      if (!gitlabUrl.trim() && s.baseUrl) (setGitlabUrl(s.baseUrl), (filled = true));
+      if (!groups.length && s.groups.length) (setGroups(s.groups), (filled = true));
+      setPrefilled(filled);
+    }
     setStatus(null);
     setError(null);
   }, [step]);
@@ -100,8 +127,15 @@ export function Onboarding() {
   const cloud = deployment === "cloud";
 
   const stepPatch = (): { patch: Record<string, unknown>; token: { source: TokenSource; value: string } | null; target: ConnectionCheck["target"] } | null => {
-    if (step === 0) return { patch: { "jira.deployment": deployment, "jira.baseUrl": jiraUrl.trim(), ...(cloud ? { "jira.email": email.trim() } : {}) }, token: { source: "jira", value: jiraToken }, target: "jira" };
-    if (step === 1) return { patch: { "gitlab.baseUrl": gitlabUrl.trim(), "gitlab.groupIds": [...groups, ...splitItems(groupText)] }, token: { source: "gitlab", value: gitlabToken }, target: "gitlab" };
+    if (step === JIRA) return { patch: { "jira.deployment": deployment, "jira.baseUrl": jiraUrl.trim(), ...(cloud ? { "jira.email": email.trim() } : {}) }, token: { source: "jira", value: jiraToken }, target: "jira" };
+    if (step === GITLAB) {
+      const watched = watchOn ? uniqueProjects([...(c?.gitlab.projectIds ?? []), ...projects]) : null;
+      return {
+        patch: { "gitlab.baseUrl": gitlabUrl.trim(), "gitlab.groupIds": [...groups, ...splitItems(groupText)], ...(watched ? { "gitlab.projectIds": watched } : {}) },
+        token: { source: "gitlab", value: gitlabToken },
+        target: "gitlab",
+      };
+    }
     return null;
   };
 
@@ -146,15 +180,17 @@ export function Onboarding() {
     setBusy(false);
   };
 
+  // Several folders can be scanned: results add up, earlier ticks stay.
   const scan = async () => {
     try {
       const dir = await api.pickFolder();
       if (!dir) return;
       setBusy(true);
       const list = await api.reposScan(dir);
-      setScannedDir(dir);
-      setFound(list);
-      setPicked(new Set(list.filter((x) => x.project && (x.known || list.length <= 5)).map((x) => x.path)));
+      const fresh = list.filter((x) => !(found ?? []).some((y) => y.path === x.path));
+      setScannedDirs([...scannedDirs.filter((d) => d !== dir), dir]);
+      setFound(mergeFound(found, list));
+      setPicked(new Set([...picked, ...defaultPicks(fresh)]));
     } catch (e) {
       toast(asUiError(e).message, "error");
     } finally {
@@ -173,7 +209,18 @@ export function Onboarding() {
       if (r.errors.length) return setError(r.errors.join(" "));
       await loadSettings();
     }
-    go(3);
+    go(GITLAB);
+  };
+
+  const saveDeploy = async () => {
+    if (comps.chosen.length) {
+      if (comps.clashes.size) return setError("Some component names are empty or used twice");
+      setBusy(true);
+      const r = await patchSettings({ "deploy.components": [...(c?.deploy.components ?? []), ...comps.chosen] });
+      setBusy(false);
+      if (r.errors.length) return setError(r.errors.join(" "));
+    }
+    go(AGENT);
   };
 
   const saveAgent = async () => {
@@ -181,18 +228,21 @@ export function Onboarding() {
     const r = await patchSettings({ "review.linearbBot": bot.trim() || "linearb-bot", "agent.default": agent, ...(model ? { "agent.claude.model": model } : {}) });
     setBusy(false);
     if (r.errors.length) return setError(r.errors.join(" "));
-    go(4);
+    go(READY);
   };
 
   const next = async () => {
-    if (step <= 1) {
+    if (step === GITLAB || step === JIRA) {
       if (await saveAndCheck()) go(step + 1);
-    } else if (step === 2) await saveRepos();
-    else if (step === 3) await saveAgent();
+    } else if (step === REPOS) await saveRepos();
+    else if (step === DEPLOY) await saveDeploy();
+    else if (step === AGENT) await saveAgent();
     else close();
   };
 
-  const canNext = step === 0 ? !!jiraUrl.trim() : step === 1 ? !!gitlabUrl.trim() : true;
+  const canNext = step === JIRA ? !!jiraUrl.trim() : step === GITLAB ? !!gitlabUrl.trim() : step === DEPLOY ? comps.clashes.size === 0 : true;
+  const pickable = (found ?? []).filter((x) => x.project);
+  const shownRepos = (found ?? []).filter((x) => `${x.path} ${x.project ?? ""}`.toLowerCase().includes(repoFilter.toLowerCase()));
   const repos = c?.repos ?? [];
   const host = (u: string | undefined) => (u ? u.replace(/^https?:\/\//, "").replace(/\/$/, "") : "");
 
@@ -207,7 +257,7 @@ export function Onboarding() {
           </div>
           <span class="grow" />
           <button class="btn ghost sm" onClick={close}>
-            {step === 4 ? "Close" : "Skip for now"}
+            {step === READY ? "Close" : "Skip for now"}
           </button>
         </div>
 
@@ -236,7 +286,162 @@ export function Onboarding() {
         </div>
 
         <div class="ob-body">
-          {step === 0 && (
+          {step === REPOS && (
+            <section class="ob-page">
+              <h1>
+                <Folder size={28} />
+                Find your local repos
+              </h1>
+              <p>
+                Pick the folder that holds your checkouts, like <span class="code">~/code</span>. Their origins fill in GitLab and Deploy for you in the next steps, "Open in IDE" lands in the right folder and the agent can work in a
+                separate worktree.
+              </p>
+              {scannedDirs.length > 0 && (
+                <span class="time">
+                  Scanned {scannedDirs.map((d, i) => (
+                    <Fragment key={d}>
+                      {i > 0 && ", "}
+                      <span class="code">{d}</span>
+                    </Fragment>
+                  ))}{" "}
+                  (up to 3 levels deep)
+                </span>
+              )}
+              {found &&
+                (found.length === 0 ? (
+                  <p class="time" style={{ margin: 0 }}>
+                    No git repos found (up to 3 levels deep)
+                  </p>
+                ) : (
+                  <>
+                    <PickTools
+                      total={pickable.length}
+                      picked={pickable.filter((x) => picked.has(x.path)).length}
+                      onAll={() => setPicked(new Set(pickable.map((x) => x.path)))}
+                      onNone={() => setPicked(new Set())}
+                      filter={repoFilter}
+                      onFilter={setRepoFilter}
+                    />
+                    <div class="repo-pick tall">
+                      {shownRepos.map((x) => (
+                        <label key={x.path} style={x.project ? undefined : { opacity: 0.55 }}>
+                          <input
+                            type="checkbox"
+                            disabled={!x.project}
+                            checked={picked.has(x.path)}
+                            onChange={(e) => {
+                              const n = new Set(picked);
+                              e.currentTarget.checked ? n.add(x.path) : n.delete(x.path);
+                              setPicked(n);
+                            }}
+                          />
+                          <span class="p">{x.path}</span>
+                          {x.project ? <span class="code">{x.project}</span> : <span class="time">no origin</span>}
+                        </label>
+                      ))}
+                    </div>
+                  </>
+                ))}
+              {repos.length > 0 && (
+                <span class="time">
+                  {repos.length} {repos.length === 1 ? "repo is" : "repos are"} already linked
+                </span>
+              )}
+              <div>
+                <button class="btn ghost sm" disabled={busy} onClick={scan}>
+                  {busy ? "Scanning…" : found ? "Scan another folder…" : "Choose a folder to scan…"}
+                </button>
+              </div>
+            </section>
+          )}
+
+          {step === GITLAB && (
+            <section class="ob-page">
+              <div class="ob-ttl">
+                <h1>
+                  <Glyph name="lab" size={28} />
+                  Connect GitLab
+                </h1>
+                <button class="btn ghost sm" disabled={busy} onClick={importTaskPilot}>
+                  <Scan />
+                  Scan this machine
+                </button>
+              </div>
+              <p>
+                For merge requests, pipelines, LinearB comments and deploy tags. The token needs the <span class="code">api</span> scope to create tags and run jobs.
+              </p>
+              {imported && (
+                <div class="ob-found">
+                  <Tick size={14} color="#12b76a" width={3} />
+                  {imported}
+                </div>
+              )}
+              {prefilled && (
+                <div class="ob-found">
+                  <Tick size={14} color="#12b76a" width={3} />
+                  Filled in from the origin of the {pickedRepos.length} {pickedRepos.length === 1 ? "repo" : "repos"} you picked. Check and add your token.
+                </div>
+              )}
+              <div class="two">
+                <div class="field">
+                  <label for="o4">Base URL</label>
+                  <input id="o4" class="input" value={gitlabUrl} placeholder="https://gitlab.com" onInput={(e) => setGitlabUrl(e.currentTarget.value)} />
+                </div>
+                <div class="field">
+                  <label for="o5">Personal access token</label>
+                  <input
+                    id="o5"
+                    class="input"
+                    type="password"
+                    autoComplete="off"
+                    value={gitlabToken}
+                    placeholder={view?.hasToken.gitlab ? "Saved, leave empty to keep" : "Paste a token"}
+                    onInput={(e) => setGitlabToken(e.currentTarget.value)}
+                  />
+                </div>
+              </div>
+              <div class="field">
+                <label for="o6">Groups with repos</label>
+                <div class="chips">
+                  {groups.map((g) => (
+                    <span key={g} class="chip-x">
+                      {g}
+                      <button aria-label={`Remove ${g}`} onClick={() => setGroups(groups.filter((x) => x !== g))}>
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                  <input
+                    id="o6"
+                    placeholder="Add group…"
+                    value={groupText}
+                    onInput={(e) => setGroupText(e.currentTarget.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === ",") {
+                        e.preventDefault();
+                        setGroups([...groups, ...splitItems(groupText).filter((x) => !groups.includes(x))]);
+                        setGroupText("");
+                      } else if (e.key === "Backspace" && !groupText && groups.length) setGroups(groups.slice(0, -1));
+                    }}
+                  />
+                </div>
+                <small>Used to find branches and MRs by Jira key. You can add these later.</small>
+              </div>
+              {projects.length > 0 && (
+                <label class="sw">
+                  <span class="t">
+                    <b>
+                      Watch pipelines of the {projects.length} {projects.length === 1 ? "project" : "projects"} from your repos
+                    </b>
+                    <small>{projects.length > WATCH_DEFAULT_MAX ? "Each project is one more request on every refresh. You can pick a few later in Settings → GitLab." : "Shown on Home and in Pipelines. Change the list later in Settings → GitLab."}</small>
+                  </span>
+                  <input type="checkbox" checked={watchOn} onChange={(e) => setWatch(e.currentTarget.checked)} />
+                </label>
+              )}
+            </section>
+          )}
+
+          {step === JIRA && (
             <section class="ob-page">
               <div class="ob-ttl">
                 <h1>
@@ -307,129 +512,31 @@ export function Onboarding() {
             </section>
           )}
 
-          {step === 1 && (
-            <section class="ob-page">
-              <div class="ob-ttl">
-                <h1>
-                  <Glyph name="lab" size={28} />
-                  Connect GitLab
-                </h1>
-                <button class="btn ghost sm" disabled={busy} onClick={importTaskPilot}>
-                  <Scan />
-                  Scan this machine
-                </button>
-              </div>
-              <p>
-                For merge requests, pipelines, LinearB comments and deploy tags. The token needs the <span class="code">api</span> scope to create tags and run jobs.
-              </p>
-              {imported && (
-                <div class="ob-found">
-                  <Tick size={14} color="#12b76a" width={3} />
-                  {imported}
-                </div>
-              )}
-              <div class="two">
-                <div class="field">
-                  <label for="o4">Base URL</label>
-                  <input id="o4" class="input" value={gitlabUrl} placeholder="https://gitlab.com" onInput={(e) => setGitlabUrl(e.currentTarget.value)} />
-                </div>
-                <div class="field">
-                  <label for="o5">Personal access token</label>
-                  <input
-                    id="o5"
-                    class="input"
-                    type="password"
-                    autoComplete="off"
-                    value={gitlabToken}
-                    placeholder={view?.hasToken.gitlab ? "Saved, leave empty to keep" : "Paste a token"}
-                    onInput={(e) => setGitlabToken(e.currentTarget.value)}
-                  />
-                </div>
-              </div>
-              <div class="field">
-                <label for="o6">Groups with repos</label>
-                <div class="chips">
-                  {groups.map((g) => (
-                    <span key={g} class="chip-x">
-                      {g}
-                      <button aria-label={`Remove ${g}`} onClick={() => setGroups(groups.filter((x) => x !== g))}>
-                        ×
-                      </button>
-                    </span>
-                  ))}
-                  <input
-                    id="o6"
-                    placeholder="Add group…"
-                    value={groupText}
-                    onInput={(e) => setGroupText(e.currentTarget.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === ",") {
-                        e.preventDefault();
-                        setGroups([...groups, ...splitItems(groupText).filter((x) => !groups.includes(x))]);
-                        setGroupText("");
-                      } else if (e.key === "Backspace" && !groupText && groups.length) setGroups(groups.slice(0, -1));
-                    }}
-                  />
-                </div>
-                <small>Used to find branches and MRs by Jira key. You can add these later.</small>
-              </div>
-            </section>
-          )}
-
-          {step === 2 && (
-            <section class="ob-page">
+          {step === DEPLOY && (
+            <section class="ob-page wide">
               <h1>
-                <Folder size={28} />
-                Find your local repos
+                <Glyph name="rocket" size={28} />
+                Components you deploy
               </h1>
-              <p>
-                So "Open in IDE" lands in the right folder and the agent can work in a separate worktree.
-                {scannedDir && (
-                  <>
-                    {" "}
-                    We scanned <span class="code">{scannedDir}</span>:
-                  </>
-                )}
-              </p>
-              {found &&
-                (found.length === 0 ? (
-                  <p class="time" style={{ margin: 0 }}>
-                    No git repos found (up to 3 levels deep)
-                  </p>
-                ) : (
-                  <div class="repo-pick">
-                    {found.map((x) => (
-                      <label key={x.path} style={x.project ? undefined : { opacity: 0.55 }}>
-                        <input
-                          type="checkbox"
-                          disabled={!x.project}
-                          checked={picked.has(x.path)}
-                          onChange={(e) => {
-                            const n = new Set(picked);
-                            e.currentTarget.checked ? n.add(x.path) : n.delete(x.path);
-                            setPicked(n);
-                          }}
-                        />
-                        <span class="p">{x.path}</span>
-                        {x.project ? <span class="code">{x.project}</span> : <span class="time">no GitLab project</span>}
-                      </label>
-                    ))}
-                  </div>
-                ))}
-              {repos.length > 0 && (
-                <span class="time">
-                  {repos.length} {repos.length === 1 ? "repo is" : "repos are"} already linked
-                </span>
+              <p>Each component gets version tags like <span class="code">payment-v1.4.0</span>, or just <span class="code">1.4.0</span>. We read the tags of your repos on GitLab to find the prefix each one uses.</p>
+              {projects.length === 0 ? (
+                <p class="time" style={{ margin: 0 }}>
+                  No repos picked in step 1. Add components later in Settings → Deploy.
+                </p>
+              ) : (
+                <>
+                  {!view?.hasToken.gitlab && (
+                    <p class="time" style={{ margin: 0 }}>
+                      GitLab isn't connected, so tags can't be read: prefixes below are guesses from the project names.
+                    </p>
+                  )}
+                  <RepoComponentTable s={comps} />
+                </>
               )}
-              <div>
-                <button class="btn ghost sm" disabled={busy} onClick={scan}>
-                  {busy ? "Scanning…" : found ? "Scan another folder…" : "Choose a folder to scan…"}
-                </button>
-              </div>
             </section>
           )}
 
-          {step === 3 && (
+          {step === AGENT && (
             <section class="ob-page">
               <h1>
                 <Glyph name="bot" size={28} />
@@ -470,7 +577,7 @@ export function Onboarding() {
             </section>
           )}
 
-          {step === 4 && (
+          {step === READY && (
             <section class="ob-page">
               <h1>
                 <Tick size={28} color="#12b76a" width={2.6} />
@@ -485,10 +592,15 @@ export function Onboarding() {
                   detail={c?.gitlab.baseUrl ? `${host(c.gitlab.baseUrl)}${c.gitlab.groupIds.length ? `, ${c.gitlab.groupIds.length} ${c.gitlab.groupIds.length === 1 ? "group" : "groups"}` : ""}` : "not set"}
                 />
                 <ReadyRow ok={repos.length > 0} name="Local repos" detail={repos.length ? `${repos.length} linked` : "none yet"} />
+                <ReadyRow ok={(c?.deploy.components.length ?? 0) > 0} name="Deploy" detail={c?.deploy.components.length ? `${c.deploy.components.length} components` : "none yet"} />
                 <ReadyRow ok={!!agents && (agents[c?.agent.default ?? "claude"].path ?? "") !== ""} name="Agent" detail={c ? `${c.agent.default === "claude" ? `Claude Code, ${c.agent.claude.model}` : "Kiro"}` : ""} />
               </ul>
             </section>
           )}
+
+
+
+
         </div>
 
         <div class="ob-foot">
@@ -514,18 +626,24 @@ export function Onboarding() {
           <span class="time">
             Step {step + 1} of {STEPS.length}
           </span>
-          {step <= 1 && (
+          {(step === GITLAB || step === JIRA) && (
             <button class="btn ghost sm" disabled={busy || !canNext} onClick={() => void saveAndCheck()}>
               {busy ? "Testing…" : "Test connection"}
             </button>
           )}
-          {step >= 1 && step <= 3 && (
+          {step < READY && (
             <button class="btn ghost sm" disabled={busy} onClick={() => go(step + 1)}>
               Skip
             </button>
           )}
           <button class="btn sm" disabled={busy || !canNext} onClick={next}>
-            {step === 4 ? "Open TG Dock" : step === 2 && found && picked.size ? `Add ${picked.size} and continue` : "Save and continue"}
+            {step === READY
+              ? "Open TG Dock"
+              : step === REPOS && pickedRepos.length
+                ? `Add ${pickedRepos.length} and continue`
+                : step === DEPLOY && comps.chosen.length
+                  ? `Add ${comps.chosen.length} and continue`
+                  : "Save and continue"}
           </button>
         </div>
       </div>

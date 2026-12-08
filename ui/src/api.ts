@@ -14,6 +14,7 @@ import type { JobAction } from "./bindings/JobAction";
 import type { JobPlan } from "./bindings/JobPlan";
 import type { Planned } from "./bindings/Planned";
 import type { TagPlan } from "./bindings/TagPlan";
+import type { TagGuess } from "./bindings/TagGuess";
 import type { TagResult } from "./bindings/TagResult";
 import type { ImportResult } from "./bindings/ImportResult";
 import type { ConnectionCheck } from "./bindings/ConnectionCheck";
@@ -44,6 +45,7 @@ export interface Commands {
   connection_test: [{}, ConnectionCheck[]];
   jira_boards: [{}, BoardOption[]];
   gitlab_projects: [{ groupIds: string[] }, ProjectOption[]];
+  deploy_detect_prefixes: [{ projects: string[] }, TagGuess[]];
   mr_detail: [{ projectId: number; iid: number }, MrDetail];
   mr_approve: [{ projectId: number; iid: number; sha: string; comment: string | null }, null];
   mr_unapprove: [{ projectId: number; iid: number }, null];
@@ -122,6 +124,7 @@ export const api = {
   connectionTest: () => call("connection_test", {}),
   jiraBoards: () => call("jira_boards", {}),
   gitlabProjects: (groupIds: string[]) => call("gitlab_projects", { groupIds }),
+  deployDetectPrefixes: (projects: string[]) => call("deploy_detect_prefixes", { projects }),
   mrDetail: (projectId: number, iid: number) => call("mr_detail", { projectId, iid }),
   mrApprove: (projectId: number, iid: number, sha: string, comment: string | null) => call("mr_approve", { projectId, iid, sha, comment }),
   mrUnapprove: (projectId: number, iid: number) => call("mr_unapprove", { projectId, iid }),

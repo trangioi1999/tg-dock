@@ -3,8 +3,10 @@
 //! Translated from `task-pilot/src/sources/gitlab/deploy.ts`, plus `ahead` and batches.
 
 use futures::stream::{self, StreamExt};
+use serde::Serialize;
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
+use ts_rs::TS;
 
 use super::mapper::{job_action, map_pipeline_ref, map_stages, st, string, uint};
 use super::GitLabClient;
@@ -14,7 +16,7 @@ use crate::models::{
     BatchTagPlan, BranchAhead, Bump, DeployBranch, DeployComponent, DeployData, DeployStage,
     JobAction, JobPlan, SkippedComponent, TagPlan, TagResult, UiError, UiErrorKind,
 };
-use crate::semver::{latest_tag, next_tag, LatestTag};
+use crate::semver::{guess_prefix, latest_tag, next_tag, LatestTag};
 
 pub const COMPONENT_CONCURRENCY: usize = 3;
 /// `ahead` above this shows as "99+".
@@ -522,4 +524,63 @@ pub async fn run_planned_job(client: &GitLabClient, plan: &JobPlan) -> Result<()
     };
     client.run_job(&plan.project, plan.job_id, action).await?;
     Ok(())
+}
+
+/// How many projects `detect_tag_prefixes` reads at once.
+pub const DETECT_CONCURRENCY: usize = 6;
+
+/// What a project's tags say about its deploy component.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct TagGuess {
+    pub project: String,
+    /// The prefix its version tags use; `""` for bare "1.2.3" tags, `None` when it has none yet.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub prefix: Option<String>,
+    /// Highest-version tag with that prefix.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub latest: Option<String>,
+    /// The project could not be read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub error: Option<String>,
+}
+
+/// Guess each project's tag prefix from its newest tags, a few projects at a time, in input order.
+/// A project that fails keeps its error and does not stop the others.
+pub async fn detect_tag_prefixes(
+    client: &GitLabClient,
+    projects: &[String],
+    cancel: &CancellationToken,
+) -> Vec<TagGuess> {
+    stream::iter(projects.to_vec())
+        .map(|project| async move {
+            match client.recent_tags(&project, cancel).await {
+                Ok(tags) => {
+                    let prefix = guess_prefix(tag_names(&tags));
+                    let latest = prefix
+                        .as_deref()
+                        .and_then(|p| latest_of(&tags, p))
+                        .map(|l| l.tag);
+                    TagGuess {
+                        project,
+                        prefix,
+                        latest,
+                        error: None,
+                    }
+                }
+                Err(e) => TagGuess {
+                    project,
+                    prefix: None,
+                    latest: None,
+                    error: Some(to_ui_error(&e, "GitLab", client.http().timeout()).message),
+                },
+            }
+        })
+        .buffered(DETECT_CONCURRENCY)
+        .collect()
+        .await
 }

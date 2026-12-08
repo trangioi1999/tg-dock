@@ -855,6 +855,7 @@ html[data-theme="dark"] .theme-light-i { display: none; }
 .ob-body { flex: 1; min-height: 0; overflow: auto; padding: 28px 40px; }
 .ob-page { display: flex; flex-direction: column; gap: 16px; max-width: 640px; margin: 0 auto; }
 .ob-page[hidden] { display: none; }
+.ob-page.wide { max-width: 860px; }
 .ob-page h1 { display: flex; align-items: center; gap: 12px; margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.3px; }
 .ob-page > p { margin: -6px 0 4px; color: var(--ink-2); }
 .ob-page > .seg { align-self: flex-start; }
@@ -878,6 +879,18 @@ html[data-theme="dark"] .ob-node .ok { border-color: #1a1e28; }
 .repo-pick label:hover { background: #fff; }
 .repo-pick input { accent-color: var(--blue); width: 16px; height: 16px; }
 .repo-pick .p { flex: 1; font-family: var(--mono); font-size: 12.5px; }
+.pick-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.pick-tools .grow { flex: 1; }
+.pick-tools .input.sm { height: 32px; width: 180px; padding: 0 10px; font-size: 13px; }
+.repo-pick.tall { max-height: 320px; overflow: auto; }
+.repo-pick.tall label { flex: none; }
+.rc { display: flex; flex-direction: column; gap: 10px; }
+.rc-scroll { max-height: 360px; overflow: auto; border: 1px solid var(--line); border-radius: 14px; }
+.rc-scroll table.t { margin: 0; }
+.rc-scroll thead th { position: sticky; top: 0; z-index: 1; background: #fff; }
+.rc-note { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
+.rc tr.taken td { opacity: 0.55; }
+html[data-theme="dark"] .rc-scroll thead th { background: #1a1e28; }
 .conn-ok { display: none; align-items: center; gap: 8px; margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--green-soft); color: #05603a; font-weight: 500; }
 .tested .conn-ok { display: flex; }
 

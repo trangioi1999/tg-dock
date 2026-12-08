@@ -88,3 +88,33 @@ fn bump_saturates_instead_of_panicking() {
     assert_eq!(bump_version([0, max, 0], Bump::Minor), [0, max, 0]);
     assert_eq!(bump_version([0, 0, max], Bump::Patch), [0, 0, max]);
 }
+
+#[test]
+fn bare_number_tags_use_an_empty_prefix() {
+    assert_eq!(parse_tag_version("1.4.0", ""), Some([1, 4, 0]));
+    assert_eq!(parse_tag_version("v1.4.0", ""), None);
+    let latest = latest_tag(["1.4.0", "1.10.0", "pay-v9.0.0", "1.9.9"], "").unwrap();
+    assert_eq!(latest.tag, "1.10.0");
+    assert_eq!(next_tag("", Some([1, 10, 0]), Bump::Patch), "1.10.1");
+}
+
+#[test]
+fn guesses_the_prefix_most_tags_share() {
+    assert_eq!(
+        guess_prefix(["pay-v1.2.3", "pay-v1.2.2", "old-0.1.0"]).as_deref(),
+        Some("pay-v")
+    );
+    assert_eq!(
+        guess_prefix(["1.2.3", "1.2.2", "latest"]).as_deref(),
+        Some("")
+    );
+    assert_eq!(guess_prefix(["v2.0.0", "v1.0.0"]).as_deref(), Some("v"));
+    assert_eq!(guess_prefix(["app2-1.0.0"]).as_deref(), Some("app2-"));
+    // A tie goes to the newest tag (tags come newest first).
+    assert_eq!(
+        guess_prefix(["new-v1.0.0", "old-v1.0.0"]).as_deref(),
+        Some("new-v")
+    );
+    assert_eq!(guess_prefix(["latest", "1.2.3-rc1"]), None);
+    assert_eq!(guess_prefix(std::iter::empty::<&str>()), None);
+}

@@ -196,7 +196,6 @@ pub(crate) fn clean_components(v: &Value) -> Option<Vec<DeployComponentConfig>> 
         if !COMPONENT_NAME.is_match(&name)
             || project.is_empty()
             || has_space(&project)
-            || tag_prefix.is_empty()
             || has_space(&tag_prefix)
         {
             return None;
@@ -368,7 +367,7 @@ fn check(key: &str, v: &Value) -> Checked {
         "deploy.components" => clean_components(v)
             .map(|c| serde_json::to_value(c).expect("components serialize"))
             .ok_or(
-                "Mỗi thành phần cần tên (không trùng), repo và tiền tố tag không có khoảng trắng.",
+                "Mỗi thành phần cần tên (không trùng) và repo; tiền tố tag (có thể để trống) không có khoảng trắng.",
             ),
         "deploy.branches" => {
             let err = "Danh sách nhánh deploy không hợp lệ.";

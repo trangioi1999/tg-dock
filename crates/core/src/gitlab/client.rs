@@ -448,20 +448,40 @@ impl GitLabClient {
     // --- deploy ---
 
     /// Tags starting with `prefix` (GitLab's "^" search anchors at the start), up to 300.
+    /// An empty prefix (tags that are just "1.2.3") asks for every tag.
     pub async fn tags(
         &self,
         project: &str,
         prefix: &str,
         cancel: &CancellationToken,
     ) -> Result<Vec<Value>, RequestError> {
+        self.tag_pages(project, prefix, 3, cancel).await
+    }
+
+    /// The newest tags of a project (one page), to guess its tag prefix.
+    pub async fn recent_tags(
+        &self,
+        project: &str,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<Value>, RequestError> {
+        self.tag_pages(project, "", 1, cancel).await
+    }
+
+    async fn tag_pages(
+        &self,
+        project: &str,
+        prefix: &str,
+        pages: usize,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<Value>, RequestError> {
+        let mut params = vec![p("order_by", "updated"), p("sort", "desc")];
+        if !prefix.is_empty() {
+            params.push(p("search", format!("^{prefix}")));
+        }
         self.get_all(
             &format!("/projects/{}/repository/tags", encode_project(project)),
-            &[
-                p("search", format!("^{prefix}")),
-                p("order_by", "updated"),
-                p("sort", "desc"),
-            ],
-            3,
+            &params,
+            pages,
             cancel,
         )
         .await
