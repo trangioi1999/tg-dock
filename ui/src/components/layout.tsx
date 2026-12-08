@@ -1,6 +1,7 @@
 // App frame after the design prototype: sidebar, top bar, dock, page header, tabs, dialogs, toasts.
 
 import { Fragment, type ComponentChildren } from "preact";
+import { createPortal } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { SourceId } from "../bindings/SourceId";
 import type { SourceState } from "../bindings/SourceState";
@@ -283,7 +284,10 @@ export function Dialog(props: { title: ComponentChildren; onClose: () => void; c
       prev?.focus?.();
     };
   }, []);
-  return (
+  // Drawn over the whole app window, not just the panel that opened it (a card's backdrop-filter or
+  // animation would otherwise make it the backdrop's box).
+  const host = (typeof document !== "undefined" && document.querySelector(".window")) || document.body;
+  return createPortal(
     <div class="dlg-bg" onClick={(e) => e.target === e.currentTarget && props.onClose()}>
       <div class={`dlg ${props.size ?? ""}`} role={props.role ?? "dialog"} aria-modal="true" ref={ref}>
         <div class="dlg-h">
@@ -295,7 +299,8 @@ export function Dialog(props: { title: ComponentChildren; onClose: () => void; c
         <div class="dlg-b">{props.children}</div>
         {props.footer && <div class="dlg-f">{props.footer}</div>}
       </div>
-    </div>
+    </div>,
+    host,
   );
 }
 

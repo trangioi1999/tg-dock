@@ -616,6 +616,7 @@ function ProjectPicker(props: { title: string; multi?: boolean; chosen: string[]
   return (
     <Dialog
       title={props.title}
+      size="wide"
       onClose={props.onClose}
       footer={
         props.multi ? (

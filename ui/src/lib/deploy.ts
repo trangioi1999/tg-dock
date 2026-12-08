@@ -179,6 +179,32 @@ export function pipelineLine(c: DeployComponent, watch?: TagWatch): string {
   return pipelineSummary(c.stages);
 }
 
+export type PipelineTone = "ok" | "run" | "queue" | "manual" | "fail" | "muted";
+
+/** Colour of the line under the stage chips, matching `pipelineLine`. */
+export function pipelineTone(c: DeployComponent, watch?: TagWatch): PipelineTone {
+  if (!c.latestTag) return "muted";
+  if (!c.pipeline) {
+    if (watch && watch.tag === c.latestTag && !watch.timedOut && !watch.done) return watch.pipeline?.status === "running" ? "run" : "queue";
+    return "muted";
+  }
+  if (!c.stages?.length) return "muted";
+  const open = c.stages.find((s) => s.status !== "success" && s.status !== "skipped");
+  if (!open) return "ok";
+  switch (open.status) {
+    case "failed":
+      return "fail";
+    case "running":
+      return "run";
+    case "manual":
+      return "manual";
+    case "pending":
+      return "queue";
+    default:
+      return "muted";
+  }
+}
+
 /** Selected names that still make sense on this branch, in list order. */
 export function keepSelectable(list: DeployComponent[], selected: string[], branch: string): string[] {
   return list.filter((c) => selected.includes(c.name) && canTag(c, branch)).map((c) => c.name);

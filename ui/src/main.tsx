@@ -3,6 +3,7 @@ import "@fontsource/inter/500.css";
 import "@fontsource/inter/600.css";
 import "@fontsource/inter/700.css";
 import "@fontsource/jetbrains-mono/400.css";
+import "@fontsource/jetbrains-mono/500.css";
 import "./styles/proto.css";
 import "./styles/app.css";
 import { render } from "preact";
@@ -19,6 +20,8 @@ async function boot() {
     const mode = new URLSearchParams(location.search).get("mock");
     setHandler(createMock({ empty: mode === "empty", delayMs: mode === "slow" ? 2000 : 250 }));
   }
+  // Windows draws text lighter: styles add weight and contrast under html.win (?win=1 to preview).
+  if (/Windows/i.test(navigator.userAgent) || new URLSearchParams(location.search).has("win")) document.documentElement.classList.add("win");
   // macOS draws the window buttons over the sidebar (titleBarStyle "Overlay"): leave them room.
   if (isTauri() && isMacPlatform(navigator.platform || navigator.userAgent)) document.documentElement.classList.add("mac-overlay");
   const gallery = new URLSearchParams(location.search).has("gallery");

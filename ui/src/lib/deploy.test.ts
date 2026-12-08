@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { deployComponents } from "../mock/fixtures";
-import { actionLabel, applyFilter, canTag, hasNew, filterCounts, groupsOf, keepSelectable, nextAction, nextTag, pipelineLine, quickPicks, tagVersion, stageLabel, flowStages } from "./deploy";
+import { actionLabel, applyFilter, canTag, hasNew, filterCounts, groupsOf, keepSelectable, nextAction, nextTag, pipelineLine, pipelineTone, quickPicks, tagVersion, stageLabel, flowStages } from "./deploy";
 
 describe("deploy helpers", () => {
   const list = deployComponents();
@@ -45,6 +45,17 @@ describe("deploy helpers", () => {
     expect(actionLabel(nextAction(host.stages)!)).toBe("Run uat");
     const gw = list.find((c) => c.name === "gateway")!;
     expect(actionLabel(nextAction(gw.stages)!)).toBe("Retry dev");
+  });
+
+  it("colours the status line by what the pipeline is doing", () => {
+    const host = list.find((c) => c.name === "host")!;
+    expect(pipelineTone(host)).toBe("manual");
+    expect(pipelineTone(list.find((c) => c.name === "gateway")!)).toBe("fail");
+    const stage = (status: "success" | "running" | "pending") => ({ ...host.stages![0], status });
+    expect(pipelineTone({ ...host, stages: [stage("success"), stage("running")] })).toBe("run");
+    expect(pipelineTone({ ...host, stages: [stage("pending"), stage("pending")] })).toBe("queue");
+    expect(pipelineTone({ ...host, stages: [stage("success")] })).toBe("ok");
+    expect(pipelineTone({ ...host, pipeline: undefined, stages: undefined })).toBe("muted");
   });
 
   it("says a tag TG Dock just created is waiting for its pipeline, not that it has none", () => {

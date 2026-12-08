@@ -22,7 +22,7 @@ import { CompIcon } from "../components/CompIcon";
 import { Glyph } from "../components/sprite";
 import { on } from "../events";
 import { clockTime } from "../lib/format";
-import { actionLabel, aheadOf, applyFilter, canTag, hasNew, filterCounts, groupsOf, keepSelectable, nextAction, flowStages, jobElapsed, nextTag, pipelineLine, quickPicks, tagVersion, type DeployFilter } from "../lib/deploy";
+import { actionLabel, aheadOf, applyFilter, canTag, hasNew, filterCounts, groupsOf, keepSelectable, nextAction, flowStages, jobElapsed, nextTag, pipelineLine, pipelineTone, quickPicks, tagVersion, type DeployFilter } from "../lib/deploy";
 import { board, refresh, settings, toast } from "../store";
 
 function reload() {
@@ -333,10 +333,13 @@ function TagChip({ tag, label, isNew }: { tag: string; label?: string; isNew?: b
 }
 
 function StageFlow({ stages }: { stages: DeployStage[] }) {
+  const flow = flowStages(stages);
+  // The first stage that isn't done yet and is still pending is queued in GitLab: show it as such.
+  const next = flow.findIndex((s) => s.status !== "success" && s.status !== "skipped");
   return (
     <span class="wf">
-      {flowStages(stages).map((s, i) => {
-        const k = st(s.status);
+      {flow.map((s, i) => {
+        const k = i === next && s.status === "pending" ? "queue" : st(s.status);
         return (
           <Fragment key={s.label}>
             {i > 0 && <i class={`we ${k === "ok" ? "ok" : k === "fail" ? "fail" : k === "run" ? "run" : ""}`} />}
@@ -357,7 +360,6 @@ function ComponentRow(props: { c: DeployComponent; branch: string; bump: Bump; s
   const head = c.branches.find((b) => b.name === branch);
   const action = nextAction(c.stages);
   const [running, setRunning] = useState(false);
-  const failed = c.stages?.some((s) => s.status === "failed");
   // Nothing new: the next tag only shows once picked, as a redeploy of the same commit.
   const next = taggable && ((n ?? 0) > 0 || props.selected) ? nextTag(c, props.bump) : undefined;
 
@@ -411,7 +413,7 @@ function ComponentRow(props: { c: DeployComponent; branch: string; bump: Bump; s
               )}
             </>
           ) : (
-            <span class="time">{head?.missing ? `no ${branch} branch` : "no new commits"}</span>
+            <span class={`cm-note ${head?.missing ? "warn" : ""}`}>{head?.missing ? `no ${branch} branch` : "no new commits"}</span>
           )}
         </span>
         <span>
@@ -422,7 +424,7 @@ function ComponentRow(props: { c: DeployComponent; branch: string; bump: Bump; s
             </span>
           )}
           {c.stages?.length ? <StageFlow stages={c.stages} /> : null}
-          <span class="wf-note" style={failed ? { color: "#b42318" } : undefined}>
+          <span class={`wf-note t-${pipelineTone(c, watch)}`}>
             {pipelineLine(c, watch)}
           </span>
         </span>
