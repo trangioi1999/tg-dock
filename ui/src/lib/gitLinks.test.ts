@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { IndexedMr } from "../bindings/IndexedMr";
 import type { PushInfo } from "../bindings/PushInfo";
-import { epicFlow, gitForKey, keyPattern, mentionsKey, pushesForKeyOn, taskGitSummary } from "./gitLinks";
+import { epicFlow, gitForKey, keyPattern, keysIn, mentioning, mentionsKey, pushesForKeyOn, taskGitSummary } from "./gitLinks";
 
 let iid = 0;
 const mr = (source: string, target: string, state: IndexedMr["state"], extra: Partial<IndexedMr> = {}): IndexedMr => ({
@@ -84,5 +84,23 @@ describe("pushes", () => {
   it("filters pushes by key and local date", () => {
     const pushes = [push("feature/BB-1", "2026-10-28T02:00:00Z"), push("main", "2026-10-28T03:00:00Z", "BB-1: fix"), push("feature/BB-1", "2026-10-27T02:00:00Z")];
     expect(pushesForKeyOn(pushes, "BB-1", "2026-10-28", (iso) => iso.slice(0, 10))).toHaveLength(2);
+  });
+});
+
+describe("key index", () => {
+  const texts = ["feature/BB-12_fix", "AB_BB-3 and bb-4", "xBB-5", "BB-10", "release/1.2", "BB-1-2 refactor", "fix: [BB-7]", ""];
+  const keys = ["BB-12", "BB-3", "AB_BB-3", "BB-4", "BB-5", "XBB-5", "BB-1", "BB-10", "BB-7", "BB-2"];
+
+  it("finds exactly the keys mentionsKey finds", () => {
+    for (const t of texts) for (const k of keys) expect(keysIn(t).includes(k.toUpperCase()), `${k} in "${t}"`).toBe(mentionsKey(t, k));
+  });
+
+  it("returns the items mentioning a key in list order, any case", () => {
+    const list = texts.map((title, i) => ({ id: i, title }));
+    const by = (x: { title: string }) => [x.title];
+    for (const k of keys) {
+      expect(mentioning(list, k, by).map((x) => x.id)).toEqual(list.filter((x) => mentionsKey(x.title, k)).map((x) => x.id));
+      expect(mentioning(list, k.toLowerCase(), by)).toEqual(mentioning(list, k, by));
+    }
   });
 });

@@ -18,7 +18,7 @@ use crate::models::{
     GitLabData, IndexedMr, LinkScope, MergeRequestItem, MrRole, ProjectPipelines, PushInfo, UiError,
 };
 
-pub const DETAIL_CONCURRENCY: usize = 4;
+pub const DETAIL_CONCURRENCY: usize = 8;
 pub const PIPELINES_PER_PROJECT: usize = 5;
 /// How far back the MR index and push history go.
 pub const LINK_HISTORY_DAYS: i64 = 60;

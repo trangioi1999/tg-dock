@@ -8,7 +8,7 @@ import type { MergeRequestItem } from "../bindings/MergeRequestItem";
 import type { PipelineItem } from "../bindings/PipelineItem";
 import type { PipelineStatus } from "../bindings/PipelineStatus";
 import type { TaskItem } from "../bindings/TaskItem";
-import { epicFlow, gitForKey, mentionsKey, type EpicFlow, type GitTone } from "./gitLinks";
+import { epicFlow, gitForKey, mentioning, type EpicFlow, type GitTone } from "./gitLinks";
 import { ancestorsOf, descendantKeys, findNode } from "./taskTree";
 
 export interface TaskBranch {
@@ -38,9 +38,15 @@ export function projectOfReference(reference: string): string {
   return reference.split("!")[0];
 }
 
+const paths = new WeakMap<GitLabData, Map<number, string>>();
+
 function projectPaths(gitlab: GitLabData): Map<number, string> {
-  const out = new Map<number, string>();
-  for (const mr of [...gitlab.mrIndex, ...gitlab.mergeRequests]) out.set(mr.projectId, projectOfReference(mr.reference));
+  let out = paths.get(gitlab);
+  if (!out) {
+    out = new Map();
+    for (const mr of [...gitlab.mrIndex, ...gitlab.mergeRequests]) out.set(mr.projectId, projectOfReference(mr.reference));
+    paths.set(gitlab, out);
+  }
   return out;
 }
 
@@ -54,9 +60,8 @@ export function taskGitView(task: TaskItem, jira: JiraData, gitlab: GitLabData):
   const mineMrs = gitlab.mergeRequests;
   const mrs = git.mrs.map((mr) => ({ mr, mine: mineMrs.find((m) => m.projectId === mr.projectId && m.iid === mr.iid) }));
   // My open MRs that mention the key but are not in the group index (no group configured).
-  for (const m of mineMrs) {
+  for (const m of mentioning(mineMrs, task.key, (x) => [x.sourceBranch, x.title])) {
     if (mrs.some((x) => x.mine === m)) continue;
-    if (!mentionsKey(m.sourceBranch, task.key) && !mentionsKey(m.title, task.key)) continue;
     mrs.push({ mr: fromItem(m), mine: m });
   }
 

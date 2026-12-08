@@ -14,7 +14,7 @@ import { nextTag } from "./lib/deploy";
 
 export interface MockOptions {
   empty?: boolean;
-  /** A big backend: 100 deploy components and 300 CRs (`?mock=big`), to check speed. */
+  /** A big backend (`?mock=big`), to check speed: 100 deploy components, 300 CRs, ~300 Jira issues, 60 MRs, 100 watched projects. */
   big?: boolean;
   delayMs?: number;
 }
@@ -45,6 +45,26 @@ export function createMock(options: MockOptions = {}): Handler {
     config = { ...config, deploy: { ...config.deploy, components: deploy.components.map((c) => ({ name: c.name, project: c.project, tagPrefix: c.tagPrefix, icon: c.icon, color: c.color })) } };
     const cr = full.cr.data!;
     cr.items = grow(cr.items, 300, (c, i) => ({ ...c, key: `${c.key.split("-")[0]}-${1000 + i}` }));
+    // Tasks: the whole tree copied until it holds about 300 issues.
+    const jira = full.jira.data!;
+    const base = { issues: { ...jira.issues }, mine: [...jira.mine], tree: [...jira.tree] };
+    const copies = Math.ceil(300 / Object.keys(base.issues).length);
+    const rename = (k: string, c: number) => `${k}${c}`;
+    const copyNode = (n: (typeof base.tree)[number], c: number): (typeof base.tree)[number] => ({ key: rename(n.key, c), children: n.children.map((x) => copyNode(x, c)) });
+    for (let c = 1; c < copies; c++) {
+      for (const [k, t] of Object.entries(base.issues)) jira.issues[rename(k, c)] = { ...t!, key: rename(k, c), parentKey: t!.parentKey ? rename(t!.parentKey, c) : t!.parentKey };
+      jira.mine.push(...base.mine.map((k) => rename(k, c)));
+      jira.tree.push(...base.tree.map((n) => copyNode(n, c)));
+    }
+    // Home and Merge requests: 60 open MRs, 100 watched projects; Review: 40 MRs with LinearB threads.
+    const gl = full.gitlab.data!;
+    gl.mergeRequests = grow(gl.mergeRequests, 60, (m, i) => ({ ...m, id: 10_000 + i, iid: 500 + i }));
+    gl.projects = grow(gl.projects, 100, (p, i) => ({ ...p, project: `${p.project}-${i}` }));
+    gl.mrIndex = grow(gl.mrIndex, 2000, (m, i) => ({ ...m, id: 20_000 + i, iid: 900 + i }));
+    const mr = full.mr.data!;
+    for (const k of ["review", "assigned", "created"] as const) mr[k] = grow(mr[k], 40, (m, i) => ({ ...m, id: 30_000 + i + (k === "review" ? 0 : k === "assigned" ? 100 : 200), iid: 700 + i }));
+    const lb = full.linearb.data!;
+    lb.items = grow(lb.items, 40, (x, i) => ({ ...x, mr: { ...x.mr, id: 40_000 + i, iid: 800 + i } }));
   }
   const idle = { status: "idle" as const };
   const state: BoardState = { jira: idle, gitlab: idle, mr: idle, linearb: idle, sprint: idle, deploy: idle, cr: idle, context: full.context };

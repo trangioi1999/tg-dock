@@ -10,7 +10,7 @@ use super::GitLabClient;
 use crate::http::{to_ui_error, RequestError};
 use crate::models::{LinearbData, LinearbMr, MrRole, ReviewThread};
 
-pub const DISCUSSION_CONCURRENCY: usize = 4;
+pub const DISCUSSION_CONCURRENCY: usize = 8;
 
 fn bot_name(bot: &str) -> String {
     bot.trim().trim_start_matches('@').to_lowercase()

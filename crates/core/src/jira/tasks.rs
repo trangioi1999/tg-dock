@@ -3,6 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use futures::stream::{self, StreamExt, TryStreamExt};
 use tokio_util::sync::CancellationToken;
 
 use crate::http::{Log, RequestError};
@@ -14,6 +15,7 @@ use super::JiraClient;
 
 const KEYS_PER_QUERY: usize = 50;
 const MAX_SIBLINGS: usize = 300;
+const QUERY_CONCURRENCY: usize = 4;
 
 async fn search(
     client: &JiraClient,
@@ -27,6 +29,19 @@ async fn search(
         .iter()
         .map(|raw| map_issue(raw, client.base_url()))
         .collect())
+}
+
+/// Several searches at once (QUERY_CONCURRENCY at a time); results in query order.
+async fn search_all(
+    client: &JiraClient,
+    queries: Vec<(String, usize)>,
+    cancel: &CancellationToken,
+) -> Result<Vec<Vec<TaskItem>>, RequestError> {
+    stream::iter(queries)
+        .map(|(jql, max)| async move { search(client, &jql, max, cancel).await })
+        .buffered(QUERY_CONCURRENCY)
+        .try_collect()
+        .await
 }
 
 fn add(issues: &mut HashMap<String, TaskItem>, list: Vec<TaskItem>) {
@@ -62,38 +77,37 @@ pub async fn load_jira_data(
                 break;
             }
             missing.sort_by(|a, b| crate::task_tree::compare_keys(a, b).then_with(|| a.cmp(b)));
-            for part in missing.chunks(KEYS_PER_QUERY) {
-                let found = search(
-                    client,
-                    &format!("key in ({})", part.join(",")),
-                    part.len(),
-                    cancel,
-                )
-                .await?;
+            let queries = missing
+                .chunks(KEYS_PER_QUERY)
+                .map(|part| (format!("key in ({})", part.join(",")), part.len()))
+                .collect();
+            for found in search_all(client, queries, cancel).await? {
                 add(&mut issues, found);
             }
         }
         let mine_set: HashSet<&String> = mine.iter().collect();
+        // Parents of my issues, for "a story I own or one of whose sub-tasks is mine".
+        let my_parents: HashSet<&String> = mine
+            .iter()
+            .filter_map(|k| issues.get(k).and_then(|i| i.parent_key.as_ref()))
+            .collect();
         let mut stories: Vec<String> = issues
             .values()
             .filter(|i| i.level == IssueLevel::Standard)
-            .filter(|i| {
-                mine_set.contains(&i.key)
-                    || issues
-                        .values()
-                        .any(|c| c.parent_key.as_ref() == Some(&i.key) && mine_set.contains(&c.key))
-            })
+            .filter(|i| mine_set.contains(&i.key) || my_parents.contains(&i.key))
             .map(|i| i.key.clone())
             .collect();
         stories.sort_by(|a, b| crate::task_tree::compare_keys(a, b).then_with(|| a.cmp(b)));
-        for part in stories.chunks(KEYS_PER_QUERY) {
-            let found = search(
-                client,
-                &format!("parent in ({}) ORDER BY key ASC", part.join(",")),
-                MAX_SIBLINGS,
-                cancel,
-            )
-            .await?;
+        let queries = stories
+            .chunks(KEYS_PER_QUERY)
+            .map(|part| {
+                (
+                    format!("parent in ({}) ORDER BY key ASC", part.join(",")),
+                    MAX_SIBLINGS,
+                )
+            })
+            .collect();
+        for found in search_all(client, queries, cancel).await? {
             add(&mut issues, found);
         }
         Ok::<(), RequestError>(())

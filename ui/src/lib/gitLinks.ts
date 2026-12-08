@@ -7,15 +7,74 @@ import type { GitLabData } from "../bindings/GitLabData";
 import type { IndexedMr } from "../bindings/IndexedMr";
 import type { PushInfo } from "../bindings/PushInfo";
 
-/** Matches the key as a whole token: BB-1 does not match BB-10. */
+const patterns = new Map<string, RegExp>();
+
+/** Matches the key as a whole token: BB-1 does not match BB-10. Compiled once per key. */
 export function keyPattern(key: string): RegExp {
-  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`(^|[^A-Za-z0-9])${escaped}(?![0-9])`, "i");
+  let re = patterns.get(key);
+  if (!re) {
+    const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    re = new RegExp(`(^|[^A-Za-z0-9])${escaped}(?![0-9])`, "i");
+    if (patterns.size > 5000) patterns.clear();
+    patterns.set(key, re);
+  }
+  return re;
 }
 
 export function mentionsKey(text: string | undefined, key: string): boolean {
   return !!text && keyPattern(key).test(text);
 }
+
+const JIRA_KEY = /^[A-Za-z][A-Za-z0-9_]*-[0-9]+$/;
+const KEY_AT = /[A-Za-z][A-Za-z0-9_]*-[0-9]+/y;
+
+/**
+ * Every Jira key `text` mentions, upper-cased: exactly the keys `mentionsKey` would find in it
+ * ("feature/BB-12_fix" → BB-12; "AB_BB-3" → AB_BB-3 and BB-3).
+ */
+export function keysIn(text: string | undefined): string[] {
+  const out: string[] = [];
+  if (!text) return out;
+  for (let i = 0; i < text.length; i++) {
+    if (i > 0 && /[A-Za-z0-9]/.test(text[i - 1])) continue;
+    KEY_AT.lastIndex = i;
+    const m = KEY_AT.exec(text);
+    if (m) out.push(m[0].toUpperCase());
+  }
+  return out;
+}
+
+const indexes = new WeakMap<object, Map<string, unknown[]>>();
+
+/**
+ * Items of `list` by the Jira keys their texts mention, built once per list (lists are replaced,
+ * never changed, when data reloads). Keeps list order.
+ */
+export function byKey<T extends object>(list: T[], texts: (x: T) => (string | undefined)[]): Map<string, T[]> {
+  let index = indexes.get(list) as Map<string, T[]> | undefined;
+  if (!index) {
+    index = new Map();
+    for (const x of list) {
+      const keys = new Set(texts(x).flatMap(keysIn));
+      for (const k of keys) {
+        const at = index.get(k);
+        if (at) at.push(x);
+        else index.set(k, [x]);
+      }
+    }
+    indexes.set(list, index as Map<string, unknown[]>);
+  }
+  return index;
+}
+
+/** Items of `list` mentioning `key` in one of their texts, in list order. */
+export function mentioning<T extends object>(list: T[], key: string, texts: (x: T) => (string | undefined)[]): T[] {
+  if (!JIRA_KEY.test(key)) return list.filter((x) => texts(x).some((t) => mentionsKey(t, key)));
+  return byKey(list, texts).get(key.toUpperCase()) ?? [];
+}
+
+const mrTexts = (mr: { sourceBranch: string; title: string }) => [mr.sourceBranch, mr.title];
+const pushTexts = (p: PushInfo) => [p.branch, p.commitTitle];
 
 export const isIntegrationBranch = (branch: string) => branch === "develop" || /^release\//.test(branch);
 export const isCrBranch = (branch: string) => /^cr\//i.test(branch);
@@ -37,10 +96,9 @@ export interface TaskGit {
 }
 
 export function gitForKey(key: string, data: Pick<GitLabData, "mrIndex" | "pushes">): TaskGit {
-  const mrs = data.mrIndex.filter((mr) => mentionsKey(mr.sourceBranch, key) || mentionsKey(mr.title, key)).sort(newestFirst);
+  const mrs = [...mentioning(data.mrIndex, key, mrTexts)].sort(newestFirst);
   const byBranch = new Map<string, BranchInfo>();
-  for (const push of data.pushes) {
-    if (!mentionsKey(push.branch, key) && !mentionsKey(push.commitTitle, key)) continue;
+  for (const push of mentioning(data.pushes, key, pushTexts)) {
     const id = `${push.projectId}:${push.branch}`;
     const known = byBranch.get(id);
     if (!known || known.lastPushAt < push.at) byBranch.set(id, { name: push.branch, projectId: push.projectId, lastPushAt: push.at });
@@ -93,6 +151,17 @@ export interface EpicFlow {
  * the CR branch from child MRs and to spot conflict-fix branches named after a child key.
  */
 export function epicFlow(epicKey: string, data: Pick<GitLabData, "mrIndex">, childKeys: string[] = []): EpicFlow {
+  let memo = flows.get(data.mrIndex);
+  if (!memo) flows.set(data.mrIndex, (memo = new Map()));
+  const id = `${epicKey} ${childKeys.join(",")}`;
+  let flow = memo.get(id);
+  if (!flow) memo.set(id, (flow = computeEpicFlow(epicKey, data, childKeys)));
+  return flow;
+}
+
+const flows = new WeakMap<IndexedMr[], Map<string, EpicFlow>>();
+
+function computeEpicFlow(epicKey: string, data: Pick<GitLabData, "mrIndex">, childKeys: string[]): EpicFlow {
   const keys = [epicKey, ...childKeys];
   const mentionsAny = (text: string) => keys.some((k) => mentionsKey(text, k));
 

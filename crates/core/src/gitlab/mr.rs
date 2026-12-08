@@ -15,7 +15,7 @@ use crate::models::{
     MrNote, MrRole, UiError, UiErrorKind,
 };
 
-pub const APPROVAL_CONCURRENCY: usize = 4;
+pub const APPROVAL_CONCURRENCY: usize = 8;
 /// Files shown per MR.
 pub const MAX_FILES: usize = 200;
 /// Diff text shown per file.
@@ -117,10 +117,14 @@ pub async fn load_merge_requests(
     cancel: &CancellationToken,
     log: Option<&Log>,
 ) -> Result<MergeRequestLists, RequestError> {
-    let user = client.current_user(cancel).await?;
-    let me = string(&user, "username");
-    let (review, assigned, created) = tokio::try_join!(
-        client.open_merge_requests("all", Some(&me), cancel),
+    // Only the review list needs my username: the other two lists do not wait for it.
+    let review_list = async {
+        let me = string(&client.current_user(cancel).await?, "username");
+        let review = client.open_merge_requests("all", Some(&me), cancel).await?;
+        Ok::<_, RequestError>((me, review))
+    };
+    let ((me, review), assigned, created) = tokio::try_join!(
+        review_list,
         client.open_merge_requests("assigned_to_me", None, cancel),
         client.open_merge_requests("created_by_me", None, cancel),
     )?;
@@ -335,7 +339,8 @@ pub fn merge_ui_error(error: &RequestError, client: &GitLabClient) -> UiError {
         }
         Some(406) => {
             ui.kind = UiErrorKind::Conflict;
-            ui.message = "The branch has conflicts with the target. Resolve them first.".to_string();
+            ui.message =
+                "The branch has conflicts with the target. Resolve them first.".to_string();
         }
         _ => {}
     }

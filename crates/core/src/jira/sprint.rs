@@ -24,7 +24,7 @@ use super::adf::adf_to_text;
 use super::mapper::{issue_url, parse_jira_time, s, to_iso_date};
 use super::JiraClient;
 
-const WORKLOG_CONCURRENCY: usize = 4;
+const WORKLOG_CONCURRENCY: usize = 8;
 const MAX_WORKLOG_ISSUES: usize = 200;
 const MAX_SPRINT_ISSUES: usize = 1000;
 
