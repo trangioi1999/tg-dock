@@ -17,7 +17,7 @@ use crate::gitlab::GitLabClient;
 use crate::http::{to_ui_error, RequestError};
 use crate::jira::mapper::parse_jira_time;
 use crate::jira::JiraClient;
-use crate::models::{IndexedMr, MrState, UiError};
+use crate::models::{IndexedMr, MrState, SourceCheck, UiError};
 
 const CONCURRENCY: usize = 3;
 
@@ -162,14 +162,19 @@ pub struct CrData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub jira_error: Option<UiError>,
-    /// Groups or projects that could not be read (one message each); the others still show.
+    /// Groups or projects that could not be read; they are skipped and the others still show.
     #[serde(default)]
-    pub gitlab_errors: Vec<UiError>,
+    pub gitlab_errors: Vec<SourceCheck>,
 }
 
 /// Why a group or project of Settings → GitLab could not be read. A 404 on a group usually means
 /// the user is not a member of it (GitLab hides private groups): say so, and point at a subgroup.
-fn source_error(e: &RequestError, id: &str, group: bool, timeout: std::time::Duration) -> UiError {
+pub fn source_error(
+    e: &RequestError,
+    id: &str,
+    group: bool,
+    timeout: std::time::Duration,
+) -> UiError {
     let what = if group { "group" } else { "project" };
     let mut ui = to_ui_error(e, &format!("GitLab ({what} {id})"), timeout);
     if e.status() == Some(404) {
@@ -554,7 +559,11 @@ pub async fn load_crs(
             Ok(list) => list,
             Err(e) if e.is_cancelled() => return Err(e),
             Err(e) => {
-                gitlab_errors.push(source_error(&e, &id, group, timeout));
+                gitlab_errors.push(SourceCheck {
+                    error: Some(source_error(&e, &id, group, timeout)),
+                    id,
+                    group,
+                });
                 continue;
             }
         };

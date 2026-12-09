@@ -246,7 +246,8 @@ async fn a_hidden_group_does_not_hide_the_other_groups() {
         ["BB-1"]
     );
     assert_eq!(data.gitlab_errors.len(), 1);
-    let msg = &data.gitlab_errors[0].message;
+    assert_eq!(data.gitlab_errors[0].id, "ocb");
+    let msg = &data.gitlab_errors[0].error.as_ref().unwrap().message;
     assert!(
         msg.contains("\"ocb\"") && msg.contains("thành viên"),
         "{msg}"

@@ -273,6 +273,34 @@ impl GitLabClient {
         .await
     }
 
+    /// One group, without its projects: is it there and can I see it?
+    pub async fn group(
+        &self,
+        group: &str,
+        cancel: &CancellationToken,
+    ) -> Result<Value, RequestError> {
+        self.get(
+            &format!("/groups/{}", encode_project(group)),
+            &[p("with_projects", "false")],
+            cancel,
+        )
+        .await
+    }
+
+    /// One project: is it there and can I see it?
+    pub async fn project(
+        &self,
+        project: &str,
+        cancel: &CancellationToken,
+    ) -> Result<Value, RequestError> {
+        self.get(
+            &format!("/projects/{}", encode_project(project)),
+            &[],
+            cancel,
+        )
+        .await
+    }
+
     /// Active projects of a group, including subgroups (up to 300).
     pub async fn group_projects(
         &self,

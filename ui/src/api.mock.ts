@@ -215,6 +215,14 @@ export function createMock(options: MockOptions = {}): Handler {
       void load(["jira", "sprint"], true);
       return null;
     },
+    // A top-level group the user is not a member of, and anything with "gone" in it, can't be read.
+    gitlab_check_sources: async ({ groupIds, projectIds }) => {
+      await sleep(delay);
+      const bad = (id: string) => id === "ocb" || id.includes("gone");
+      const check = (id: string, group: boolean) =>
+        bad(id) ? { id, group, error: { kind: "notFound" as const, message: `GitLab không thấy ${group ? "group" : "project"} "${id}" (404): sai tên, hoặc bạn không phải thành viên.` } } : { id, group };
+      return [...groupIds.map((g) => check(g, true)), ...projectIds.map((p) => check(p, false))];
+    },
     gitlab_projects: () => [
       { path: "bb/payment-gateway", name: "payment-gateway" },
       { path: "bb/payment-service", name: "payment-service" },

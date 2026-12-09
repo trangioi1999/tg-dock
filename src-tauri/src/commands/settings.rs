@@ -3,8 +3,10 @@ use tauri::State;
 use tg_dock_core::board::ConnectionCheck;
 use tg_dock_core::gitlab::deploy::{detect_tag_prefixes, TagGuess};
 use tg_dock_core::http::to_ui_error;
-use tg_dock_core::models::{SourceId, UiError, UiErrorKind};
-use tg_dock_core::options::{list_boards, list_projects, BoardOption, ProjectOption};
+use tg_dock_core::models::{SourceCheck, SourceId, UiError, UiErrorKind};
+use tg_dock_core::options::{
+    check_sources, list_boards, list_projects, BoardOption, ProjectOption,
+};
 use tg_dock_core::secrets::TokenKind;
 use tokio_util::sync::CancellationToken;
 
@@ -84,6 +86,19 @@ pub async fn gitlab_projects(
 ) -> Result<Vec<ProjectOption>, UiError> {
     let client = state.board.gitlab_for_actions()?;
     list_projects(&client, &group_ids, &CancellationToken::new())
+        .await
+        .map_err(|e| to_ui_error(&e, "GitLab", state.board.timeout()))
+}
+
+/// Can GitLab read each group and project of Settings → GitLab? (Failing ones show in red.)
+#[tauri::command]
+pub async fn gitlab_check_sources(
+    state: State<'_, AppState>,
+    group_ids: Vec<String>,
+    project_ids: Vec<String>,
+) -> Result<Vec<SourceCheck>, UiError> {
+    let client = state.board.gitlab_for_actions()?;
+    check_sources(&client, &group_ids, &project_ids, &CancellationToken::new())
         .await
         .map_err(|e| to_ui_error(&e, "GitLab", state.board.timeout()))
 }

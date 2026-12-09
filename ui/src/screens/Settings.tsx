@@ -18,6 +18,7 @@ import type { RepoCandidate } from "../bindings/RepoCandidate";
 import type { RepoLink } from "../bindings/RepoLink";
 import type { RepoStatus } from "../bindings/RepoStatus";
 import type { SettingsView } from "../bindings/SettingsView";
+import type { SourceCheck } from "../bindings/SourceCheck";
 import type { WeekdayId } from "../bindings/WeekdayId";
 import type { WorktreeUsage } from "../bindings/WorktreeUsage";
 import { Skeleton } from "../components/common";
@@ -394,7 +395,8 @@ function Toggle(props: { k: DraftKey; d: Draft; label: string; hint?: string }) 
 }
 
 /** Removable chips with an inline input; Enter or comma adds. */
-function Chips(props: { k: DraftKey; d: Draft; placeholder: string; label: string }) {
+/** `bad`: items GitLab could not read, by item, with the reason: shown in red. */
+function Chips(props: { k: DraftKey; d: Draft; placeholder: string; label: string; bad?: Record<string, string> }) {
   const items = (props.d[props.k] as string[] | undefined) ?? [];
   const [text, setText] = useState("");
   const commit = () => {
@@ -405,7 +407,8 @@ function Chips(props: { k: DraftKey; d: Draft; placeholder: string; label: strin
   return (
     <div class="chips" style={invalid(props.k)}>
       {items.map((item) => (
-        <span key={item} class="chip-x">
+        <span key={item} class={`chip-x ${props.bad?.[item] ? "bad" : ""}`} title={props.bad?.[item]}>
+          {props.bad?.[item] && <span aria-label="Can't be read">⚠</span>}
           {item}
           <button aria-label={`Remove ${item}`} onClick={() => set(props.k, items.filter((x) => x !== item))}>
             ×
@@ -425,6 +428,20 @@ function Chips(props: { k: DraftKey; d: Draft; placeholder: string; label: strin
         }}
         onBlur={commit}
       />
+    </div>
+  );
+}
+
+/** Why the red chips can't be read, one line each (their × removes them). */
+function BadSources({ bad }: { bad: Record<string, string> }) {
+  const ids = Object.keys(bad);
+  if (!ids.length) return null;
+  return (
+    <div class="bad-sources">
+      {ids.map((id) => (
+        <small key={id}>{bad[id]}</small>
+      ))}
+      <small>TG Dock skips these until they are fixed or removed.</small>
     </div>
   );
 }
@@ -475,7 +492,29 @@ function JiraPanel({ view, d }: { view: SettingsView; d: Draft }) {
 function GitlabPanel({ view, d }: { view: SettingsView; d: Draft }) {
   const [picking, setPicking] = useState(false);
   const watched = (d["gitlab.projectIds"] as string[]) ?? [];
+  const groups = (d["gitlab.groupIds"] as string[]) ?? [];
   const repoProjects = uniqueProjects(((d.repos as RepoLink[]) ?? []).map((r) => r.project));
+  // Ask GitLab whether each group and project can be read; the ones that can't turn red.
+  const [checks, setChecks] = useState<SourceCheck[]>([]);
+  const canCheck = view.hasToken.gitlab && !!view.config.gitlab.baseUrl;
+  const checkKey = `${groups.join("\n")}|${watched.join("\n")}`;
+  useEffect(() => {
+    if (!canCheck || (!groups.length && !watched.length)) return setChecks([]);
+    let live = true;
+    const t = setTimeout(() => {
+      api.gitlabCheckSources(groups, watched).then(
+        (r) => live && setChecks(r),
+        () => live && setChecks([]),
+      );
+    }, 500);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [checkKey, canCheck]);
+  const badOf = (group: boolean) => Object.fromEntries(checks.filter((c) => c.group === group && c.error).map((c) => [c.id, c.error!.message]));
+  const badGroups = badOf(true);
+  const badProjects = badOf(false);
   return (
     <>
       <div class="card">
@@ -487,16 +526,18 @@ function GitlabPanel({ view, d }: { view: SettingsView; d: Draft }) {
       <div class="card">
         <h3 style={{ margin: "0 0 14px", fontSize: "15px", fontWeight: 600 }}>Where to look</h3>
         <Field label="Groups with repos" k="gitlab.groupIds" hint="Branches and MRs are found by Jira key in these groups, e.g. bb or bb/platform">
-          <Chips k="gitlab.groupIds" d={d} placeholder="Add group…" label="Add group" />
+          <Chips k="gitlab.groupIds" d={d} placeholder="Add group…" label="Add group" bad={badGroups} />
+          <BadSources bad={badGroups} />
         </Field>
         <Field label="Projects to watch pipelines" k="gitlab.projectIds" style={{ marginTop: "16px" }}>
           <div class="mfield">
-            <Chips k="gitlab.projectIds" d={d} placeholder="Add project…" label="Add project" />
+            <Chips k="gitlab.projectIds" d={d} placeholder="Add project…" label="Add project" bad={badProjects} />
             <button class="btn ghost sm" onClick={() => setPicking(true)}>
               <SearchIcon />
               Browse…
             </button>
           </div>
+          <BadSources bad={badProjects} />
           {repoProjects.length > 0 && (
             <button
               class="link-btn accent"

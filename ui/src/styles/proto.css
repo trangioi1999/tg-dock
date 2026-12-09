@@ -681,6 +681,12 @@ textarea.input { height: 76px; padding: 10px 12px; font-family: var(--mono); fon
 .chip-x { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 6px 0 10px; border-radius: 8px; background: #eef1f6; font-family: var(--mono); font-size: 12px; }
 .chip-x button { width: 20px; height: 20px; border: 0; border-radius: 6px; background: transparent; cursor: pointer; color: var(--muted); display: grid; place-items: center; }
 .chip-x button:hover { background: #dfe4ec; color: var(--ink); }
+.chip-x.bad { background: var(--red-soft, #fdecec); color: #b42318; box-shadow: inset 0 0 0 1px #f3b4ae; }
+.chip-x.bad button { color: #b42318; }
+.chip-x.bad button:hover { background: #f9d4d0; }
+.bad-sources { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
+.bad-sources small { color: #b42318; font-size: 12px; line-height: 1.4; }
+.bad-sources small:last-child { color: var(--muted); }
 .chips input { border: 0; outline: 0; flex: 1; min-width: 120px; font: inherit; padding: 0 6px; height: 28px; }
 .sw { display: flex; align-items: center; gap: 16px; padding: 14px 0; border-top: 1px solid var(--line); cursor: pointer; }
 .sw:first-of-type { border-top: 0; padding-top: 4px; }
