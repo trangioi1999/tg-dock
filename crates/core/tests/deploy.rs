@@ -686,3 +686,39 @@ async fn detects_tag_prefixes_per_project() {
     assert_eq!(g[3].project, "bb/gone");
     assert!(g[3].error.is_some());
 }
+
+#[test]
+fn only_a_production_job_asks_before_it_starts() {
+    let plan = |stage: &str, job: &str, action: JobAction| JobPlan {
+        component: "c".into(),
+        project: "g/p".into(),
+        tag: "1.2.3".into(),
+        job_id: 1,
+        job_name: job.into(),
+        stage: stage.into(),
+        action,
+        short_sha: None,
+        commit_title: None,
+    };
+    assert!(!job_needs_confirm(&plan(
+        "deploy-uat",
+        "deploy_uat",
+        JobAction::Play
+    )));
+    assert!(!job_needs_confirm(&plan(
+        "dev",
+        "deploy dev",
+        JobAction::Play
+    )));
+    assert!(job_needs_confirm(&plan(
+        "deploy",
+        "deploy-production",
+        JobAction::Play
+    )));
+    assert!(job_needs_confirm(&plan("prod", "release", JobAction::Play)));
+    assert!(!job_needs_confirm(&plan(
+        "prod",
+        "release",
+        JobAction::Retry
+    )));
+}

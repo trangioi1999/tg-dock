@@ -496,7 +496,7 @@ Chuỗi giao diện tiếng Việt, viết thẳng trong component (chưa cần 
 - Thông báo (bật/tắt từng loại): comment LinearB mới (so với lần làm mới trước), agent sửa xong / lỗi,
   pipeline của tag vừa tạo bị lỗi, MR mới cần tôi review. Bấm thông báo → mở đúng màn.
   Không bắn thông báo trong lần tải đầu tiên sau khi mở app.
-- Hộp xác nhận của hệ điều hành (`dialog::confirm`): tạo một tag, chạy/chạy lại job, push bản sửa.
+- Hộp xác nhận của hệ điều hành (`dialog::confirm`): tạo một tag, chạy job prod, push bản sửa. Job dev/uat và chạy lại job lỗi thì chạy ngay khi bấm.
   Hộp trong app: tạo nhiều tag, approve MR.
 - Mở khi đăng nhập máy: `autostart`, mở ẩn (`--hidden`) nếu tray bật.
 

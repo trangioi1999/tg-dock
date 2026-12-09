@@ -497,6 +497,15 @@ pub async fn create_batch(client: &GitLabClient, plan: &BatchTagPlan) -> Vec<Tag
     out
 }
 
+/// Does running this job need the user's OK first? Only starting a production job does: dev,
+/// uat and the like start on the click, and a retry of a failed job never asks.
+pub fn job_needs_confirm(plan: &JobPlan) -> bool {
+    plan.action == JobAction::Play
+        && [plan.stage.as_str(), plan.job_name.as_str()]
+            .into_iter()
+            .any(|n| super::auto::stage_label(n) == Some("prod"))
+}
+
 /// Check a job action against GitLab now: the job must belong to the latest pipeline of the
 /// component's latest tag and must still allow the action.
 pub async fn plan_job(

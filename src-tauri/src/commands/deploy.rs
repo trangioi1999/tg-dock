@@ -1,8 +1,9 @@
 //! Deploy writes (spec §6.6). Each write is planned from what GitLab says now, handed to the UI
 //! with a plan id, and run only from the stored plan within five minutes. One tag and starting a
-//! manual job are confirmed with an OS dialog (a retry runs at once); a batch is confirmed in the
-//! app's own dialog. After a tag is created or a job is run, its pipeline is watched, reported on
-//! `deploy://watch`, and may be moved on automatically (Settings > Deploy > Automation).
+//! production job are confirmed with an OS dialog (dev, uat and retries run at once); a batch is
+//! confirmed in the app's own dialog. After a tag is created or a job is run, its pipeline is
+//! watched, reported on `deploy://watch`, and may be moved on automatically (Settings > Deploy >
+//! Automation).
 
 use serde_json::json;
 use std::collections::HashMap;
@@ -13,8 +14,8 @@ use tg_dock_core::config::{DeployComponentConfig, DeployPreset};
 
 use tg_dock_core::gitlab::auto::next_auto_step;
 use tg_dock_core::gitlab::deploy::{
-    create_batch, create_planned_tag, plan_batch, plan_job, plan_tag, run_planned_job,
-    tag_pipeline_stages,
+    create_batch, create_planned_tag, job_needs_confirm, plan_batch, plan_job, plan_tag,
+    run_planned_job, tag_pipeline_stages,
 };
 use tg_dock_core::gitlab::mapper::map_pipeline_ref;
 use tg_dock_core::gitlab::watch::{watch_after_job, watch_tag_pipeline};
@@ -421,8 +422,8 @@ pub async fn deploy_run_job(
         "{verb} job {} (stage {}) của {} ở tag {}?",
         plan.job_name, plan.stage, plan.component, plan.tag
     );
-    // A retry of a failed job runs straight away; starting a manual job still asks first.
-    if plan.action == JobAction::Play && !confirm(&app, "Chạy job deploy", text, verb).await? {
+    // Dev and uat start on the click, and so does a retry; only a production job asks first.
+    if job_needs_confirm(&plan) && !confirm(&app, "Chạy job deploy", text, verb).await? {
         return Ok(false);
     }
     let client = state.board.gitlab_for_actions()?;
