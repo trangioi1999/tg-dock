@@ -3,6 +3,7 @@
 
 import type { DeployComponentConfig } from "../bindings/DeployComponentConfig";
 import type { RepoCandidate } from "../bindings/RepoCandidate";
+import type { FoundPrefix } from "../bindings/FoundPrefix";
 import type { TagGuess } from "../bindings/TagGuess";
 
 /** Host of a git remote: "git@gl.acme.vn:bb/x.git", "ssh://git@gl.acme.vn:2222/bb/x", "https://gl.acme.vn/bb/x" → "gl.acme.vn". */
@@ -22,6 +23,14 @@ function byCount(items: string[]): string[] {
   return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([x]) => x);
 }
 
+/** Longest leading run of segments every path shares: [a,b,c] and [a,b,d] → "a/b". */
+function commonPath(paths: string[][]): string {
+  if (!paths.length) return "";
+  const out: string[] = [];
+  for (let i = 0; paths.every((p) => i < p.length && p[i] === paths[0][i]); i++) out.push(paths[0][i]);
+  return out.join("/");
+}
+
 /** The host most scanned repos come from: that is the team's GitLab. */
 export function mainHost(found: RepoCandidate[]): string | null {
   return byCount(found.filter((x) => x.project).map((x) => remoteHost(x.remote)).filter((h): h is string => !!h))[0] ?? null;
@@ -31,7 +40,13 @@ export function mainHost(found: RepoCandidate[]): string | null {
 export function suggestGitlab(picked: RepoCandidate[]): { baseUrl: string | null; groups: string[] } {
   const host = mainHost(picked);
   const onHost = picked.filter((x) => x.project && (!host || remoteHost(x.remote) === host));
-  const groups = byCount(onHost.map((x) => x.project!.split("/")[0]).filter((g) => g && !/^\d+$/.test(g)));
+  const tops = byCount(onHost.map((x) => x.project!.split("/")[0]).filter((g) => g && !/^\d+$/.test(g)));
+  // The deepest group all repos under a top-level group share: a top-level group like "ocb" is
+  // often private to the user (GitLab answers 404), while ocb/credit/bpa, the team's own, is not.
+  const groups = tops.map((top) => {
+    const parents = onHost.map((x) => x.project!.split("/").slice(0, -1)).filter((p) => p[0] === top);
+    return commonPath(parents) || top;
+  });
   return { baseUrl: host ? `https://${host}` : null, groups };
 }
 
@@ -85,34 +100,85 @@ export function componentFor(project: string, i: number, taken: string[] = []): 
   return { name, project, tagPrefix: "", icon: null, color: SWATCHES[i % SWATCHES.length][0] };
 }
 
+/**
+ * Prefix for another component on a repo that already has some: when every component there tags
+ * "<name>-v" (host-v, editor-v…), the new one follows; otherwise `null` (the user picks one).
+ */
+export function sharedPrefix(project: string, name: string, others: DeployComponentConfig[]): string | null {
+  const same = others.filter((o) => o.project === project);
+  return name && same.length && same.every((o) => o.tagPrefix === `${o.name}-v`) ? `${name}-v` : null;
+}
+
 /** One row of "deploy components from repos": the component to add and what GitLab said. */
 export interface RepoComponentRow {
+  /** Project and tag prefix: one repo can give several rows, one per prefix its tags use. */
+  key: string;
   component: DeployComponentConfig;
   guess: TagGuess | null;
+  /** The prefix found in the tags that this row stands for. */
+  found?: FoundPrefix;
   /** Already a component: shown, not added. */
   existing: boolean;
 }
 
+export const rowKey = (project: string, prefix: string) => `${project.toLowerCase()}\n${prefix}`;
+
+/** Every prefix found for a project; older answers only carried the most used one. */
+function foundOf(guess: TagGuess | null): FoundPrefix[] {
+  if (!guess) return [];
+  if (guess.prefixes?.length) return guess.prefixes;
+  return guess.prefix !== undefined ? [{ prefix: guess.prefix, latest: guess.latest ?? "", count: 1 }] : [];
+}
+
+/** "host-v" → "host", "release-" → "release"; "" for "v" or no prefix. */
+export function nameFromPrefix(prefix: string): string {
+  return prefix
+    .replace(/[-_./]+$/, "")
+    .replace(/(^|[-_./])v$/i, "")
+    .replace(/[-_./]+$/, "");
+}
+
 /**
- * Rows for `projects`: names from the project, tag prefix from its tags when GitLab knows it,
- * otherwise empty (bare "1.2.3" tags).
+ * Rows for `projects`. A project gives one row per tag prefix its tags use (a repo can hold
+ * several components: host-v…, editor-v…), its existing components marked as such. A project
+ * without tags gives one row with an empty prefix (bare "1.2.3" tags). Names come from the
+ * project when it has one component, from the prefix when it has several.
  */
 export function componentRows(projects: string[], existing: DeployComponentConfig[], guesses: TagGuess[] | null): RepoComponentRow[] {
   const taken = existing.map((c) => c.name);
-  return uniqueProjects(projects).map((project, i) => {
-    const old = existing.find((c) => c.project.toLowerCase() === project.toLowerCase());
+  const rows: RepoComponentRow[] = [];
+  let added = 0;
+  for (const project of uniqueProjects(projects)) {
+    const olds = existing.filter((c) => c.project.toLowerCase() === project.toLowerCase());
     const guess = guesses?.find((g) => g.project === project) ?? null;
-    if (old) return { component: old, guess, existing: true };
-    const c = componentFor(project, existing.length + i, taken);
-    taken.push(c.name);
-    if (guess?.prefix !== undefined) c.tagPrefix = guess.prefix;
-    return { component: c, guess, existing: false };
-  });
+    const found = foundOf(guess);
+    for (const old of olds) rows.push({ key: rowKey(project, old.tagPrefix), component: old, guess, found: found.find((f) => f.prefix === old.tagPrefix), existing: true });
+    const fresh = found.filter((f) => !olds.some((o) => o.tagPrefix === f.prefix));
+    const shared = olds.length + found.length > 1;
+    const add = (prefix: string, f?: FoundPrefix) => {
+      const c = componentFor(project, existing.length + added++, taken);
+      const fromPrefix = shared ? nameFromPrefix(prefix) : "";
+      if (fromPrefix) {
+        // A prefix name taken elsewhere: put the repo in front ("mfe-editor"), or use the repo's
+        // own name when the prefix is that name already ("payment-service" for payment-v).
+        const short = componentFor(project, 0).name;
+        const last = project.split("/").pop() ?? project;
+        const alt = short === fromPrefix ? last : `${short}-${fromPrefix}`;
+        c.name = [fromPrefix, alt].find((n) => !taken.includes(n)) ?? `${alt}-${added}`;
+      }
+      c.tagPrefix = prefix;
+      taken.push(c.name);
+      rows.push({ key: rowKey(project, prefix), component: c, guess, found: f, existing: false });
+    };
+    for (const f of fresh) add(f.prefix, f);
+    if (!olds.length && !found.length) add("");
+  }
+  return rows;
 }
 
-/** Ticked at first: new projects that already have version tags (those are the ones deployed by tag). */
+/** Ticked at first: new rows whose prefix was found in the tags (those are the ones deployed by tag). */
 export function defaultComponentPicks(rows: RepoComponentRow[]): Set<string> {
-  return new Set(rows.filter((r) => !r.existing && r.guess?.prefix !== undefined).map((r) => r.component.project));
+  return new Set(rows.filter((r) => !r.existing && r.found).map((r) => r.key));
 }
 
 /** How a tag prefix reads in a table: an empty one means bare version tags. */

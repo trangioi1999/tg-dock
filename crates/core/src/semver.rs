@@ -79,10 +79,10 @@ pub fn next_tag(prefix: &str, latest: Option<Version>, bump: Bump) -> String {
     )
 }
 
-/// The prefix a project's version tags use, guessed from its tags (newest first): the prefix
-/// most tags share, the newest one on a tie. `Some("")` when tags are bare "1.2.3";
-/// `None` when no tag ends in X.Y.Z.
-pub fn guess_prefix<'a, I: IntoIterator<Item = &'a str>>(tags: I) -> Option<String> {
+/// Every prefix a project's version tags use, from its tags (newest first), with how many tags
+/// carry it: most used first, the newest first on a tie. One repo can hold several components
+/// (host-v1.2.0, editor-v0.5.3…), one per prefix. `""` stands for bare "1.2.3" tags.
+pub fn tag_prefixes<'a, I: IntoIterator<Item = &'a str>>(tags: I) -> Vec<(String, usize)> {
     // (prefix, count) in order of first sight, so the newest prefix wins a tie.
     let mut seen: Vec<(String, usize)> = Vec::new();
     for tag in tags {
@@ -95,6 +95,14 @@ pub fn guess_prefix<'a, I: IntoIterator<Item = &'a str>>(tags: I) -> Option<Stri
             None => seen.push((prefix.to_string(), 1)),
         }
     }
-    let best = seen.iter().map(|(_, n)| *n).max()?;
-    seen.into_iter().find(|(_, n)| *n == best).map(|(p, _)| p)
+    // Stable: equal counts keep the order of first sight.
+    seen.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
+    seen
+}
+
+/// The prefix a project's version tags use, guessed from its tags (newest first): the prefix
+/// most tags share, the newest one on a tie. `Some("")` when tags are bare "1.2.3";
+/// `None` when no tag ends in X.Y.Z.
+pub fn guess_prefix<'a, I: IntoIterator<Item = &'a str>>(tags: I) -> Option<String> {
+    tag_prefixes(tags).into_iter().next().map(|(p, _)| p)
 }

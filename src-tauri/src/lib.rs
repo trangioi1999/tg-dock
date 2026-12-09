@@ -81,6 +81,7 @@ pub fn run() {
             commands::settings::connection_test,
             commands::settings::jira_boards,
             commands::settings::gitlab_projects,
+            commands::settings::gitlab_check_sources,
             commands::settings::deploy_detect_prefixes,
             commands::jira::jira_transitions,
             commands::jira::jira_transition,

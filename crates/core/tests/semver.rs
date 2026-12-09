@@ -118,3 +118,26 @@ fn guesses_the_prefix_most_tags_share() {
     assert_eq!(guess_prefix(["latest", "1.2.3-rc1"]), None);
     assert_eq!(guess_prefix(std::iter::empty::<&str>()), None);
 }
+
+#[test]
+fn lists_every_prefix_of_a_repo_with_several_components() {
+    let tags = [
+        "editor-v0.5.3",
+        "host-v1.2.1",
+        "host-v1.2.0",
+        "process-v2.1.0",
+        "editor-v0.5.2",
+        "host-v1.1.9",
+        "nightly",
+    ];
+    let found: Vec<(String, usize)> = tag_prefixes(tags);
+    assert_eq!(
+        found,
+        [
+            ("host-v".to_string(), 3),
+            // Same count: the newest first.
+            ("editor-v".to_string(), 2),
+            ("process-v".to_string(), 1),
+        ]
+    );
+}

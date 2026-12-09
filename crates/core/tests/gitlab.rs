@@ -470,3 +470,64 @@ async fn lists_projects_sorted_without_duplicates() {
         Some("true")
     );
 }
+
+#[tokio::test]
+async fn a_hidden_group_is_skipped_by_the_project_list_and_flagged_by_the_check() {
+    use tg_dock_core::options::{check_sources, list_projects};
+    // Requests no route answers (the group "ocb", the project "ocb/gone") get 404.
+    let t = Arc::new(
+        FakeTransport::new()
+            .on(Method::Get, "/api/v4/groups/ocb/projects", |_, _| {
+                HttpResponse {
+                    status: 404,
+                    headers: Default::default(),
+                    body: "{}".into(),
+                }
+            })
+            .on(
+                Method::Get,
+                "/api/v4/groups/ocb%2Fbpa/projects",
+                |_, _| json!([{"path_with_namespace": "ocb/bpa/mfe", "name": "mfe"}]),
+            )
+            .on(
+                Method::Get,
+                "/api/v4/groups/ocb%2Fbpa",
+                |_, _| json!({"id": 2, "full_path": "ocb/bpa"}),
+            )
+            .on(
+                Method::Get,
+                "/api/v4/projects/ocb%2Fbpa%2Fmfe",
+                |_, _| json!({"id": 9}),
+            ),
+    );
+    let c = client(&t, "https://gl.test", "t");
+    let groups = ["ocb".to_string(), "ocb/bpa".to_string()];
+    let got = list_projects(&c, &groups, &CancellationToken::new())
+        .await
+        .unwrap();
+    assert_eq!(
+        got.iter().map(|p| p.path.as_str()).collect::<Vec<_>>(),
+        ["ocb/bpa/mfe"]
+    );
+
+    let checks = check_sources(
+        &c,
+        &groups,
+        &["ocb/bpa/mfe".to_string(), "ocb/gone".to_string()],
+        &CancellationToken::new(),
+    )
+    .await
+    .unwrap();
+    let bad: Vec<(&str, bool)> = checks
+        .iter()
+        .filter(|s| s.error.is_some())
+        .map(|s| (s.id.as_str(), s.group))
+        .collect();
+    assert_eq!(bad, [("ocb", true), ("ocb/gone", false)]);
+    assert!(checks[0]
+        .error
+        .as_ref()
+        .unwrap()
+        .message
+        .contains("thành viên"));
+}

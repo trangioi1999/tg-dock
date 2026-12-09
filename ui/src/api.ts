@@ -24,6 +24,7 @@ import type { ConnectionCheck } from "./bindings/ConnectionCheck";
 import type { MrDetail } from "./bindings/MrDetail";
 import type { PatchResult } from "./bindings/PatchResult";
 import type { ProjectOption } from "./bindings/ProjectOption";
+import type { SourceCheck } from "./bindings/SourceCheck";
 import type { RepoCandidate } from "./bindings/RepoCandidate";
 import type { ReviewRun } from "./bindings/ReviewRun";
 import type { AgentKind } from "./bindings/AgentKind";
@@ -51,6 +52,7 @@ export interface Commands {
   jira_transition: [{ key: string; transitionId: string }, JiraTransition];
   jira_log_work: [{ key: string; started: string; seconds: number; comment: string | null }, null];
   gitlab_projects: [{ groupIds: string[] }, ProjectOption[]];
+  gitlab_check_sources: [{ groupIds: string[]; projectIds: string[] }, SourceCheck[]];
   deploy_detect_prefixes: [{ projects: string[] }, TagGuess[]];
   mr_detail: [{ projectId: number; iid: number }, MrDetail];
   mr_approve: [{ projectId: number; iid: number; sha: string; comment: string | null }, null];
@@ -137,6 +139,7 @@ export const api = {
   jiraTransition: (key: string, transitionId: string) => call("jira_transition", { key, transitionId }),
   jiraLogWork: (key: string, started: string, seconds: number, comment: string | null) => call("jira_log_work", { key, started, seconds, comment }),
   gitlabProjects: (groupIds: string[]) => call("gitlab_projects", { groupIds }),
+  gitlabCheckSources: (groupIds: string[], projectIds: string[]) => call("gitlab_check_sources", { groupIds, projectIds }),
   deployDetectPrefixes: (projects: string[]) => call("deploy_detect_prefixes", { projects }),
   mrDetail: (projectId: number, iid: number) => call("mr_detail", { projectId, iid }),
   mrApprove: (projectId: number, iid: number, sha: string, comment: string | null) => call("mr_approve", { projectId, iid, sha, comment }),

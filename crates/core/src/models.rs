@@ -331,6 +331,21 @@ pub struct MergeRequestItem {
     pub recent_comments: Vec<NoteRef>,
 }
 
+/// A group or project of Settings → GitLab, and whether GitLab lets me read it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SourceCheck {
+    /// Its path, as written in Settings.
+    pub id: String,
+    /// A group (else a project).
+    pub group: bool,
+    /// Why it cannot be read; `None` when it can.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub error: Option<UiError>,
+}
+
 /// One comment on an MR, as much as a notice needs.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]

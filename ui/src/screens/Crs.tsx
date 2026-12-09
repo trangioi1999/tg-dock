@@ -10,7 +10,7 @@ import type { CrData } from "../bindings/CrData";
 import type { CrItem } from "../bindings/CrItem";
 import type { CrMr } from "../bindings/CrMr";
 import type { CrStage } from "../bindings/CrStage";
-import { EmptyBox, SourceView, openExternal, usePersistentState } from "../components/common";
+import { EmptyBox, SourceView, goSettings, openExternal, usePersistentState } from "../components/common";
 import { Page, Segmented } from "../components/layout";
 import { STAGE, STAGE_ORDER, applyCrFilter, filterCounts, isMine, myEpicKeys, releaseSprints, waitingSprints, type CrFilter, type CrOwner } from "../lib/cr";
 import { board, refresh, toast } from "../store";
@@ -76,6 +76,19 @@ function CrBody({ data }: { data: CrData }) {
   ];
   return (
     <>
+      {(data.gitlabErrors ?? []).length > 0 && (
+        <div class="card" style={{ padding: "12px 16px", color: "#93550a", background: "var(--amber-soft)", display: "flex", flexDirection: "column", gap: "4px" }}>
+          {data.gitlabErrors.map((e) => (
+            <span key={e.id}>{e.error?.message ?? `GitLab can't read ${e.group ? "group" : "project"} ${e.id}.`}</span>
+          ))}
+          <span style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+            Skipped: CRs from the other groups and projects still show.
+            <button class="btn ghost sm" onClick={() => goSettings("gitlab")}>
+              Fix in Settings → GitLab
+            </button>
+          </span>
+        </div>
+      )}
       {data.jiraError && (
         <div class="card" style={{ padding: "12px 16px", color: "#93550a", background: "var(--amber-soft)" }}>
           Jira: {data.jiraError.message} CRs still show from GitLab, without titles or sprint names.

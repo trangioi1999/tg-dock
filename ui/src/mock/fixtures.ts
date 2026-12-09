@@ -427,6 +427,7 @@ export function crData(): CrData {
   });
   return {
     historyDays: 90,
+    gitlabErrors: [],
     sprints,
     items: [
       {

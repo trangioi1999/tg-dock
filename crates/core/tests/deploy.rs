@@ -687,6 +687,36 @@ async fn detects_tag_prefixes_per_project() {
     assert!(g[3].error.is_some());
 }
 
+#[tokio::test]
+async fn detects_every_prefix_of_a_shared_repo() {
+    let t = Arc::new(FakeTransport::new().on(
+        Method::Get,
+        "/api/v4/projects/ocb%2Fmfe/repository/tags",
+        |_, _| {
+            tags(&[
+                "editor-v0.5.3",
+                "host-v1.2.1",
+                "host-v1.2.0",
+                "editor-v0.5.10",
+            ])
+        },
+    ));
+    let g = detect_tag_prefixes(&client(&t), &["ocb/mfe".to_string()], &none()).await;
+    let found: Vec<(&str, &str, u32)> = g[0]
+        .prefixes
+        .iter()
+        .map(|f| (f.prefix.as_str(), f.latest.as_str(), f.count))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("editor-v", "editor-v0.5.10", 2),
+            ("host-v", "host-v1.2.1", 2)
+        ]
+    );
+    assert_eq!(g[0].prefix.as_deref(), Some("editor-v"));
+}
+
 /// host-v0.2.3 (an older tag) has pipeline 5, whose uat job 3 ran fine.
 fn old_tag_gitlab(job_status: &'static str, job_pipeline: u64) -> Arc<FakeTransport> {
     Arc::new(FakeTransport::new().route(

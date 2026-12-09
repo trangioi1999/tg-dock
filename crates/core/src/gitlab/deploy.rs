@@ -16,7 +16,7 @@ use crate::models::{
     BatchTagPlan, BranchAhead, Bump, DeployBranch, DeployComponent, DeployData, DeployStage,
     JobAction, JobPlan, SkippedComponent, TagPlan, TagResult, UiError, UiErrorKind, VersionTag,
 };
-use crate::semver::{guess_prefix, latest_tag, next_tag, parse_tag_version, LatestTag};
+use crate::semver::{latest_tag, next_tag, parse_tag_version, tag_prefixes, LatestTag};
 
 /// Components loaded at the same time. Each makes up to ~3 requests at once, so this keeps
 /// a big backend (100 services) fast without flooding GitLab.
@@ -742,6 +742,22 @@ pub struct TagGuess {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub error: Option<String>,
+    /// Every prefix its version tags use, most used first: a repo with several components
+    /// (host-v…, editor-v…) has one entry per component. `prefix` is the first of them.
+    pub prefixes: Vec<FoundPrefix>,
+}
+
+/// One tag prefix found in a project's tags.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct FoundPrefix {
+    /// `""` for bare "1.2.3" tags.
+    pub prefix: String,
+    /// Highest-version tag with that prefix.
+    pub latest: String,
+    /// How many of the tags read carry it.
+    pub count: u32,
 }
 
 /// Guess each project's tag prefix from its newest tags, a few projects at a time, in input order.
@@ -755,16 +771,23 @@ pub async fn detect_tag_prefixes(
         .map(|project| async move {
             match client.recent_tags(&project, cancel).await {
                 Ok(tags) => {
-                    let prefix = guess_prefix(tag_names(&tags));
-                    let latest = prefix
-                        .as_deref()
-                        .and_then(|p| latest_of(&tags, p))
-                        .map(|l| l.tag);
+                    let prefixes: Vec<FoundPrefix> = tag_prefixes(tag_names(&tags))
+                        .into_iter()
+                        .filter_map(|(prefix, count)| {
+                            let latest = latest_of(&tags, &prefix)?.tag;
+                            Some(FoundPrefix {
+                                prefix,
+                                latest,
+                                count: count as u32,
+                            })
+                        })
+                        .collect();
                     TagGuess {
                         project,
-                        prefix,
-                        latest,
+                        prefix: prefixes.first().map(|f| f.prefix.clone()),
+                        latest: prefixes.first().map(|f| f.latest.clone()),
                         error: None,
+                        prefixes,
                     }
                 }
                 Err(e) => TagGuess {
@@ -772,6 +795,7 @@ pub async fn detect_tag_prefixes(
                     prefix: None,
                     latest: None,
                     error: Some(to_ui_error(&e, "GitLab", client.http().timeout()).message),
+                    prefixes: Vec::new(),
                 },
             }
         })
