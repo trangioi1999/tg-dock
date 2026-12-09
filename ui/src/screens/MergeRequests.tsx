@@ -243,7 +243,9 @@ function MrDetailPane({ mr: listed, tab, me }: { mr: MergeRequestItem; tab: MrTa
   // The group index knows about conflicts; MRs outside it just skip that check.
   const indexed = board.value?.gitlab.data?.mrIndex.find((x) => x.projectId === mr.projectId && x.iid === mr.iid);
   const checks = [
-    mr.pipeline && { cls: mr.pipeline.status === "success" ? "ok" : mr.pipeline.status === "failed" ? "bad" : "no", text: `Pipeline ${pipe!.text.toLowerCase()}` },
+    // The pipeline informs, it does not block: GitLab still refuses on its own if the project
+    // requires a passing pipeline.
+    mr.pipeline && { cls: mr.pipeline.status === "success" ? "ok" : "warn", text: `Pipeline ${pipe!.text.toLowerCase()}`, small: mr.pipeline.status === "failed" ? "may block merge" : undefined },
     indexed && { cls: indexed.hasConflicts ? "bad" : "ok", text: indexed.hasConflicts ? `Conflicts with ${mr.targetBranch}` : `No conflicts with ${mr.targetBranch}` },
     mr.draft && { cls: "bad", text: "Marked as draft" },
     required > 0 && { cls: left ? "no" : "ok", text: `Approvals ${ap.approvedBy.length} / ${required}`, small: left ? `${left} more needed` : undefined },
@@ -254,9 +256,9 @@ function MrDetailPane({ mr: listed, tab, me }: { mr: MergeRequestItem; tab: MrTa
   const mergeHint =
     mr.draft ? "Mark it ready on GitLab first"
     : indexed?.hasConflicts ? "Resolve the conflicts first"
-    : mr.pipeline?.status === "failed" ? "The pipeline has to pass"
     : left ? `Needs ${left} more ${left === 1 ? "approval" : "approvals"}`
     : blocked ? `${blocked} ${blocked === 1 ? "check" : "checks"} still open`
+    : mr.pipeline?.status === "failed" ? "Pipeline failed: GitLab may still refuse"
     : `Merges into ${mr.targetBranch}`;
 
   return (

@@ -349,6 +349,29 @@ impl GitLabClient {
         .await
     }
 
+    /// The newest notes (comments and system notes) of an MR, one page.
+    pub async fn recent_notes(
+        &self,
+        project_id: u64,
+        iid: u64,
+        per_page: u32,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<Value>, RequestError> {
+        let params = vec![
+            p("sort", "desc"),
+            p("order_by", "created_at"),
+            p("per_page", per_page),
+        ];
+        Ok(list(
+            self.get(
+                &format!("/projects/{project_id}/merge_requests/{iid}/notes"),
+                &params,
+                cancel,
+            )
+            .await?,
+        ))
+    }
+
     /// Changed files (GitLab ≥ 15.7: `/diffs`, paginated).
     pub async fn mr_diffs(
         &self,

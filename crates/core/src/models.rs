@@ -322,6 +322,23 @@ pub struct MergeRequestItem {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub author: Option<UserRef>,
+    /// Comments (not system notes) on the MR, as GitLab counts them.
+    #[serde(default)]
+    pub user_notes_count: u32,
+    /// Latest comments by other people on an MR I opened or am assigned to, newest first
+    /// (empty on MRs I only review). Background notices diff these between loads.
+    #[serde(default)]
+    pub recent_comments: Vec<NoteRef>,
+}
+
+/// One comment on an MR, as much as a notice needs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct NoteRef {
+    #[ts(type = "number")]
+    pub id: u64,
+    pub author: UserRef,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]

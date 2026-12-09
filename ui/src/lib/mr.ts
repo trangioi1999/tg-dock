@@ -27,11 +27,13 @@ export function approvalText(mr: MergeRequestItem): string {
 export function waitingFor(mr: MergeRequestItem, tab: MrTab): { text: string; tone: "warn" | "ok" | "" } {
   if (mr.draft) return { text: "Draft", tone: "" };
   if (tab === "review") return mr.approvedByMe ? { text: "You approved", tone: "ok" } : { text: "Waiting on you", tone: "warn" };
-  if (mr.approvals.left === 0) return { text: "Approved", tone: "ok" };
+  // `left` is 0 whenever no approval is required (GitLab Free): only a met rule means approved.
+  if (mr.approvals.required && mr.approvals.left === 0) return { text: "Approved", tone: "ok" };
   const pending = mr.reviewers.filter((r) => !mr.approvals.approvedBy.some((a) => a.username === r.username));
   if (pending.length) return { text: `Waiting on ${pending.map((p) => p.name).join(", ")}`, tone: "" };
   if (mr.approvals.left) return { text: `Needs ${mr.approvals.left} more approval${mr.approvals.left === 1 ? "" : "s"}`, tone: "warn" };
-  return { text: mr.reviewers.length ? "Approved" : "No reviewer", tone: mr.reviewers.length ? "ok" : "warn" };
+  if (mr.approvals.approvedBy.length) return { text: "Approved", tone: "ok" };
+  return { text: mr.reviewers.length ? "Waiting on reviewers" : "No reviewer", tone: "warn" };
 }
 
 export function roleText(mr: MergeRequestItem, tab: MrTab): string {

@@ -40,6 +40,7 @@ export const DRAFT_KEYS = [
   "notify.tagPipelineSuccess",
   "notify.tagPipelineManual",
   "notify.mrReviewNew",
+  "notify.mrActivity",
 ] as const;
 
 export type DraftKey = (typeof DRAFT_KEYS)[number];

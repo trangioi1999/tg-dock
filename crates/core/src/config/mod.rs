@@ -272,8 +272,11 @@ pub struct NotifyConfig {
     /// That pipeline stopped at a manual job: someone has to press run.
     #[serde(default = "yes")]
     pub tag_pipeline_manual: bool,
-    /// A new MR waits for my review.
+    /// A new MR waits for my review, or someone assigned me an MR they opened.
     pub mr_review_new: bool,
+    /// Someone approved or commented on an MR I opened or am assigned to.
+    #[serde(default = "yes")]
+    pub mr_activity: bool,
 }
 
 /// The whole `config.json`. Serializing it gives the file format; `from_value` reads it back.
@@ -456,6 +459,7 @@ impl Config {
                 tag_pipeline_success: bool_or(get("notify.tagPipelineSuccess"), true),
                 tag_pipeline_manual: bool_or(get("notify.tagPipelineManual"), true),
                 mr_review_new: bool_or(get("notify.mrReviewNew"), true),
+                mr_activity: bool_or(get("notify.mrActivity"), true),
             },
         }
     }
