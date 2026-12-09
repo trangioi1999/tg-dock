@@ -93,7 +93,7 @@ export function App() {
   const Onboarding = SCREEN_VIEWS.onboarding;
   const behind = current === "onboarding" ? SCREEN_VIEWS.home : View;
   return (
-    <div class={`window ${sideCollapsed.value ? "side-mini" : ""}`} style={{ "--ui-scale": String(effectiveScale.value) }}>
+    <div class={`window ${sideCollapsed.value ? "side-mini" : ""} ${showDock.value ? "" : "no-dock"}`} style={{ "--ui-scale": String(effectiveScale.value) }}>
       <Sprite />
       <Side onMenu={() => setMenu(!menu)} />
       <section class="main">

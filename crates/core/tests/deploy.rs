@@ -687,6 +687,178 @@ async fn detects_tag_prefixes_per_project() {
     assert!(g[3].error.is_some());
 }
 
+/// host-v0.2.3 (an older tag) has pipeline 5, whose uat job 3 ran fine.
+fn old_tag_gitlab(job_status: &'static str, job_pipeline: u64) -> Arc<FakeTransport> {
+    Arc::new(FakeTransport::new().route(
+        |_, _| true,
+        move |u, r| {
+            let path = u.path();
+            if r.method == Method::Post {
+                return FakeReply::from(json!({"id": 9, "status": "pending"}));
+            }
+            if path == "/api/v4/projects/bb%2Fhost/repository/tags" {
+                return FakeReply::from(tags(&[
+                    "host-v0.2.3",
+                    "host-v0.2.10",
+                    "other-1.0.0",
+                    "host-v0.2.4",
+                ]));
+            }
+            if path.ends_with("/pipelines") {
+                return FakeReply::from(if query(u, "ref").as_deref() == Some("host-v0.2.3") {
+                    json!([{"id": 5, "status": "success"}])
+                } else {
+                    json!([])
+                });
+            }
+            if path.ends_with("/pipelines/5/jobs") {
+                return FakeReply::from(json!([
+                    job(2, "build", "success", json!({"pipeline": {"id": 5}})),
+                    job(3, "uat", job_status, json!({"pipeline": {"id": 5}})),
+                    job(4, "prod", "created", json!({"pipeline": {"id": 5}})),
+                ]));
+            }
+            if path.ends_with("/jobs/3") {
+                return FakeReply::from(job(
+                    3,
+                    "uat",
+                    job_status,
+                    json!({"pipeline": {"id": job_pipeline}}),
+                ));
+            }
+            FakeReply::from(status(404))
+        },
+    ))
+}
+
+#[tokio::test]
+async fn lists_version_tags_highest_first() {
+    let t = old_tag_gitlab("success", 5);
+    let list = version_tag_list(&client(&t), &host(), &none())
+        .await
+        .unwrap();
+    let names: Vec<&str> = list.iter().map(|t| t.tag.as_str()).collect();
+    assert_eq!(names, ["host-v0.2.10", "host-v0.2.4", "host-v0.2.3"]);
+    assert_eq!(list[0].at.as_deref(), Some("2026-10-26T00:00:00Z"));
+}
+
+#[tokio::test]
+async fn redeploys_a_finished_job_of_an_older_tag() {
+    let t = old_tag_gitlab("success", 5);
+    let c = client(&t);
+    let stages = redeploy_stages(&c, &host(), "host-v0.2.3", &none())
+        .await
+        .unwrap()
+        .unwrap();
+    let actions: Vec<Option<JobAction>> = stages
+        .iter()
+        .flat_map(|s| s.jobs.iter().map(|j| j.action))
+        .collect();
+    assert_eq!(
+        actions,
+        [Some(JobAction::Retry), Some(JobAction::Retry), None]
+    );
+
+    let plan = plan_redeploy(&c, &host(), "host-v0.2.3", 3, &none())
+        .await
+        .unwrap();
+    assert!(plan.redeploy);
+    assert_eq!(
+        (plan.tag.as_str(), plan.action),
+        ("host-v0.2.3", JobAction::Retry)
+    );
+    run_planned_job(&c, &plan).await.unwrap();
+    assert_eq!(posts(&t), vec!["/api/v4/projects/bb%2Fhost/jobs/3/retry"]);
+}
+
+#[tokio::test]
+async fn refuses_a_redeploy_of_a_foreign_tag_another_pipeline_or_a_running_job() {
+    let msg = |t: Arc<FakeTransport>, tag: &'static str| async move {
+        plan_redeploy(&client(&t), &host(), tag, 3, &none())
+            .await
+            .unwrap_err()
+            .to_string()
+    };
+    assert!(msg(old_tag_gitlab("success", 5), "other-1.0.0")
+        .await
+        .contains("không phải tag version"));
+    assert!(msg(old_tag_gitlab("success", 6), "host-v0.2.3")
+        .await
+        .contains("không thuộc pipeline mới nhất"));
+    assert!(msg(old_tag_gitlab("running", 5), "host-v0.2.3")
+        .await
+        .contains("\"running\""));
+}
+
+#[tokio::test]
+async fn bare_version_tags_keep_no_prefix() {
+    let bare = component("loan", "bb/loan", "");
+    let t = Arc::new(
+        FakeTransport::new()
+            .on(
+                Method::Get,
+                "/api/v4/projects/bb%2Floan/repository/tags",
+                |_, _| tags(&["3.6.9", "3.6.8"]),
+            )
+            .on(
+                Method::Get,
+                "/api/v4/projects/bb%2Floan/repository/branches/develop",
+                |_, _| branch("develop", "a1c9e2f"),
+            ),
+    );
+    let plan = plan_tag(&client(&t), &bare, "develop", Bump::Patch, &none())
+        .await
+        .unwrap();
+    assert_eq!(plan.tag_name, "3.6.10");
+}
+
+#[test]
+fn reads_the_branch_a_tag_message_names() {
+    assert_eq!(
+        branch_in_message("Deploy host-v1.2.3 from develop").as_deref(),
+        Some("develop")
+    );
+    assert_eq!(
+        branch_in_message("Deploy 3.6.10 from release/1.2\n\nmore").as_deref(),
+        Some("release/1.2")
+    );
+    assert_eq!(branch_in_message("hotfix for prod"), None);
+    assert_eq!(branch_in_message("from "), None);
+}
+
+#[tokio::test]
+async fn lists_tag_branch_from_message_and_branches_holding_its_commit() {
+    let t = Arc::new(
+        FakeTransport::new()
+            .on(Method::Get, "/api/v4/projects/bb%2Fhost/repository/tags", |_, _| {
+                json!([
+                    {"name": "host-v0.2.4", "message": "Deploy host-v0.2.4 from master", "commit": {"id": "c4"}},
+                    {"name": "host-v0.2.3", "message": "", "commit": {"id": "c3"}}
+                ])
+            })
+            .on(Method::Get, "/api/v4/projects/bb%2Fhost/repository/commits/c3/refs", |_, _| {
+                json!([{"type": "branch", "name": "uat"}, {"type": "branch", "name": "master"}, {"type": "branch", "name": "develop"}])
+            }),
+    );
+    let c = client(&t);
+    let list = version_tag_list(&c, &host(), &none()).await.unwrap();
+    assert_eq!(
+        (list[0].branch.as_deref(), list[0].sha.as_str()),
+        (Some("master"), "c4")
+    );
+    assert_eq!(list[1].branch, None);
+    let branches = tag_branches(
+        &c,
+        &host(),
+        "c3",
+        &["develop".into(), "master".into()],
+        &none(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(branches, ["develop", "master", "uat"]);
+}
+
 #[test]
 fn only_a_production_job_asks_before_it_starts() {
     let plan = |stage: &str, job: &str, action: JobAction| JobPlan {
@@ -699,6 +871,7 @@ fn only_a_production_job_asks_before_it_starts() {
         action,
         short_sha: None,
         commit_title: None,
+        redeploy: false,
     };
     assert!(!job_needs_confirm(&plan(
         "deploy-uat",
@@ -721,4 +894,7 @@ fn only_a_production_job_asks_before_it_starts() {
         "release",
         JobAction::Retry
     )));
+    let mut back = plan("deploy-uat", "deploy_uat", JobAction::Play);
+    back.redeploy = true;
+    assert!(job_needs_confirm(&back));
 }

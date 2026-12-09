@@ -240,6 +240,16 @@ pub fn job_action(raw_status: &str) -> Option<JobAction> {
     }
 }
 
+/// What a redeploy can do with a job of an earlier pipeline: start it if manual, otherwise run it
+/// again (GitLab retries finished jobs too, successful ones included).
+pub fn redeploy_action(raw_status: &str) -> Option<JobAction> {
+    match raw_status {
+        "manual" => Some(JobAction::Play),
+        "success" | "failed" | "canceled" => Some(JobAction::Retry),
+        _ => None,
+    }
+}
+
 // Most important first: what a stage shows when its jobs differ.
 const STAGE_PRIORITY: [PipelineStatus; 8] = [
     PipelineStatus::Running,

@@ -14,16 +14,17 @@ use tg_dock_core::config::{DeployComponentConfig, DeployPreset};
 
 use tg_dock_core::gitlab::auto::next_auto_step;
 use tg_dock_core::gitlab::deploy::{
-    create_batch, create_planned_tag, job_needs_confirm, plan_batch, plan_job, plan_tag,
-    run_planned_job, tag_pipeline_stages,
+    create_batch, create_planned_tag, job_needs_confirm, plan_batch, plan_job, plan_redeploy,
+    plan_tag, redeploy_stages, run_planned_job, tag_branches, tag_pipeline_stages,
+    version_tag_list,
 };
 use tg_dock_core::gitlab::mapper::map_pipeline_ref;
 use tg_dock_core::gitlab::watch::{watch_after_job, watch_tag_pipeline};
 use tg_dock_core::gitlab::GitLabClient;
 use tg_dock_core::http::to_ui_error;
 use tg_dock_core::models::{
-    BatchTagPlan, Bump, JobAction, JobPlan, Planned, SourceId, TagPlan, TagResult, TagWatch,
-    UiError, UiErrorKind,
+    BatchTagPlan, Bump, DeployStage, JobAction, JobPlan, Planned, SourceId, TagPlan, TagResult,
+    TagWatch, UiError, UiErrorKind, VersionTag,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -404,6 +405,79 @@ pub async fn deploy_plan_job(
     })
 }
 
+/// Version tags of a component, highest first, for "Redeploy an older tag".
+#[tauri::command]
+pub async fn deploy_tags(
+    state: State<'_, AppState>,
+    component: String,
+) -> Result<Vec<VersionTag>, UiError> {
+    let c = self::component(&state, &component)?;
+    let client = state.board.gitlab_for_actions()?;
+    version_tag_list(&client, &c, &CancellationToken::new())
+        .await
+        .map_err(|e| {
+            to_ui_error(
+                &e,
+                &format!("GitLab ({})", c.project),
+                client.http().timeout(),
+            )
+        })
+}
+
+/// Jobs of a tag's latest pipeline and what a redeploy can do with each; None without a pipeline.
+#[tauri::command]
+pub async fn deploy_tag_stages(
+    state: State<'_, AppState>,
+    component: String,
+    tag: String,
+) -> Result<Option<Vec<DeployStage>>, UiError> {
+    let c = self::component(&state, &component)?;
+    let client = state.board.gitlab_for_actions()?;
+    redeploy_stages(&client, &c, &tag, &CancellationToken::new())
+        .await
+        .map_err(|e| e.to_ui(&client, &c.project))
+}
+
+/// Branches that hold a tag's commit, deploy branches first.
+#[tauri::command]
+pub async fn deploy_tag_branches(
+    state: State<'_, AppState>,
+    component: String,
+    sha: String,
+) -> Result<Vec<String>, UiError> {
+    let c = self::component(&state, &component)?;
+    let client = state.board.gitlab_for_actions()?;
+    let preferred = state.config().deploy.branches;
+    tag_branches(&client, &c, &sha, &preferred, &CancellationToken::new())
+        .await
+        .map_err(|e| {
+            to_ui_error(
+                &e,
+                &format!("GitLab ({})", c.project),
+                client.http().timeout(),
+            )
+        })
+}
+
+/// Check that a job of `tag`'s pipeline can be started or run again now.
+#[tauri::command]
+pub async fn deploy_plan_redeploy(
+    state: State<'_, AppState>,
+    component: String,
+    tag: String,
+    job_id: u64,
+) -> Result<Planned<JobPlan>, UiError> {
+    let c = self::component(&state, &component)?;
+    let client = state.board.gitlab_for_actions()?;
+    let plan = plan_redeploy(&client, &c, &tag, job_id, &CancellationToken::new())
+        .await
+        .map_err(|e| e.to_ui(&client, &c.project))?;
+    Ok(Planned {
+        plan_id: state.plans.insert(DeployPlan::Job(plan.clone())),
+        plan,
+    })
+}
+
 /// Run a planned job after the OS confirmation; false when the user cancelled.
 #[tauri::command]
 pub async fn deploy_run_job(
@@ -418,12 +492,28 @@ pub async fn deploy_run_job(
         JobAction::Play => "Chạy",
         JobAction::Retry => "Chạy lại",
     };
-    let text = format!(
-        "{verb} job {} (stage {}) của {} ở tag {}?",
-        plan.job_name, plan.stage, plan.component, plan.tag
-    );
-    // Dev and uat start on the click, and so does a retry; only a production job asks first.
-    if job_needs_confirm(&plan) && !confirm(&app, "Chạy job deploy", text, verb).await? {
+    let (title, verb, text) = if plan.redeploy {
+        (
+            "Redeploy tag",
+            "Redeploy",
+            format!(
+                "Redeploy {} của {}: chạy lại job {} (stage {})?\nMôi trường đó sẽ quay về phiên bản {}.",
+                plan.tag, plan.component, plan.job_name, plan.stage, plan.tag
+            ),
+        )
+    } else {
+        (
+            "Chạy job deploy",
+            verb,
+            format!(
+                "{verb} job {} (stage {}) của {} ở tag {}?",
+                plan.job_name, plan.stage, plan.component, plan.tag
+            ),
+        )
+    };
+    // Dev and uat start on the click, and so does a retry; a production job or a redeploy (which
+    // rolls an environment back) asks first.
+    if job_needs_confirm(&plan) && !confirm(&app, title, text, verb).await? {
         return Ok(false);
     }
     let client = state.board.gitlab_for_actions()?;

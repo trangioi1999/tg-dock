@@ -337,7 +337,7 @@ export function createMock(options: MockOptions = {}): Handler {
     },
     deploy_plan_tag: async ({ component, branch, bump }) => {
       await sleep(delay);
-      const c = fx.deployComponents().find((x) => x.name === component);
+      const c = fx.deployComponents().find((x) => x.name === component || component.startsWith(`${x.name}-`));
       if (!c) throw { kind: "config", message: `Không có component "${component}".` };
       return { planId: `plan-${++planSeq}`, plan: tagPlanOf(c, branch, bump) };
     },
@@ -378,7 +378,49 @@ export function createMock(options: MockOptions = {}): Handler {
       const stage = c.stages?.find((st) => st.jobs.some((j) => j.id === jobId));
       const job = stage?.jobs.find((j) => j.id === jobId);
       if (!stage || !job) throw { kind: "conflict", message: "Job không còn trong pipeline mới nhất. Hãy làm mới." };
-      const plan = { component, project: c.project, tag: c.latestTag ?? "", jobId, jobName: job.name, stage: stage.name, action };
+      const plan = { component, project: c.project, tag: c.latestTag ?? "", jobId, jobName: job.name, stage: stage.name, action, redeploy: false };
+      const planId = `plan-${++planSeq}`;
+      plans.set(planId, plan);
+      return { planId, plan };
+    },
+    deploy_tags: async ({ component }) => {
+      await sleep(delay);
+      const c = fx.deployComponents().find((x) => x.name === component || component.startsWith(`${x.name}-`));
+      if (!c?.latestVersion) return [];
+      const [ma, mi, pa] = c.latestVersion;
+      return Array.from({ length: Math.min(pa + 1, 8) }, (_, i) => ({
+        tag: `${c.tagPrefix}${ma}.${mi}.${pa - i}`,
+        sha: `sha${i}`,
+        // Tags TG Dock made say their branch; older ones (here every third) do not.
+        branch: i % 3 === 2 ? undefined : i % 2 ? "master" : "develop",
+        at: new Date(Date.now() - (i + 1) * 2 * 86_400_000).toISOString(),
+      }));
+    },
+    deploy_tag_branches: async () => {
+      await sleep(delay);
+      return ["develop", "master", "uat", "release/1.4"];
+    },
+    deploy_tag_stages: async ({ component }) => {
+      await sleep(delay);
+      const c = fx.deployComponents().find((x) => x.name === component || component.startsWith(`${x.name}-`));
+      const finished = (j: { rawStatus: string }) => (j.rawStatus === "manual" ? ("play" as const) : ["success", "failed", "canceled"].includes(j.rawStatus) ? ("retry" as const) : undefined);
+      // An older tag: its pipeline finished; the last stage was never started.
+      return (c?.stages ?? []).map((s, i, all) => ({
+        ...s,
+        status: i === all.length - 1 ? ("manual" as const) : ("success" as const),
+        jobs: s.jobs.map((j) => {
+          const rawStatus = i === all.length - 1 ? "manual" : "success";
+          return { ...j, rawStatus, status: rawStatus as typeof j.status, action: finished({ rawStatus }) };
+        }),
+      }));
+    },
+    deploy_plan_redeploy: async ({ component, tag, jobId }) => {
+      await sleep(delay);
+      const c = fx.deployComponents().find((x) => x.name === component || component.startsWith(`${x.name}-`))!;
+      const stage = c.stages?.find((st) => st.jobs.some((j) => j.id === jobId));
+      const job = stage?.jobs.find((j) => j.id === jobId);
+      if (!stage || !job) throw { kind: "conflict", message: "Job không còn trong pipeline của tag này. Hãy làm mới." };
+      const plan = { component, project: c.project, tag, jobId, jobName: job.name, stage: stage.name, action: "retry" as const, redeploy: true };
       const planId = `plan-${++planSeq}`;
       plans.set(planId, plan);
       return { planId, plan };

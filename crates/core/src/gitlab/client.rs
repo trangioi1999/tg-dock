@@ -602,6 +602,33 @@ impl GitLabClient {
         .await
     }
 
+    /// Branches whose history contains `sha` (GET …/repository/commits/:sha/refs?type=branch).
+    pub async fn commit_branches(
+        &self,
+        project: &str,
+        sha: &str,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<String>, RequestError> {
+        let raw = self
+            .get(
+                &format!(
+                    "/projects/{}/repository/commits/{}/refs",
+                    encode_project(project),
+                    encode_component(sha)
+                ),
+                &[
+                    ("type", Some("branch".to_string())),
+                    ("per_page", Some("100".to_string())),
+                ],
+                cancel,
+            )
+            .await?;
+        Ok(list(raw)
+            .iter()
+            .filter_map(|r| r.get("name").and_then(Value::as_str).map(str::to_string))
+            .collect())
+    }
+
     pub async fn pipelines_for_ref(
         &self,
         project: &str,

@@ -210,8 +210,8 @@ export function keepSelectable(list: DeployComponent[], selected: string[], bran
   return list.filter((c) => selected.includes(c.name) && canTag(c, branch)).map((c) => c.name);
 }
 
-/** "payment-v0.2.11" → "v0.2.11": the version alone, as the new-tag chips show it. */
-export function tagVersion(tag: string): string {
-  const m = /v?(\d+\.\d+\.\d+\S*)$/.exec(tag);
-  return m ? `v${m[1]}` : tag;
+/** A new tag in a summary line: the tag itself when it names the component ("host-v1.0.13"),
+ * else with the component in front ("loan 3.6.10"). Never rewritten: this is the tag GitLab gets. */
+export function tagLabel(name: string, tag: string): string {
+  return tag.toLowerCase().includes(name.toLowerCase()) ? tag : `${name} ${tag}`;
 }

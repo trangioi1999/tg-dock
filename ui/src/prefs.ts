@@ -9,8 +9,8 @@ function stored(key: string): string | null {
   return typeof localStorage !== "undefined" ? localStorage.getItem(key) : null;
 }
 
-/** The dock at the bottom of the window. Shown unless the user turned it off; the sidebar has every screen too. */
-export const showDock = signal<boolean>(stored(DOCK_KEY) !== "0");
+/** The dock at the bottom of the window. Hidden unless the user turned it on (Settings → System); the sidebar has every screen too. */
+export const showDock = signal<boolean>(stored(DOCK_KEY) === "1");
 
 export function setShowDock(on: boolean): void {
   showDock.value = on;

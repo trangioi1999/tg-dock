@@ -72,19 +72,6 @@ export function Side({ onMenu }: { onMenu: () => void }) {
           <b>TG Dock</b>
           <small>Developer Workflow Hub</small>
         </div>
-        <button
-          class="side-fold"
-          aria-label={mini ? "Expand sidebar" : "Collapse sidebar"}
-          title={mini ? "Expand sidebar" : "Collapse sidebar to icons"}
-          aria-expanded={!mini}
-          onClick={() => setSideCollapsed(!mini)}
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="4" width="18" height="16" rx="3" />
-            <path d="M9 4v16" />
-            <path d={mini ? "M13 10l2 2-2 2" : "M16 10l-2 2 2 2"} />
-          </svg>
-        </button>
       </div>
       {NAV.map((n) => {
         const c = counts[n.id];
@@ -106,6 +93,20 @@ export function Side({ onMenu }: { onMenu: () => void }) {
         );
       })}
       <div class="grow" />
+      <button
+        class="nav side-fold"
+        aria-label={mini ? "Expand sidebar" : "Collapse sidebar"}
+        title={mini ? "Expand sidebar (Ctrl+B)" : "Collapse sidebar to icons (Ctrl+B)"}
+        aria-expanded={!mini}
+        onClick={() => setSideCollapsed(!mini)}
+      >
+        <span class="ico">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d={mini ? "M6 7l5 5-5 5M13 7l5 5-5 5" : "M18 7l-5 5 5 5M11 7l-5 5 5 5"} />
+          </svg>
+        </span>
+        <span class="lb">Collapse</span>
+      </button>
       <button class="me" onClick={onMenu} aria-haspopup="menu" title={mini ? (who.name ?? who.username ?? "Account") : undefined}>
         <div class="avatar">{(who.name ?? who.username ?? "?").slice(0, 1).toUpperCase()}</div>
         <div class="me-t" style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
