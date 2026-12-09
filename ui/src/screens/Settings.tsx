@@ -1341,8 +1341,10 @@ function ComponentDialog({ initial, groups, others, onClose, onSave }: { initial
   const [c, setC] = useState<DeployComponentConfig>(initial ?? { name: "", project: "", tagPrefix: "", icon: null, color: "#1f6bff" });
   const [prefixTouched, setPrefixTouched] = useState(!!initial);
   const [picking, setPicking] = useState(false);
-  // Adding several projects at once: one editable row per project.
-  const [batch, setBatch] = useState<DeployComponentConfig[] | null>(null);
+  // Projects picked in Browse…: their tags are read and each tag prefix becomes a row, so a repo
+  // holding several components (host-v…, editor-v…) gives one row per component.
+  const [batch, setBatch] = useState<string[] | null>(null);
+  const rc = useRepoComponents(batch ?? [], others, !!settings.value?.hasToken.gitlab);
   const latest = board.value?.deploy.data?.components.find((x) => x.project === c.project && x.tagPrefix === c.tagPrefix)?.latestTag;
   // On a shared repo where every component tags "<name>-v", typing the name fills the prefix.
   const setName = (name: string) => {
@@ -1350,25 +1352,25 @@ function ComponentDialog({ initial, groups, others, onClose, onSave }: { initial
     setC({ ...c, name, tagPrefix: follow ?? c.tagPrefix });
   };
 
-  const rows = batch ?? [c];
-  const names = rows.map((r) => r.name.trim());
-  const dupe = (n: string, i: number) => !!n && (taken.includes(n) || names.indexOf(n) !== i);
+  const dupe = (n: string) => !!n && taken.includes(n);
   // One repo may hold several components, but each needs its own tag prefix there: the same
   // project and prefix would read and create the very same tags. Names the component it clashes with.
-  const clashOf = (r: DeployComponentConfig, i: number): string | null => {
+  const clashOf = (r: DeployComponentConfig): string | null => {
     const key = (x: DeployComponentConfig) => `${x.project.trim()}\n${x.tagPrefix.trim()}`;
     if (!r.project.trim()) return null;
-    const other = others.find((o) => key(o) === key(r)) ?? rows.find((x, j) => j !== i && key(x) === key(r));
+    const other = others.find((o) => key(o) === key(r));
     return other ? other.name || r.project.trim() : null;
   };
   // An empty tag prefix is fine: tags that are just "1.2.3".
-  const valid = rows.length > 0 && rows.every((r, i) => r.name.trim() && r.project.trim() && !/\s/.test(r.tagPrefix.trim()) && !dupe(r.name.trim(), i) && !clashOf(r, i));
-  const save = () => onSave(rows.map((r) => ({ ...r, name: r.name.trim(), project: r.project.trim(), tagPrefix: r.tagPrefix.trim() })));
-  const editRow = (i: number, patch: Partial<DeployComponentConfig>) => setBatch(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const valid = batch
+    ? rc.chosen.length > 0 && rc.clashes.size === 0
+    : !!c.name.trim() && !!c.project.trim() && !/\s/.test(c.tagPrefix.trim()) && !dupe(c.name.trim()) && !clashOf(c);
+  const save = () => onSave(batch ? rc.chosen : [{ ...c, name: c.name.trim(), project: c.project.trim(), tagPrefix: c.tagPrefix.trim() }]);
+  const addLabel = batch ? `Add ${rc.chosen.length || ""} ${rc.chosen.length === 1 ? "component" : "components"}` : "Add component";
 
   return (
     <Dialog
-      title={initial ? `Edit ${initial.name}` : batch ? `Add ${batch.length} components` : "Add component"}
+      title={initial ? `Edit ${initial.name}` : batch ? "Add components" : "Add component"}
       size={batch ? "wide" : undefined}
       onClose={onClose}
       footer={
@@ -1378,7 +1380,7 @@ function ComponentDialog({ initial, groups, others, onClose, onSave }: { initial
             Cancel
           </button>
           <button class="btn sm" disabled={!valid} onClick={save}>
-            {initial ? "Save" : batch ? `Add ${batch.length} components` : "Add component"}
+            {initial ? "Save" : addLabel}
           </button>
         </>
       }
@@ -1386,64 +1388,9 @@ function ComponentDialog({ initial, groups, others, onClose, onSave }: { initial
       {batch ? (
         <>
           <p class="time" style={{ margin: 0 }}>
-            Names come from the project names. Tag prefixes start empty (tags like 1.4.0); fill one in where your tags look like payment-v1.4.0.
+            Each tag prefix found in a repo's tags is a row: a repo with host-v1.2.0 and editor-v0.5.3 tags gives two components. Prefixes that are already a component are shown greyed.
           </p>
-          <table class="t batch-t">
-            <colgroup>
-              <col style={{ width: "38%" }} />
-              <col style={{ width: "28%" }} />
-              <col style={{ width: "28%" }} />
-              <col style={{ width: "6%" }} />
-            </colgroup>
-            <thead>
-              <tr>
-                <th>GitLab project</th>
-                <th>Name</th>
-                <th>Tag prefix</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {batch.map((r, i) => (
-                <tr key={r.project}>
-                  <td>
-                    <span class="comp">
-                      <CompIcon icon={r.icon} color={r.color} size={16} />
-                      <span class="code">{r.project}</span>
-                    </span>
-                  </td>
-                  <td>
-                    <input
-                      class="input"
-                      aria-label={`Name for ${r.project}`}
-                      value={r.name}
-                      style={dupe(r.name.trim(), i) ? { borderColor: "var(--red)" } : undefined}
-                      title={dupe(r.name.trim(), i) ? "Another component already has this name" : undefined}
-                      onInput={(e) => editRow(i, { name: e.currentTarget.value })}
-                    />
-                  </td>
-                  <td>
-                    <input
-                      class="input"
-                      aria-label={`Tag prefix for ${r.project}`}
-                      placeholder="none: 1.2.3"
-                      style={{ fontFamily: "var(--mono)", fontSize: "13px", ...(clashOf(r, i) ? { borderColor: "var(--red)" } : {}) }}
-                      title={clashOf(r, i) ? `${clashOf(r, i)} already uses this prefix on this project` : undefined}
-                      value={r.tagPrefix}
-                      onInput={(e) => editRow(i, { tagPrefix: e.currentTarget.value })}
-                    />
-                  </td>
-                  <td class="r">
-                    <button class="ibtn del" aria-label={`Leave out ${r.project}`} title="Leave out" onClick={() => setBatch(batch.length > 1 ? batch.filter((_, j) => j !== i) : null)}>
-                      <TrashIcon />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {rows.some((r, i) => dupe(r.name.trim(), i)) && <p style={{ color: "#b42318", margin: 0, fontSize: "13px" }}>Names marked in red are already used. Pick another name.</p>}
-          {rows.some((r, i) => clashOf(r, i)) && <p style={{ color: "#b42318", margin: 0, fontSize: "13px" }}>Prefixes marked in red are already used on that project. Give each component of a repo its own prefix.</p>}
+          <RepoComponentTable s={rc} />
           <button class="btn ghost sm" style={{ alignSelf: "flex-start" }} onClick={() => setPicking(true)}>
             Choose projects…
           </button>
@@ -1470,7 +1417,7 @@ function ComponentDialog({ initial, groups, others, onClose, onSave }: { initial
             <div class="field">
               <label for="cd-name">Name</label>
               <input id="cd-name" class="input" placeholder="payment" value={c.name} onInput={(e) => setName(e.currentTarget.value)} />
-              {dupe(c.name.trim(), 0) && <small style={{ color: "#b42318" }}>Another component already has this name</small>}
+              {dupe(c.name.trim()) && <small style={{ color: "#b42318" }}>Another component already has this name</small>}
             </div>
             <div class="field">
               <label for="cd-prefix">Tag prefix</label>
@@ -1485,9 +1432,9 @@ function ComponentDialog({ initial, groups, others, onClose, onSave }: { initial
                   setC({ ...c, tagPrefix: e.currentTarget.value });
                 }}
               />
-              {clashOf(c, 0) ? (
+              {clashOf(c) ? (
                 <small style={{ color: "#b42318" }}>
-                  {clashOf(c, 0)} already uses {c.tagPrefix.trim() ? `prefix ${c.tagPrefix.trim()}` : "no prefix"} on this project. Pick another, e.g. {c.name.trim() || "name"}-v
+                  {clashOf(c)} already uses {c.tagPrefix.trim() ? `prefix ${c.tagPrefix.trim()}` : "no prefix"} on this project. Pick another, e.g. {c.name.trim() || "name"}-v
                 </small>
               ) : (
                 <small>Empty: tags are just numbers, like 1.4.0. Set one if your tags look like payment-v1.4.0</small>
@@ -1532,27 +1479,14 @@ function ComponentDialog({ initial, groups, others, onClose, onSave }: { initial
           title={initial ? "Choose a project" : "Choose projects"}
           multi={!initial}
           usedBy={usedBy}
-          chosen={batch ? batch.map((r) => r.project) : c.project ? [c.project] : []}
+          chosen={batch ?? (c.project ? [c.project] : [])}
           groups={groups}
           onApply={(list) => {
-            if (initial || list.length <= 1) {
-              setBatch(null);
+            if (initial) {
               const project = list[0] ?? c.project;
-              const auto = componentFor(project, 0, taken);
-              const name = c.name || auto.name;
-              const tagPrefix = prefixTouched ? c.tagPrefix : (sharedPrefix(project, name, others) ?? auto.tagPrefix);
-              setC({ ...c, project, name, tagPrefix });
+              setC({ ...c, project });
             } else {
-              // Keep edits made to rows that are still picked.
-              const used = [...taken];
-              setBatch(
-                list.map((p, i) => {
-                  const auto = componentFor(p, i, used);
-                  const r = batch?.find((x) => x.project === p) ?? { ...auto, tagPrefix: sharedPrefix(p, auto.name, others) ?? auto.tagPrefix };
-                  used.push(r.name);
-                  return r;
-                }),
-              );
+              setBatch(list.length ? list : null);
             }
           }}
           onClose={() => setPicking(false)}

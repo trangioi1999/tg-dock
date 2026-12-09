@@ -222,12 +222,19 @@ export function createMock(options: MockOptions = {}): Handler {
     ],
     deploy_detect_prefixes: async ({ projects }) => {
       await sleep(delay);
+      const one = (prefix: string, latest: string, count = 12) => ({ prefix, latest, count });
       return projects.map((project) => {
         const last = project.split("/").pop() ?? project;
-        if (last === "inventory") return { project, prefix: "", latest: "2.14.0" };
-        if (last.includes("worker")) return { project };
+        if (last === "inventory") return { project, prefix: "", latest: "2.14.0", prefixes: [one("", "2.14.0")] };
+        if (last.includes("worker")) return { project, prefixes: [] };
+        // A repo holding several apps, each tagged with its own prefix.
+        if (last === "payment-service") {
+          const prefixes = [one("payment-v", "payment-v0.2.10", 30), one("refund-v", "refund-v1.4.2", 14), one("wallet-v", "wallet-v0.9.0", 6)];
+          return { project, prefix: "payment-v", latest: "payment-v0.2.10", prefixes };
+        }
         const name = last.replace(/[-_](service|svc|app|api)$/i, "");
-        return { project, prefix: `${name}-v`, latest: `${name}-v1.${last.length}.0` };
+        const latest = `${name}-v1.${last.length}.0`;
+        return { project, prefix: `${name}-v`, latest, prefixes: [one(`${name}-v`, latest)] };
       });
     },
     import_taskpilot: async () => {

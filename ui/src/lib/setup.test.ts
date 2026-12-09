@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RepoCandidate } from "../bindings/RepoCandidate";
-import { componentRows, defaultComponentPicks, defaultPicks, mergeFound, prefixLabel, remoteHost, sharedPrefix, suggestGitlab, uniqueProjects } from "./setup";
+import { componentRows, defaultComponentPicks, defaultPicks, mergeFound, nameFromPrefix, prefixLabel, remoteHost, sharedPrefix, suggestGitlab, uniqueProjects } from "./setup";
 
 const repo = (path: string, remote: string | undefined, project: string | undefined, known = false): RepoCandidate => ({ path, remote, project, known });
 
@@ -43,9 +43,9 @@ describe("deploy components from repos", () => {
 
   it("uses the detected prefix, otherwise an empty one", () => {
     const rows = componentRows(["bb/pay-service", "bb/inventory", "bb/pay-api", "bb/worker"], existing, [
-      { project: "bb/inventory", prefix: "", latest: "2.0.0" },
-      { project: "bb/pay-api", prefix: "api-v", latest: "api-v1.0.0" },
-      { project: "bb/worker" },
+      { project: "bb/inventory", prefix: "", latest: "2.0.0", prefixes: [{ prefix: "", latest: "2.0.0", count: 4 }] },
+      { project: "bb/pay-api", prefix: "api-v", latest: "api-v1.0.0", prefixes: [{ prefix: "api-v", latest: "api-v1.0.0", count: 2 }] },
+      { project: "bb/worker", prefixes: [] },
     ]);
     expect(rows.map((r) => [r.component.name, r.component.tagPrefix, r.existing])).toEqual([
       ["pay", "pay-v", true],
@@ -53,7 +53,7 @@ describe("deploy components from repos", () => {
       ["pay-api", "api-v", false], // "pay" is taken
       ["worker", "", false],
     ]);
-    expect([...defaultComponentPicks(rows)]).toEqual(["bb/inventory", "bb/pay-api"]);
+    expect([...defaultComponentPicks(rows)]).toEqual(["bb/inventory\n", "bb/pay-api\napi-v"]);
   });
 
   it("labels an empty prefix", () => {
@@ -75,5 +75,40 @@ describe("several components in one repo", () => {
     expect(sharedPrefix("ocb/bpa/new", "report", others)).toBeNull();
     expect(sharedPrefix("ocb/bpa/design", "report", others)).toBeNull();
     expect(sharedPrefix(mfe, "", others)).toBeNull();
+  });
+});
+
+describe("one repo, several tag prefixes", () => {
+  const mfe = "ocb/bpa/mfe";
+  const comp = (name: string, tagPrefix: string) => ({ name, project: mfe, tagPrefix, icon: null, color: null });
+  const f = (prefix: string, latest: string, count: number) => ({ prefix, latest, count });
+
+  it("names a component after its prefix", () => {
+    expect(["host-v", "release-", "v", "", "app2-"].map(nameFromPrefix)).toEqual(["host", "release", "", "", "app2"]);
+  });
+
+  it("gives one row per prefix, keeps existing ones and ticks only the new ones", () => {
+    const guess = { project: mfe, prefix: "host-v", latest: "host-v1.2.1", prefixes: [f("host-v", "host-v1.2.1", 9), f("editor-v", "editor-v0.5.3", 4), f("report-v", "report-v0.1.0", 1)] };
+    const rows = componentRows([mfe], [comp("host", "host-v")], [guess]);
+    expect(rows.map((r) => [r.component.name, r.component.tagPrefix, r.existing, r.found?.latest])).toEqual([
+      ["host", "host-v", true, "host-v1.2.1"],
+      ["editor", "editor-v", false, "editor-v0.5.3"],
+      ["report", "report-v", false, "report-v0.1.0"],
+    ]);
+    expect([...defaultComponentPicks(rows)]).toEqual([`${mfe}\neditor-v`, `${mfe}\nreport-v`]);
+  });
+
+  it("names a prefix that is already a component name after the repo too", () => {
+    const other = { name: "editor", project: "ocb/other", tagPrefix: "v", icon: null, color: null };
+    const guess = { project: mfe, prefixes: [f("host-v", "host-v1.0.0", 2), f("editor-v", "editor-v1.0.0", 1)] };
+    const rows = componentRows([mfe], [other], [guess]);
+    expect(rows.map((r) => r.component.name)).toEqual(["host", "mfe-editor"]);
+  });
+
+  it("uses the repo's own name when the prefix names a taken component after the repo", () => {
+    const other = { name: "payment", project: "bb/payment/payment-service", tagPrefix: "payment-v", icon: null, color: null };
+    const guess = { project: "bb/payment-service", prefixes: [f("payment-v", "payment-v0.2.0", 3), f("refund-v", "refund-v1.0.0", 1)] };
+    const rows = componentRows(["bb/payment-service"], [other], [guess]);
+    expect(rows.map((r) => r.component.name)).toEqual(["payment-service", "refund"]);
   });
 });

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import { api, asUiError } from "../api";
 import type { DeployComponentConfig } from "../bindings/DeployComponentConfig";
 import type { TagGuess } from "../bindings/TagGuess";
-import { componentRows, defaultComponentPicks, type RepoComponentRow } from "../lib/setup";
+import { componentRows, defaultComponentPicks, rowKey, type RepoComponentRow } from "../lib/setup";
 
 /** "Select all · Clear · 3 of 40 selected", and a filter once the list is long. */
 export function PickTools(props: { total: number; picked: number; onAll: () => void; onNone: () => void; filter?: string; onFilter?: (v: string) => void; children?: preact.ComponentChildren }) {
@@ -31,15 +31,16 @@ export function PickTools(props: { total: number; picked: number; onAll: () => v
 
 export interface RepoComponentsState {
   rows: RepoComponentRow[];
+  /** Row keys (project and prefix). */
   picked: Set<string>;
   setPicked: (s: Set<string>) => void;
-  edit: (project: string, patch: Partial<DeployComponentConfig>) => void;
+  edit: (key: string, patch: Partial<DeployComponentConfig>) => void;
   loading: boolean;
   error: string | null;
   detect: () => void;
   /** Picked new components, with the user's edits. */
   chosen: DeployComponentConfig[];
-  /** Names that clash with another component; saving is blocked while there are any. */
+  /** Row keys whose name, or project and prefix, clash with another component; saving is blocked while there are any. */
   clashes: Set<string>;
 }
 
@@ -71,19 +72,26 @@ export function useRepoComponents(projects: string[], existing: DeployComponentC
   }, [key, canDetect]);
 
   const base = useMemo(() => componentRows(projects, existing, guesses), [key, existing, guesses]);
-  const rows = base.map((r) => (r.existing ? r : { ...r, component: { ...r.component, ...edits[r.component.project] } }));
-  const defaults = guesses ? defaultComponentPicks(base) : loading ? new Set<string>() : new Set(base.filter((r) => !r.existing).map((r) => r.component.project));
+  const rows = base.map((r) => (r.existing ? r : { ...r, component: { ...r.component, ...edits[r.key] } }));
+  const defaults = guesses ? defaultComponentPicks(base) : loading ? new Set<string>() : new Set(base.filter((r) => !r.existing).map((r) => r.key));
   const picked = userPicks ?? defaults;
 
-  const chosen = rows.filter((r) => !r.existing && picked.has(r.component.project)).map((r) => ({ ...r.component, name: r.component.name.trim(), tagPrefix: r.component.tagPrefix.trim() }));
+  const chosenRows = rows.filter((r) => !r.existing && picked.has(r.key)).map((r) => ({ key: r.key, c: { ...r.component, name: r.component.name.trim(), tagPrefix: r.component.tagPrefix.trim() } }));
+  const chosen = chosenRows.map((r) => r.c);
   const names = [...existing.map((c) => c.name), ...chosen.map((c) => c.name)];
-  const clashes = new Set(chosen.filter((c) => !c.name || names.indexOf(c.name) !== names.lastIndexOf(c.name)).map((c) => c.project));
+  // One repo can hold several components, but not two with the same tag prefix: they would read and create the same tags.
+  const tagKeys = [...existing.map((c) => rowKey(c.project, c.tagPrefix)), ...chosen.map((c) => rowKey(c.project, c.tagPrefix))];
+  const clashes = new Set(
+    chosenRows
+      .filter(({ c }) => !c.name || names.indexOf(c.name) !== names.lastIndexOf(c.name) || tagKeys.indexOf(rowKey(c.project, c.tagPrefix)) !== tagKeys.lastIndexOf(rowKey(c.project, c.tagPrefix)))
+      .map((r) => r.key),
+  );
 
   return {
     rows,
     picked,
     setPicked: setUserPicks,
-    edit: (project, patch) => setEdits({ ...edits, [project]: { ...edits[project], ...patch } }),
+    edit: (key, patch) => setEdits({ ...edits, [key]: { ...edits[key], ...patch } }),
     loading,
     error,
     detect: () => void detect(),
@@ -95,10 +103,10 @@ export function useRepoComponents(projects: string[], existing: DeployComponentC
 export function RepoComponentTable({ s }: { s: RepoComponentsState }) {
   const [filter, setFilter] = useState("");
   const addable = s.rows.filter((r) => !r.existing);
-  const shown = s.rows.filter((r) => `${r.component.project} ${r.component.name}`.toLowerCase().includes(filter.toLowerCase()));
-  const toggle = (project: string, on: boolean) => {
+  const shown = s.rows.filter((r) => `${r.component.project} ${r.component.name} ${r.component.tagPrefix}`.toLowerCase().includes(filter.toLowerCase()));
+  const toggle = (key: string, on: boolean) => {
     const n = new Set(s.picked);
-    on ? n.add(project) : n.delete(project);
+    on ? n.add(key) : n.delete(key);
     s.setPicked(n);
   };
   return (
@@ -106,7 +114,7 @@ export function RepoComponentTable({ s }: { s: RepoComponentsState }) {
       <PickTools
         total={addable.length}
         picked={s.picked.size}
-        onAll={() => s.setPicked(new Set(addable.map((r) => r.component.project)))}
+        onAll={() => s.setPicked(new Set(addable.map((r) => r.key)))}
         onNone={() => s.setPicked(new Set())}
         filter={filter}
         onFilter={setFilter}
@@ -133,22 +141,25 @@ export function RepoComponentTable({ s }: { s: RepoComponentsState }) {
             </tr>
           </thead>
           <tbody>
-            {shown.map(({ component: c, guess, existing }) => {
-              const clash = s.clashes.has(c.project);
+            {shown.map(({ key, component: c, guess, found, existing }) => {
+              const clash = s.clashes.has(key);
+              const label = c.tagPrefix ? `${c.name} (${c.tagPrefix})` : c.project;
               return (
-                <tr key={c.project} class={existing ? "taken" : undefined}>
+                <tr key={key} class={existing ? "taken" : undefined}>
                   <td>
-                    <input type="checkbox" aria-label={`Add ${c.project}`} disabled={existing} checked={existing || s.picked.has(c.project)} onChange={(e) => toggle(c.project, e.currentTarget.checked)} />
+                    <input type="checkbox" aria-label={`Add ${label}`} disabled={existing} checked={existing || s.picked.has(key)} onChange={(e) => toggle(key, e.currentTarget.checked)} />
                   </td>
                   <td>
                     <span class="code">{c.project}</span>
                     <small class="rc-note">
                       {existing
-                        ? "Already a component"
+                        ? found
+                          ? `Already a component · latest ${found.latest}`
+                          : "Already a component"
                         : guess?.error
                           ? guess.error
-                          : guess?.latest
-                            ? `Latest ${guess.latest}`
+                          : found
+                            ? `Latest ${found.latest}${found.count > 1 ? ` · ${found.count} tags` : ""}`
                             : guess
                               ? "No version tags yet"
                               : s.loading
@@ -159,23 +170,23 @@ export function RepoComponentTable({ s }: { s: RepoComponentsState }) {
                   <td>
                     <input
                       class="input"
-                      aria-label={`Name for ${c.project}`}
+                      aria-label={`Name for ${label}`}
                       disabled={existing}
                       value={c.name}
                       style={clash ? { borderColor: "var(--red)" } : undefined}
-                      title={clash ? "Another component already has this name" : undefined}
-                      onInput={(e) => s.edit(c.project, { name: e.currentTarget.value })}
+                      title={clash ? "Name or tag prefix already used" : undefined}
+                      onInput={(e) => s.edit(key, { name: e.currentTarget.value })}
                     />
                   </td>
                   <td>
                     <input
                       class="input"
-                      aria-label={`Tag prefix for ${c.project}`}
+                      aria-label={`Tag prefix for ${label}`}
                       disabled={existing}
                       placeholder="none: 1.2.3"
-                      style={{ fontFamily: "var(--mono)", fontSize: "13px" }}
+                      style={{ fontFamily: "var(--mono)", fontSize: "13px", ...(clash ? { borderColor: "var(--red)" } : {}) }}
                       value={c.tagPrefix}
-                      onInput={(e) => s.edit(c.project, { tagPrefix: e.currentTarget.value.trim() })}
+                      onInput={(e) => s.edit(key, { tagPrefix: e.currentTarget.value.trim() })}
                     />
                   </td>
                 </tr>
@@ -184,8 +195,10 @@ export function RepoComponentTable({ s }: { s: RepoComponentsState }) {
           </tbody>
         </table>
       </div>
-      {s.clashes.size > 0 && <p style={{ color: "#b42318", margin: 0, fontSize: "13px" }}>Names marked in red are empty or already used. Pick another name.</p>}
-      <small class="time">Leave the tag prefix empty when the project's tags are just numbers, like 1.4.0.</small>
+      {s.clashes.size > 0 && <p style={{ color: "#b42318", margin: 0, fontSize: "13px" }}>Rows marked in red have an empty or used name, or a tag prefix another component of that repo already has.</p>}
+      <small class="time" style={{ whiteSpace: "normal" }}>
+        A repo whose tags use several prefixes (host-v1.2.0, editor-v0.5.3…) gives one row per prefix, each its own component. Leave the prefix empty when tags are just numbers, like 1.4.0.
+      </small>
     </div>
   );
 }

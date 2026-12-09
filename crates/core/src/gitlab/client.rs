@@ -555,13 +555,14 @@ impl GitLabClient {
         }
     }
 
-    /// The newest tags of a project (one page), to guess its tag prefix.
+    /// The newest tags of a project (up to 3 pages), to find its tag prefixes: a repo with
+    /// several components needs enough tags to see the ones released less often.
     pub async fn recent_tags(
         &self,
         project: &str,
         cancel: &CancellationToken,
     ) -> Result<Vec<Value>, RequestError> {
-        self.tag_pages(project, "", 1, cancel).await
+        self.tag_pages(project, "", 3, cancel).await
     }
 
     async fn tag_pages(
