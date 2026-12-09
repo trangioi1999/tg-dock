@@ -11,4 +11,8 @@ sprints: Array<CrSprint>,
 /**
  * Jira titles or sprints could not be read; the GitLab part is still shown.
  */
-jiraError?: UiError, };
+jiraError?: UiError, 
+/**
+ * Groups or projects that could not be read (one message each); the others still show.
+ */
+gitlabErrors: Array<UiError>, };

@@ -23,6 +23,14 @@ function byCount(items: string[]): string[] {
   return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([x]) => x);
 }
 
+/** Longest leading run of segments every path shares: [a,b,c] and [a,b,d] → "a/b". */
+function commonPath(paths: string[][]): string {
+  if (!paths.length) return "";
+  const out: string[] = [];
+  for (let i = 0; paths.every((p) => i < p.length && p[i] === paths[0][i]); i++) out.push(paths[0][i]);
+  return out.join("/");
+}
+
 /** The host most scanned repos come from: that is the team's GitLab. */
 export function mainHost(found: RepoCandidate[]): string | null {
   return byCount(found.filter((x) => x.project).map((x) => remoteHost(x.remote)).filter((h): h is string => !!h))[0] ?? null;
@@ -32,7 +40,13 @@ export function mainHost(found: RepoCandidate[]): string | null {
 export function suggestGitlab(picked: RepoCandidate[]): { baseUrl: string | null; groups: string[] } {
   const host = mainHost(picked);
   const onHost = picked.filter((x) => x.project && (!host || remoteHost(x.remote) === host));
-  const groups = byCount(onHost.map((x) => x.project!.split("/")[0]).filter((g) => g && !/^\d+$/.test(g)));
+  const tops = byCount(onHost.map((x) => x.project!.split("/")[0]).filter((g) => g && !/^\d+$/.test(g)));
+  // The deepest group all repos under a top-level group share: a top-level group like "ocb" is
+  // often private to the user (GitLab answers 404), while ocb/credit/bpa, the team's own, is not.
+  const groups = tops.map((top) => {
+    const parents = onHost.map((x) => x.project!.split("/").slice(0, -1)).filter((p) => p[0] === top);
+    return commonPath(parents) || top;
+  });
   return { baseUrl: host ? `https://${host}` : null, groups };
 }
 

@@ -162,6 +162,29 @@ pub struct CrData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub jira_error: Option<UiError>,
+    /// Groups or projects that could not be read (one message each); the others still show.
+    #[serde(default)]
+    pub gitlab_errors: Vec<UiError>,
+}
+
+/// Why a group or project of Settings → GitLab could not be read. A 404 on a group usually means
+/// the user is not a member of it (GitLab hides private groups): say so, and point at a subgroup.
+fn source_error(e: &RequestError, id: &str, group: bool, timeout: std::time::Duration) -> UiError {
+    let what = if group { "group" } else { "project" };
+    let mut ui = to_ui_error(e, &format!("GitLab ({what} {id})"), timeout);
+    if e.status() == Some(404) {
+        ui.message = if group {
+            format!(
+                "GitLab không thấy group \"{id}\" (404): sai tên, hoặc bạn không phải thành viên của group này. \
+                 Vào Cài đặt → GitLab → Groups, đổi sang group con mà bạn có quyền xem (ví dụ {id}/<nhóm của bạn>)."
+            )
+        } else {
+            format!(
+                "GitLab không thấy project \"{id}\" (404): sai đường dẫn hoặc bạn không có quyền xem. Kiểm tra Cài đặt → GitLab."
+            )
+        };
+    }
+    ui
 }
 
 /// An MR as read from GitLab, with what the CR rules need beyond [`IndexedMr`].
@@ -503,16 +526,18 @@ pub async fn load_crs(
             .collect()
     };
     let timeout = gitlab.http().timeout();
+    // One group or project that fails (wrong name, no access) does not hide the others.
     let merge_requests = stream::iter(sources)
         .map(|(id, group)| async move {
-            if group {
+            let result = if group {
                 gitlab.group_merge_requests(&id, since, cancel).await
             } else {
                 gitlab.project_merge_requests(&id, since, cancel).await
-            }
+            };
+            (id, group, result)
         })
         .buffered(CONCURRENCY)
-        .collect::<Vec<Result<Vec<Value>, RequestError>>>();
+        .collect::<Vec<_>>();
     // The board's sprints do not depend on the MRs: read them at the same time.
     let board_sprints = async {
         match (options.jira, options.board_id.filter(|b| *b > 0)) {
@@ -523,8 +548,17 @@ pub async fn load_crs(
     let (lists, sprint_list) = tokio::join!(merge_requests, board_sprints);
     let mut seen = HashSet::new();
     let mut mrs = Vec::new();
-    for list in lists {
-        for raw in list? {
+    let mut gitlab_errors = Vec::new();
+    for (id, group, result) in lists {
+        let list = match result {
+            Ok(list) => list,
+            Err(e) if e.is_cancelled() => return Err(e),
+            Err(e) => {
+                gitlab_errors.push(source_error(&e, &id, group, timeout));
+                continue;
+            }
+        };
+        for raw in list {
             let m = CrSourceMr::from_raw(&raw);
             if seen.insert((m.mr.project_id, m.mr.iid)) {
                 mrs.push(m);
@@ -597,5 +631,6 @@ pub async fn load_crs(
         history_days: i64::from(options.history_days),
         sprints,
         jira_error,
+        gitlab_errors,
     })
 }

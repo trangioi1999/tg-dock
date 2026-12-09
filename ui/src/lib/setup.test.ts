@@ -23,8 +23,15 @@ describe("setup from scanned repos", () => {
     repo("~/c/notes", undefined, undefined),
   ];
 
-  it("suggests the main host and its top-level groups, most used first", () => {
+  it("suggests the main host and, per top-level group, the deepest group its repos share", () => {
     expect(suggestGitlab(found)).toEqual({ baseUrl: "https://gl.acme.vn", groups: ["bb", "fe"] });
+    // All repos sit in one subgroup: suggest it, not the (often private) top-level group.
+    const team = [
+      repo("~/c/mfe", "git@gl.acme.vn:ocb/credit/bpa/mfe.git", "ocb/credit/bpa/mfe"),
+      repo("~/c/design", "git@gl.acme.vn:ocb/credit/bpa/design.git", "ocb/credit/bpa/design"),
+      repo("~/c/api", "git@gl.acme.vn:ocb/credit/bpa/be/api.git", "ocb/credit/bpa/be/api"),
+    ];
+    expect(suggestGitlab(team).groups).toEqual(["ocb/credit/bpa"]);
   });
 
   it("ticks repos on the main host, or the known ones when there are any", () => {

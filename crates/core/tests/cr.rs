@@ -193,3 +193,62 @@ fn an_open_release_mr_means_waiting_for_release() {
         Some("Sprint 2")
     );
 }
+
+#[tokio::test]
+async fn a_hidden_group_does_not_hide_the_other_groups() {
+    use std::sync::Arc;
+    use tg_dock_core::cr::{load_crs, CrLoadOptions};
+    use tg_dock_core::gitlab::GitLabClient;
+    use tg_dock_core::http::{FakeTransport, Http, HttpResponse, Method};
+    use tokio_util::sync::CancellationToken;
+
+    let t = Arc::new(
+        FakeTransport::new()
+            // A private group the user is not a member of: GitLab answers 404.
+            .on(Method::Get, "/api/v4/groups/ocb/merge_requests", |_, _| HttpResponse {
+                status: 404,
+                headers: Default::default(),
+                body: r#"{"message":"404 Group Not Found"}"#.into(),
+            })
+            .on(
+                Method::Get,
+                "/api/v4/groups/ocb%2Fbpa/merge_requests",
+                |_, _| {
+                    json!([{
+                        "iid": 7, "project_id": 1, "title": "BB-1 feature",
+                        "references": {"full": "ocb/bpa/mfe!7"},
+                        "source_branch": "feature/BB-2", "target_branch": "cr/BB-1", "state": "opened",
+                        "created_at": "2026-12-01T00:00:00Z", "updated_at": "2026-12-01T00:00:00Z",
+                        "web_url": "https://gl/ocb/bpa/mfe/-/merge_requests/7", "author": {"username": "an"}
+                    }])
+                },
+            ),
+    );
+    let client = GitLabClient::new(Http::new(t.clone()), "https://gl.test", "t");
+    let groups = ["ocb".to_string(), "ocb/bpa".to_string()];
+    let options = CrLoadOptions {
+        group_ids: &groups,
+        project_ids: &[],
+        jira: None,
+        board_id: None,
+        jira_base_url: "",
+        now: chrono::Utc::now(),
+        history_days: 90,
+    };
+    let data = load_crs(&client, &options, &CancellationToken::new())
+        .await
+        .unwrap();
+    assert_eq!(
+        data.items
+            .iter()
+            .map(|c| c.key.as_str())
+            .collect::<Vec<_>>(),
+        ["BB-1"]
+    );
+    assert_eq!(data.gitlab_errors.len(), 1);
+    let msg = &data.gitlab_errors[0].message;
+    assert!(
+        msg.contains("\"ocb\"") && msg.contains("thành viên"),
+        "{msg}"
+    );
+}

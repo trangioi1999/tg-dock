@@ -76,6 +76,14 @@ function CrBody({ data }: { data: CrData }) {
   ];
   return (
     <>
+      {(data.gitlabErrors ?? []).length > 0 && (
+        <div class="card" style={{ padding: "12px 16px", color: "#93550a", background: "var(--amber-soft)", display: "flex", flexDirection: "column", gap: "4px" }}>
+          {data.gitlabErrors.map((e, i) => (
+            <span key={i}>{e.message}</span>
+          ))}
+          <span>CRs from the other groups and projects still show.</span>
+        </div>
+      )}
       {data.jiraError && (
         <div class="card" style={{ padding: "12px 16px", color: "#93550a", background: "var(--amber-soft)" }}>
           Jira: {data.jiraError.message} CRs still show from GitLab, without titles or sprint names.
