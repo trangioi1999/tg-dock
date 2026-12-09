@@ -349,6 +349,29 @@ impl GitLabClient {
         .await
     }
 
+    /// The newest notes (comments and system notes) of an MR, one page.
+    pub async fn recent_notes(
+        &self,
+        project_id: u64,
+        iid: u64,
+        per_page: u32,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<Value>, RequestError> {
+        let params = vec![
+            p("sort", "desc"),
+            p("order_by", "created_at"),
+            p("per_page", per_page),
+        ];
+        Ok(list(
+            self.get(
+                &format!("/projects/{project_id}/merge_requests/{iid}/notes"),
+                &params,
+                cancel,
+            )
+            .await?,
+        ))
+    }
+
     /// Changed files (GitLab ≥ 15.7: `/diffs`, paginated).
     pub async fn mr_diffs(
         &self,
@@ -577,6 +600,33 @@ impl GitLabClient {
             cancel,
         )
         .await
+    }
+
+    /// Branches whose history contains `sha` (GET …/repository/commits/:sha/refs?type=branch).
+    pub async fn commit_branches(
+        &self,
+        project: &str,
+        sha: &str,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<String>, RequestError> {
+        let raw = self
+            .get(
+                &format!(
+                    "/projects/{}/repository/commits/{}/refs",
+                    encode_project(project),
+                    encode_component(sha)
+                ),
+                &[
+                    ("type", Some("branch".to_string())),
+                    ("per_page", Some("100".to_string())),
+                ],
+                cancel,
+            )
+            .await?;
+        Ok(list(raw)
+            .iter()
+            .filter_map(|r| r.get("name").and_then(Value::as_str).map(str::to_string))
+            .collect())
     }
 
     pub async fn pipelines_for_ref(

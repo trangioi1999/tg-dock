@@ -333,11 +333,14 @@ pub fn on_board_event(app: &AppHandle, change: &SourceChange) {
         return;
     };
     if change.state.status == SourceStatus::Ready {
-        let cfg = state.config().notify;
+        let config = state.config();
+        let cfg = config.notify;
         let notices = {
             let mut notifier = system.notifier.lock().expect("notifier");
             match &change.state.data {
-                Some(SourceData::Mr(lists)) => notifier.on_mr(lists, &cfg),
+                Some(SourceData::Mr(lists)) => {
+                    notifier.on_mr(lists, &cfg, &config.review.linearb_bot)
+                }
                 Some(SourceData::Linearb(data)) => notifier.on_linearb(data, &cfg),
                 _ => Vec::new(),
             }

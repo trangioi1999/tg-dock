@@ -5,7 +5,7 @@
 
 import { Fragment } from "preact";
 import { signal } from "@preact/signals";
-import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api, asUiError } from "../api";
 import type { BatchTagPlan } from "../bindings/BatchTagPlan";
 import type { Bump } from "../bindings/Bump";
@@ -16,13 +16,32 @@ import type { DeployStage } from "../bindings/DeployStage";
 import type { PipelineStatus } from "../bindings/PipelineStatus";
 import type { TagResult } from "../bindings/TagResult";
 import type { TagWatch } from "../bindings/TagWatch";
+import type { VersionTag } from "../bindings/VersionTag";
 import { EmptyBox, SourceView, copyText, goSettings, openExternal, useFocusRequest, usePersistentState } from "../components/common";
 import { Dialog, Page, Segmented } from "../components/layout";
 import { CompIcon } from "../components/CompIcon";
 import { Glyph } from "../components/sprite";
 import { on } from "../events";
-import { clockTime } from "../lib/format";
-import { actionLabel, aheadOf, applyFilter, canTag, hasNew, filterCounts, groupsOf, keepSelectable, nextAction, flowStages, jobElapsed, nextTag, pipelineLine, pipelineTone, quickPicks, tagVersion, type DeployFilter } from "../lib/deploy";
+import { clockTime, relativeTime } from "../lib/format";
+import {
+  actionLabel,
+  aheadOf,
+  applyFilter,
+  canTag,
+  hasNew,
+  filterCounts,
+  groupsOf,
+  keepSelectable,
+  nextAction,
+  flowStages,
+  jobElapsed,
+  nextTag,
+  pipelineLine,
+  pipelineTone,
+  quickPicks,
+  tagLabel,
+  type DeployFilter,
+} from "../lib/deploy";
 import { board, refresh, settings, toast } from "../store";
 
 function reload() {
@@ -85,9 +104,13 @@ function DeployBody({ list, branches, branch, onBranch }: { list: DeployComponen
   const [filter, setFilter] = usePersistentState<DeployFilter>("deploy.filter", "all");
   const [query, setQuery] = useState("");
   const [picked, setPicked] = usePersistentState<string[]>("deploy.selected", []);
+  const [showPicked, setShowPicked] = useState(false);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [focus, setFocus] = useState<string | null>(null);
-  const [batch, setBatch] = useState<{ planId: string; plan: BatchTagPlan } | null>(null);
+  const [batch, setBatch] = useState<{
+    planId: string;
+    plan: BatchTagPlan;
+  } | null>(null);
   const [results, setResults] = useState<TagResult[] | null>(null);
   const [savePreset, setSavePreset] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -109,7 +132,10 @@ function DeployBody({ list, branches, branch, onBranch }: { list: DeployComponen
   const toggle = (names: string[], on: boolean) => setPicked(on ? [...new Set([...selected, ...names])] : selected.filter((n) => !names.includes(n)));
   const taggableShown = shown.filter((c) => canTag(c, branch)).map((c) => c.name);
   const allOn = taggableShown.length > 0 && taggableShown.every((n) => selected.includes(n));
-  const newTags = selected.map((n) => ({ name: n, tag: nextTag(list.find((c) => c.name === n)!, bump) }));
+  const newTags = selected.map((n) => ({
+    name: n,
+    tag: nextTag(list.find((c) => c.name === n)!, bump),
+  }));
 
   const create = async () => {
     setBusy(true);
@@ -156,7 +182,15 @@ function DeployBody({ list, branches, branch, onBranch }: { list: DeployComponen
 
   return (
     <>
-      <div class="card enter" style={{ padding: "16px", display: "flex", flexDirection: "column", gap: "12px" }}>
+      <div
+        class="card enter"
+        style={{
+          padding: "16px",
+          display: "flex",
+          flexDirection: "column",
+          gap: "12px",
+        }}
+      >
         <div class="filters">
           <label class="search" style={{ width: "260px", height: "36px" }}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -175,7 +209,13 @@ function DeployBody({ list, branches, branch, onBranch }: { list: DeployComponen
           ))}
           <span style={{ flex: 1 }} />
           {branches.length > 1 && (
-            <span style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
+            <span
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "8px",
+              }}
+            >
               <span class="time">From branch</span>
               <Segmented<string> label="From branch" value={branch} onChange={onBranch} options={branches.map((b) => ({ id: b, label: b }))} />
             </span>
@@ -261,11 +301,11 @@ function DeployBody({ list, branches, branch, onBranch }: { list: DeployComponen
 
       {selected.length > 0 && (
         <div class="bar-float" role="region" aria-label="Selected components">
-          <b>{selected.length} selected</b>
-          <span class="time">
-            {newTags.map((t) => `${t.name} ${tagVersion(t.tag)}`).join(" · ")} · from {branch}
+          <b style={{ whiteSpace: "nowrap" }}>{selected.length} selected</b>
+          <SelectedChips tags={newTags} onRemove={(n) => toggle([n], false)} onMore={() => setShowPicked(true)} />
+          <span class="time" style={{ whiteSpace: "nowrap" }}>
+            from {branch}
           </span>
-          <span style={{ flex: 1 }} />
           <button class="btn ghost sm" onClick={() => setPicked([])}>
             Clear
           </button>
@@ -281,6 +321,14 @@ function DeployBody({ list, branches, branch, onBranch }: { list: DeployComponen
       {batch && <BatchDialog batch={batch} redeploy={list.filter((c) => !hasNew(c, batch.plan.branch)).map((c) => c.name)} busy={busy} onClose={() => setBatch(null)} onConfirm={runBatch} />}
       {results && <ResultsDialog results={results} watches={watches} onClose={() => setResults(null)} />}
       {savePreset && <SavePresetDialog names={selected} onClose={() => setSavePreset(false)} />}
+      {showPicked && selected.length > 0 && (
+        <PickedDialog
+          rows={newTags.map((t) => ({ ...t, current: list.find((c) => c.name === t.name)?.latestTag, ahead: aheadOf(list.find((c) => c.name === t.name)!, branch) }))}
+          branch={branch}
+          onRemove={(n) => toggle([n], false)}
+          onClose={() => setShowPicked(false)}
+        />
+      )}
     </>
   );
 }
@@ -360,6 +408,7 @@ function ComponentRow(props: { c: DeployComponent; branch: string; bump: Bump; s
   const head = c.branches.find((b) => b.name === branch);
   const action = nextAction(c.stages);
   const [running, setRunning] = useState(false);
+  const [redeploy, setRedeploy] = useState(false);
   // Nothing new: the next tag only shows once picked, as a redeploy of the same commit.
   const next = taggable && ((n ?? 0) > 0 || props.selected) ? nextTag(c, props.bump) : undefined;
 
@@ -381,7 +430,14 @@ function ComponentRow(props: { c: DeployComponent; branch: string; bump: Bump; s
     <div id={`dep-${c.name}`} class={`dgrp ${props.open ? "open" : ""}`} style={props.focused ? { boxShadow: "inset 3px 0 0 var(--blue)" } : undefined}>
       <div class="drow">
         <span>
-          <input type="checkbox" aria-label={`Select ${c.name}`} checked={props.selected} disabled={!taggable} title={taggable ? ((n ?? 0) > 0 ? undefined : "No new commits: tagging redeploys the same commit") : c.error ? c.error.message : `${branch} doesn't exist in this project`} onChange={props.onToggle} />
+          <input
+            type="checkbox"
+            aria-label={`Select ${c.name}`}
+            checked={props.selected}
+            disabled={!taggable}
+            title={taggable ? ((n ?? 0) > 0 ? undefined : "No new commits: tagging redeploys the same commit") : c.error ? c.error.message : `${branch} doesn't exist in this project`}
+            onChange={props.onToggle}
+          />
         </span>
         <span class="comp">
           <CompIcon icon={c.icon} color={c.color} />
@@ -395,7 +451,7 @@ function ComponentRow(props: { c: DeployComponent; branch: string; bump: Bump; s
           {next && (
             <>
               {" → "}
-              <TagChip tag={next} label={tagVersion(next)} isNew />
+              <TagChip tag={next} isNew />
             </>
           )}
         </span>
@@ -424,11 +480,18 @@ function ComponentRow(props: { c: DeployComponent; branch: string; bump: Bump; s
             </span>
           )}
           {c.stages?.length ? <StageFlow stages={c.stages} /> : null}
-          <span class={`wf-note t-${pipelineTone(c, watch)}`}>
-            {pipelineLine(c, watch)}
-          </span>
+          <span class={`wf-note t-${pipelineTone(c, watch)}`}>{pipelineLine(c, watch)}</span>
         </span>
         <span class="d-act">
+          {c.latestTag && !c.error && (
+            <button class="xp rd-btn" aria-label={`Redeploy an older tag of ${c.name}`} title="Redeploy an older tag to dev / uat…" onClick={() => setRedeploy(true)}>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 2.64-6.36L3 8.3" />
+                <path d="M3 3.5v4.8h4.8" />
+                <path d="M12 7.5V12l3 1.8" />
+              </svg>
+            </button>
+          )}
           {action && (
             <button class={`btn sm ${action.job.action === "retry" ? "danger" : ""}`} disabled={running} onClick={run}>
               {running ? "Starting…" : actionLabel(action)}
@@ -452,6 +515,9 @@ function ComponentRow(props: { c: DeployComponent; branch: string; bump: Bump; s
               {c.latestAt ? ` · tagged ${clockTime(c.latestAt)}` : ""}
             </span>
             <span style={{ flex: 1 }} />
+            <button class="btn ghost sm" onClick={() => setRedeploy(true)}>
+              Redeploy older tag…
+            </button>
             {action?.job.action === "retry" && action.job.url ? (
               <button class="btn ghost sm" onClick={() => openExternal(action.job.url!)}>
                 View log
@@ -472,6 +538,298 @@ function ComponentRow(props: { c: DeployComponent; branch: string; bump: Bump; s
           </div>
         </div>
       ) : null}
+      {redeploy && <RedeployDialog c={c} onClose={() => setRedeploy(false)} />}
+    </div>
+  );
+}
+
+/**
+ * Deploy an earlier tag again: pick one of the component's version tags, then a job of that tag's
+ * pipeline (dev, uat…) to run again. GitLab is checked again and the OS asks before it starts.
+ */
+function RedeployDialog({ c, onClose }: { c: DeployComponent; onClose: () => void }) {
+  const [tags, setTags] = useState<VersionTag[] | null>(null);
+  const [tag, setTag] = useState<string | null>(null);
+  // undefined: loading; null: the tag has no pipeline.
+  const [stages, setStages] = useState<DeployStage[] | null | undefined>(undefined);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<number | null>(null);
+  // The first stage builds and tests; deploying means the later ones (dev, uat…).
+  const [allJobs, setAllJobs] = useState(false);
+  const shown = stages && stages.length > 1 && !allJobs ? stages.slice(1) : stages;
+  const picked = tags?.find((t) => t.tag === tag);
+
+  useEffect(() => {
+    api
+      .deployTags(c.name)
+      .then((list) => {
+        setTags(list);
+        // The tag before the current one is the usual pick (a rollback).
+        setTag((list.find((t) => t.tag !== c.latestTag) ?? list[0])?.tag ?? null);
+      })
+      .catch((e) => setError(asUiError(e).message));
+  }, [c.name]);
+
+  useEffect(() => {
+    if (!tag) return;
+    let live = true;
+    setStages(undefined);
+    api
+      .deployTagStages(c.name, tag)
+      .then((s) => live && setStages(s))
+      .catch((e) => live && (setError(asUiError(e).message), setStages(null)));
+    return () => {
+      live = false;
+    };
+  }, [tag]);
+
+  const run = async (job: DeployJob) => {
+    if (!tag) return;
+    setBusy(job.id);
+    try {
+      const { planId } = await api.deployPlanRedeploy(c.name, tag, job.id);
+      if (await api.deployRunJob(planId)) {
+        toast(`Redeploying ${tag} to ${job.name}`, "ok");
+        onClose();
+      }
+    } catch (e) {
+      toast(asUiError(e).message, "error");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <Dialog
+      title={`Redeploy an older tag · ${c.name}`}
+      size="wide"
+      onClose={onClose}
+      footer={
+        <>
+          <span class="time" style={{ flex: 1 }}>
+            Runs the job of that tag's pipeline again, so the environment goes back to that version. You confirm before it starts.
+          </span>
+          <button class="btn ghost sm" onClick={onClose}>
+            Close
+          </button>
+        </>
+      }
+    >
+      {error && <p style={{ color: "#b42318", margin: "0 0 10px", fontSize: "13px" }}>{error}</p>}
+      <div class="rd-grid">
+        <div class="rd-tags" role="listbox" aria-label="Tags">
+          {tags === null ? (
+            <span class="time">Reading tags…</span>
+          ) : tags.length === 0 ? (
+            <span class="time">No version tags yet.</span>
+          ) : (
+            tags.map((t) => (
+              <button key={t.tag} role="option" aria-selected={t.tag === tag} class={`rd-tag ${t.tag === tag ? "on" : ""}`} onClick={() => setTag(t.tag)}>
+                <span class="rd-tag-t">
+                  <span class="code">{t.tag}</span>
+                  {t.branch && <small>from {t.branch}</small>}
+                </span>
+                {t.tag === c.latestTag && <span class="pill grey">current</span>}
+                <span class="time">{t.at ? relativeTime(t.at) : ""}</span>
+              </button>
+            ))
+          )}
+        </div>
+        <div class="rd-jobs">
+          {picked && <TagOrigin component={c.name} tag={picked} />}
+          {!tag ? null : stages === undefined ? (
+            <span class="time">Reading the pipeline of {tag}…</span>
+          ) : stages === null || stages.length === 0 ? (
+            <span class="time">{tag} has no pipeline to run again.</span>
+          ) : (
+            [
+              ...shown!.map((s) => (
+                <div key={s.name} class="rd-stage">
+                  {s.jobs.map((j) => (
+                    <div key={j.id} class="rd-job">
+                      <span class={`sdot t-${st(j.status)}`} />
+                      <b>{j.name}</b>
+                      <span class="time">{j.rawStatus === "manual" ? "not run yet" : j.rawStatus}</span>
+                      <span style={{ flex: 1 }} />
+                      {j.action && (
+                        <button class="btn ghost sm" disabled={busy !== null} onClick={() => run(j)}>
+                          {busy === j.id ? "Checking…" : j.action === "play" ? `Deploy ${tag} to ${j.name}` : `Redeploy to ${j.name}`}
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )),
+              stages.length > 1 && (
+                <button key="all" class="link-btn" style={{ alignSelf: "flex-start", fontSize: "13px" }} onClick={() => setAllJobs(!allJobs)}>
+                  {allJobs ? `Hide ${stages[0].name} jobs` : `Show all jobs (${stages[0].name} too)`}
+                </button>
+              ),
+            ]
+          )}
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+/**
+ * The new tags of the selection as chips, as many as fit on one line, then "+N" (which, like
+ * clicking the row, opens the full list).
+ */
+function SelectedChips({ tags, onRemove, onMore }: { tags: { name: string; tag: string }[]; onRemove: (name: string) => void; onMore: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState(tags.length);
+  const key = tags.map((t) => t.tag).join(" ");
+  useLayoutEffect(() => {
+    const box = ref.current;
+    if (!box) return;
+    const measure = () => {
+      // Lay out every chip, then keep those that end before the room the "+N" chip needs.
+      const chips = [...box.querySelectorAll<HTMLElement>(".selc:not(.more)")];
+      chips.forEach((c) => (c.style.display = ""));
+      const right = box.getBoundingClientRect().right;
+      let n = chips.findIndex((c, i) => c.getBoundingClientRect().right > right - (i < chips.length - 1 ? 64 : 0));
+      if (n === -1) n = chips.length;
+      chips.forEach((c, i) => (c.style.display = i < n ? "" : "none"));
+      setFit(n);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [key]);
+  const hidden = tags.length - fit;
+  return (
+    <div class="sel-chips" ref={ref}>
+      {tags.map((t) => (
+        <span key={t.name} class="selc" title={`${t.name}: ${t.tag}`}>
+          <span class="code">{tagLabel(t.name, t.tag)}</span>
+          <button class="selx" aria-label={`Unselect ${t.name}`} onClick={() => onRemove(t.name)}>
+            ×
+          </button>
+        </span>
+      ))}
+      {hidden > 0 && (
+        <button class="selc more" onClick={onMore} title="See all selected tags">
+          +{hidden}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Every selected component with its current and new tag; unselect from here too. */
+function PickedDialog({
+  rows,
+  branch,
+  onRemove,
+  onClose,
+}: {
+  rows: { name: string; tag: string; current?: string; ahead?: number }[];
+  branch: string;
+  onRemove: (name: string) => void;
+  onClose: () => void;
+}) {
+  const [filter, setFilter] = useState("");
+  const shown = rows.filter((r) => `${r.name} ${r.tag}`.toLowerCase().includes(filter.toLowerCase()));
+  return (
+    <Dialog
+      title={`${rows.length} selected · new tags from ${branch}`}
+      size="wide"
+      onClose={onClose}
+      footer={
+        <>
+          <span style={{ flex: 1 }} />
+          <button class="btn ghost sm" onClick={() => copyText(rows.map((r) => r.tag).join("\n"))}>
+            Copy all tags
+          </button>
+          <button class="btn sm" onClick={onClose}>
+            Done
+          </button>
+        </>
+      }
+    >
+      {rows.length > 8 && <input class="input" placeholder="Filter…" aria-label="Filter selected" value={filter} onInput={(e) => setFilter(e.currentTarget.value)} style={{ marginBottom: "10px" }} />}
+      <div style={{ maxHeight: "420px", overflow: "auto" }}>
+        <table class="t plan">
+          <thead>
+            <tr>
+              <th>Component</th>
+              <th>Current tag → new tag</th>
+              <th>New commits</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((r) => (
+              <tr key={r.name}>
+                <td>
+                  <b>{r.name}</b>
+                </td>
+                <td class="code tagcell">
+                  <span class="muted">{r.current ?? "—"}</span> → <span style={{ color: "var(--blue-2)" }}>{r.tag}</span>
+                </td>
+                <td>{r.ahead ? `+${r.ahead}` : <span class="muted">none (redeploy)</span>}</td>
+                <td style={{ textAlign: "right" }}>
+                  <button class="icon-del" aria-label={`Remove ${r.name}`} title="Remove from the selection" onClick={() => onRemove(r.name)}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
+                    </svg>
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Dialog>
+  );
+}
+
+/** Where a tag came from: the branch its message names, else the branches holding its commit. */
+function TagOrigin({ component, tag }: { component: string; tag: VersionTag }) {
+  const [branches, setBranches] = useState<string[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setBranches(null);
+    setFailed(false);
+    if (tag.branch || !tag.sha) return;
+    let live = true;
+    api
+      .deployTagBranches(component, tag.sha)
+      .then((b) => live && setBranches(b))
+      .catch(() => live && setFailed(true));
+    return () => {
+      live = false;
+    };
+  }, [tag.tag]);
+  let text: preact.ComponentChildren;
+  if (tag.branch)
+    text = (
+      <>
+        Tagged from <b class="code">{tag.branch}</b>
+      </>
+    );
+  else if (failed) text = "Couldn't read which branches hold this tag.";
+  else if (!branches) text = "Finding the branch…";
+  else if (!branches.length) text = "Its commit is on no branch any more.";
+  else
+    text = (
+      <>
+        Commit is on <b class="code">{branches.slice(0, 3).join(", ")}</b>
+        {branches.length > 3 && <span title={branches.slice(3).join("\n")}> +{branches.length - 3} more</span>}
+      </>
+    );
+  return (
+    <div class="rd-origin">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <circle cx="6" cy="5" r="2" />
+        <circle cx="6" cy="19" r="2" />
+        <circle cx="18" cy="8" r="2" />
+        <path d="M6 7v10M18 10c0 4-6 3-11.5 7" />
+      </svg>
+      <span>{text}</span>
     </div>
   );
 }
@@ -548,7 +906,13 @@ function Canvas({ stages }: { stages: DeployStage[] }) {
     return () => ro.disconnect();
   }, [stages]);
   return (
-    <div class="wfc" ref={ref} style={{ gridTemplateColumns: stages.length > 1 ? `1.25fr repeat(${stages.length - 1}, minmax(0, 1fr))` : "minmax(0, 1fr)" }}>
+    <div
+      class="wfc"
+      ref={ref}
+      style={{
+        gridTemplateColumns: stages.length > 1 ? `1.25fr repeat(${stages.length - 1}, minmax(0, 1fr))` : "minmax(0, 1fr)",
+      }}
+    >
       <svg class="edges" ref={svgRef} aria-hidden="true" />
       {stages.map((s, si) => (
         <div key={s.name} class="wcol">
@@ -559,7 +923,17 @@ function Canvas({ stages }: { stages: DeployStage[] }) {
             return (
               <div key={j.id} class={`jn ${k}`} data-s={k} title={`${j.name}: ${j.rawStatus}`} onClick={() => j.url && openExternal(j.url)} style={{ cursor: j.url ? "pointer" : undefined }}>
                 <span class="ji">
-                  <svg class={k === "run" && !blocked ? "spin" : undefined} width="14" height="14" viewBox="0 0 24 24" fill={k === "manual" ? "currentColor" : "none"} stroke="currentColor" stroke-width={blocked ? 2.4 : 3} stroke-linecap="round" aria-hidden="true">
+                  <svg
+                    class={k === "run" && !blocked ? "spin" : undefined}
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill={k === "manual" ? "currentColor" : "none"}
+                    stroke="currentColor"
+                    stroke-width={blocked ? 2.4 : 3}
+                    stroke-linecap="round"
+                    aria-hidden="true"
+                  >
                     {JOB_ICON[blocked ? "blocked" : k]}
                   </svg>
                 </span>
@@ -683,7 +1057,14 @@ function SavePresetDialog({ names, onClose }: { names: string[]; onClose: () => 
     if (r.errors.length) toast(r.errors[0], "error");
     else {
       toast(`Saved "${name.trim()}"`, "ok");
-      if (settings.value) settings.value = { ...settings.value, config: { ...settings.value.config, deploy: { ...settings.value.config.deploy, presets: next } } };
+      if (settings.value)
+        settings.value = {
+          ...settings.value,
+          config: {
+            ...settings.value.config,
+            deploy: { ...settings.value.config.deploy, presets: next },
+          },
+        };
       onClose();
     }
   };

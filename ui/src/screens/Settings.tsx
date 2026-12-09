@@ -303,7 +303,8 @@ function Panel({ tab, view, d }: { tab: SettingsTab; view: SettingsView; d: Draf
     case "notify":
       return (
         <div class="card">
-          <Toggle k="notify.mrReviewNew" d={d} label="New MR needs your review" />
+          <Toggle k="notify.mrReviewNew" d={d} label="New MR needs your review or is assigned to you" />
+          <Toggle k="notify.mrActivity" d={d} label="Someone approves or comments on your MR" />
           <Toggle k="notify.linearbNew" d={d} label="New LinearB comment on your MR" />
           <Toggle k="notify.agentDone" d={d} label="Agent finished" />
           <Toggle k="notify.tagPipelineFailed" d={d} label="Deploy pipeline failed" />

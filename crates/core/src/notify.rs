@@ -13,7 +13,8 @@ use serde::Serialize;
 use crate::board::BoardState;
 use crate::config::NotifyConfig;
 use crate::models::{
-    LinearbData, MergeRequestLists, PipelineStatus, ReviewRun, RunStatus, StatusCategory, TagWatch,
+    LinearbData, MergeRequestItem, MergeRequestLists, PipelineStatus, ReviewRun, RunStatus,
+    StatusCategory, TagWatch, UserRef,
 };
 
 /// Where a click on a notice or a tray entry leads (payload of `app://navigate`).
@@ -56,10 +57,22 @@ struct MrSeen {
     title: String,
 }
 
+/// What the last load showed of an MR I opened or am assigned to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct MineSeen {
+    approvers: BTreeSet<String>,
+    comments: BTreeSet<u64>,
+    notes_count: u32,
+}
+
 #[derive(Debug, Default)]
 pub struct Notifier {
     /// MRs waiting for my review, by "projectId:iid".
     review: Option<BTreeMap<String, MrSeen>>,
+    /// MRs someone else opened and assigned to me.
+    assigned: Option<BTreeSet<String>>,
+    /// MRs I opened or am assigned to: who approved, which comments by others.
+    mine: Option<BTreeMap<String, MineSeen>>,
     /// Open LinearB thread ids.
     linearb: Option<BTreeSet<String>>,
     /// Run statuses by run id.
@@ -75,9 +88,157 @@ fn files_changed(stat: Option<&str>) -> Option<u32> {
     last.split_whitespace().next()?.parse().ok()
 }
 
+fn names(users: &[&UserRef]) -> String {
+    let mut seen: Vec<&str> = Vec::new();
+    for u in users {
+        let n = if u.name.is_empty() {
+            u.username.as_str()
+        } else {
+            u.name.as_str()
+        };
+        if !seen.contains(&n) {
+            seen.push(n);
+        }
+    }
+    seen.join(", ")
+}
+
 impl Notifier {
-    /// A new MR list: MRs that started waiting for my review.
-    pub fn on_mr(&mut self, lists: &MergeRequestLists, cfg: &NotifyConfig) -> Vec<Notice> {
+    /// A new MR list: MRs that started waiting for my review, MRs newly assigned to me, and
+    /// approvals or comments by others on my MRs. `bot` (LinearB) comments have their own notice.
+    pub fn on_mr(
+        &mut self,
+        lists: &MergeRequestLists,
+        cfg: &NotifyConfig,
+        bot: &str,
+    ) -> Vec<Notice> {
+        let mut out = self.on_review(lists, cfg);
+        out.extend(self.on_assigned(lists, cfg));
+        out.extend(self.on_mine(lists, cfg, bot));
+        out
+    }
+
+    /// MRs someone else opened and assigned to me (an MR I also review is announced as a review).
+    fn on_assigned(&mut self, lists: &MergeRequestLists, cfg: &NotifyConfig) -> Vec<Notice> {
+        let theirs: Vec<&MergeRequestItem> = lists
+            .assigned
+            .iter()
+            .filter(|m| m.author.as_ref().is_some_and(|a| a.username != lists.me))
+            .collect();
+        let next: BTreeSet<String> = theirs.iter().map(|m| key(m.project_id, m.iid)).collect();
+        let prev = self.assigned.replace(next);
+        let Some(prev) = prev else { return Vec::new() };
+        if !cfg.mr_review_new {
+            return Vec::new();
+        }
+        let fresh: Vec<&&MergeRequestItem> = theirs
+            .iter()
+            .filter(|m| !prev.contains(&key(m.project_id, m.iid)))
+            .collect();
+        match fresh.as_slice() {
+            [] => Vec::new(),
+            [one] => vec![Notice {
+                title: format!("MR mới giao cho bạn · !{}", one.iid),
+                body: match &one.author {
+                    Some(a) => format!("{}: {}", names(&[a]), one.title),
+                    None => one.title.clone(),
+                },
+                target: NavTarget::focus("mr", key(one.project_id, one.iid)),
+            }],
+            many => vec![Notice {
+                title: format!("{} MR mới giao cho bạn", many.len()),
+                body: many
+                    .iter()
+                    .map(|m| format!("!{} {}", m.iid, m.title))
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+                target: NavTarget::screen("mr"),
+            }],
+        }
+    }
+
+    /// Someone approved, or commented on, an MR I opened or am assigned to.
+    fn on_mine(&mut self, lists: &MergeRequestLists, cfg: &NotifyConfig, bot: &str) -> Vec<Notice> {
+        let me = lists.me.as_str();
+        let mrs: Vec<&MergeRequestItem> = lists.assigned.iter().chain(&lists.created).collect();
+        let next: BTreeMap<String, MineSeen> = mrs
+            .iter()
+            .map(|m| {
+                (
+                    key(m.project_id, m.iid),
+                    MineSeen {
+                        approvers: m
+                            .approvals
+                            .approved_by
+                            .iter()
+                            .map(|u| u.username.clone())
+                            .collect(),
+                        comments: m.recent_comments.iter().map(|c| c.id).collect(),
+                        notes_count: m.user_notes_count,
+                    },
+                )
+            })
+            .collect();
+        let prev = self.mine.replace(next);
+        let Some(prev) = prev else { return Vec::new() };
+        if !cfg.mr_activity {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        let mut busy_mrs = BTreeSet::new();
+        for m in &mrs {
+            let k = key(m.project_id, m.iid);
+            // An MR seen for the first time does not announce its history.
+            let Some(before) = prev.get(&k) else { continue };
+            let target = NavTarget::focus("mr", k.clone());
+            let approvers: Vec<&UserRef> = m
+                .approvals
+                .approved_by
+                .iter()
+                .filter(|u| u.username != me && !before.approvers.contains(&u.username))
+                .collect();
+            if !approvers.is_empty() {
+                busy_mrs.insert(k.clone());
+                out.push(Notice {
+                    title: format!("{} đã approve · !{}", names(&approvers), m.iid),
+                    body: m.title.clone(),
+                    target: target.clone(),
+                });
+            }
+            // Ids not seen before, capped by how much GitLab's own count grew: a list that
+            // failed to load last time must not replay old comments.
+            let grew = m.user_notes_count.saturating_sub(before.notes_count) as usize;
+            let comments: Vec<&UserRef> = m
+                .recent_comments
+                .iter()
+                .filter(|c| !before.comments.contains(&c.id) && c.author.username != bot)
+                .take(grew)
+                .map(|c| &c.author)
+                .collect();
+            if !comments.is_empty() {
+                busy_mrs.insert(k.clone());
+                out.push(Notice {
+                    title: format!("{} comment mới · !{}", comments.len(), m.iid),
+                    body: format!("{}: {}", names(&comments), m.title),
+                    target,
+                });
+            }
+        }
+        if out.len() > MAX_NOTICES {
+            return vec![Notice {
+                title: format!(
+                    "Có approve và comment mới trên {} MR của bạn",
+                    busy_mrs.len()
+                ),
+                body: "Bấm để xem.".into(),
+                target: NavTarget::screen("mr"),
+            }];
+        }
+        out
+    }
+
+    /// MRs that started waiting for my review.
+    fn on_review(&mut self, lists: &MergeRequestLists, cfg: &NotifyConfig) -> Vec<Notice> {
         let next: BTreeMap<String, MrSeen> = lists
             .review
             .iter()

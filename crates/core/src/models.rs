@@ -322,6 +322,23 @@ pub struct MergeRequestItem {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub author: Option<UserRef>,
+    /// Comments (not system notes) on the MR, as GitLab counts them.
+    #[serde(default)]
+    pub user_notes_count: u32,
+    /// Latest comments by other people on an MR I opened or am assigned to, newest first
+    /// (empty on MRs I only review). Background notices diff these between loads.
+    #[serde(default)]
+    pub recent_comments: Vec<NoteRef>,
+}
+
+/// One comment on an MR, as much as a notice needs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct NoteRef {
+    #[ts(type = "number")]
+    pub id: u64,
+    pub author: UserRef,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -1029,6 +1046,28 @@ pub struct JobPlan {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub commit_title: Option<String>,
+    /// Running a job of a chosen (usually older) tag again: always asks before it starts.
+    #[serde(default)]
+    pub redeploy: bool,
+}
+
+/// A version tag of a component, for "Redeploy an older tag".
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct VersionTag {
+    pub tag: String,
+    /// Commit the tag points at.
+    pub sha: String,
+    /// Branch the tag was made from, when its message says so ("Deploy x from develop", as
+    /// TG Dock writes it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub branch: Option<String>,
+    /// ISO 8601 of the tag's commit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub at: Option<String>,
 }
 
 // ---------------------------------------------------------------------------

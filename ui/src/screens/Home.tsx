@@ -25,14 +25,15 @@ export function greeting(hour: number): string {
 }
 
 /** My given name (the last word of my GitLab name), found on any MR I appear in. */
-export function myFirstName(b: BoardState | null): string | undefined {
+/** How the greeting names me: my full GitLab name, else my GitLab username (account). */
+export function myDisplayName(b: BoardState | null): string | undefined {
   const lists = b?.mr.data;
   if (!lists) return undefined;
   for (const m of [...lists.review, ...lists.assigned, ...lists.created]) {
     const me = [m.author, ...m.reviewers].find((u) => u?.username === lists.me);
-    if (me?.name) return me.name.trim().split(/\s+/).pop();
+    if (me?.name?.trim()) return me.name.trim().replace(/\s+/g, " ");
   }
-  return undefined;
+  return lists.me || undefined;
 }
 
 const RANK = { overdue: 0, today: 1 } as const;
@@ -94,7 +95,7 @@ export function Home() {
   const b = board.value;
   const now = new Date();
   const today = todayKey(now);
-  const name = myFirstName(b);
+  const name = myDisplayName(b);
   const report = b?.sprint.data ?? undefined;
 
   const tasks = todayTasks(b, today);

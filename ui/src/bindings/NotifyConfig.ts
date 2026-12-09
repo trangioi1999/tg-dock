@@ -10,6 +10,10 @@ tagPipelineSuccess: boolean,
  */
 tagPipelineManual: boolean, 
 /**
- * A new MR waits for my review.
+ * A new MR waits for my review, or someone assigned me an MR they opened.
  */
-mrReviewNew: boolean, };
+mrReviewNew: boolean, 
+/**
+ * Someone approved or commented on an MR I opened or am assigned to.
+ */
+mrActivity: boolean, };

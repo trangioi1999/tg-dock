@@ -16,6 +16,14 @@ describe("mr helpers", () => {
     expect(roleText(lists.created[0], "created")).toBe("Created by you, reviewers: Quang Huy");
   });
 
+  it("does not call an MR approved when no approval is required and nobody approved", () => {
+    // GitLab Free: no rule, so `left` is 0 without any approval.
+    const free = { ...lists.created[0], reviewers: [], approvals: { approvedBy: [], left: 0 } };
+    expect(waitingFor(free, "created")).toEqual({ text: "No reviewer", tone: "warn" });
+    const someone = { ...free, approvals: { approvedBy: [{ username: "lan", name: "Lan" }], left: 0 } };
+    expect(waitingFor(someone, "created")).toEqual({ text: "Approved", tone: "ok" });
+  });
+
   it("turns GitLab hunks into a parsed file", () => {
     const f = fileDiff({ oldPath: "a.ts", newPath: "a.ts", newFile: false, renamedFile: false, deletedFile: false, diff: "@@ -1,2 +1,2 @@\n-old\n+new\n same\n", additions: 1, deletions: 1, tooLarge: false, collapsed: false });
     expect(f?.status).toBe("modified");

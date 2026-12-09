@@ -90,6 +90,8 @@ function mr(iid: number, title: string, extra: Partial<MergeRequestItem>): Merge
     linearbOpen: 0,
     headSha: `a1c9e2f${iid}`,
     author: user("tgioi", "Trần Giỏi"),
+    userNotesCount: 0,
+    recentComments: [],
     ...extra,
   };
 }
@@ -325,7 +327,7 @@ export function config(): Config {
     },
     ui: { theme: "system" },
     system: { tray: true, launchAtLogin: false, pollMinutes: 10 },
-    notify: { linearbNew: true, agentDone: true, tagPipelineFailed: true, tagPipelineSuccess: true, tagPipelineManual: true, mrReviewNew: true },
+    notify: { linearbNew: true, agentDone: true, tagPipelineFailed: true, tagPipelineSuccess: true, tagPipelineManual: true, mrReviewNew: true, mrActivity: true },
   };
 }
 

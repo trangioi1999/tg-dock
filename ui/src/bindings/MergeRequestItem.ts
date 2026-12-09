@@ -3,6 +3,7 @@ import type { Approvals } from "./Approvals";
 import type { DiffStat } from "./DiffStat";
 import type { GitLabSource } from "./GitLabSource";
 import type { MrRole } from "./MrRole";
+import type { NoteRef } from "./NoteRef";
 import type { PipelineRef } from "./PipelineRef";
 import type { UserRef } from "./UserRef";
 
@@ -26,4 +27,13 @@ linearbOpen: number, headSha: string,
 /**
  * Present once the detail has been loaded.
  */
-changes?: DiffStat, author?: UserRef, };
+changes?: DiffStat, author?: UserRef, 
+/**
+ * Comments (not system notes) on the MR, as GitLab counts them.
+ */
+userNotesCount: number, 
+/**
+ * Latest comments by other people on an MR I opened or am assigned to, newest first
+ * (empty on MRs I only review). Background notices diff these between loads.
+ */
+recentComments: Array<NoteRef>, };

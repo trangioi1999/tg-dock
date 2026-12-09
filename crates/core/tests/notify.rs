@@ -41,7 +41,9 @@ fn run(id: &str, status: &str) -> ReviewRun {
 #[test]
 fn first_load_sets_the_baseline_only() {
     let mut n = Notifier::default();
-    assert!(n.on_mr(&lists(vec![mr(1, false)]), &cfg()).is_empty());
+    assert!(n
+        .on_mr(&lists(vec![mr(1, false)]), &cfg(), "linearb")
+        .is_empty());
     assert!(n.on_linearb(&linearb(&[(1, &["a"])]), &cfg()).is_empty());
     assert!(n.on_runs(&[run("r", "coding")], &cfg()).is_empty());
 }
@@ -49,20 +51,142 @@ fn first_load_sets_the_baseline_only() {
 #[test]
 fn new_mrs_to_review_are_announced_once() {
     let mut n = Notifier::default();
-    n.on_mr(&lists(vec![mr(1, false)]), &cfg());
+    n.on_mr(&lists(vec![mr(1, false)]), &cfg(), "linearb");
     let out = n.on_mr(
         &lists(vec![mr(1, false), mr(2, false), mr(3, true)]),
         &cfg(),
+        "linearb",
     );
     assert_eq!(out.len(), 1);
     assert_eq!(out[0].title, "MR mới cần bạn review · !2");
     assert_eq!(out[0].target, NavTarget::focus("mr", "7:2"));
     assert!(n
-        .on_mr(&lists(vec![mr(1, false), mr(2, false)]), &cfg())
+        .on_mr(&lists(vec![mr(1, false), mr(2, false)]), &cfg(), "linearb")
         .is_empty());
-    let out = n.on_mr(&lists(vec![mr(4, false), mr(5, false)]), &cfg());
+    let out = n.on_mr(&lists(vec![mr(4, false), mr(5, false)]), &cfg(), "linearb");
     assert_eq!(out[0].title, "2 MR mới cần bạn review");
     assert_eq!(out[0].target, NavTarget::screen("mr"));
+}
+
+fn user(u: &str) -> Value {
+    json!({"username": u, "name": format!("Name {u}")})
+}
+
+/// An MR I opened (`author` "me") or that `author` opened and assigned to me.
+fn mine(iid: u64, author: &str, approvers: &[&str], comments: &[(u64, &str)], notes: u32) -> Value {
+    let role = if author == "me" { "author" } else { "assignee" };
+    json!({"source": "gitlab", "id": iid, "iid": iid, "projectId": 7, "reference": format!("g/p!{iid}"), "title": format!("MR {iid}"), "draft": false, "sourceBranch": "f", "targetBranch": "develop", "roles": [role], "updatedAt": "2026-12-07T00:00:00Z", "url": "u", "author": user(author),
+        "approvals": {"approvedBy": approvers.iter().map(|a| user(a)).collect::<Vec<_>>()},
+        "userNotesCount": notes,
+        "recentComments": comments.iter().map(|(id, a)| json!({"id": id, "author": user(a)})).collect::<Vec<_>>()})
+}
+
+fn my_lists(assigned: Vec<Value>, created: Vec<Value>) -> MergeRequestLists {
+    serde_json::from_value(
+        json!({"review": [], "assigned": assigned, "created": created, "me": "me"}),
+    )
+    .unwrap()
+}
+
+#[test]
+fn mrs_assigned_to_me_by_others_are_announced() {
+    let mut n = Notifier::default();
+    assert!(n
+        .on_mr(&my_lists(vec![], vec![]), &cfg(), "linearb")
+        .is_empty());
+    let out = n.on_mr(
+        &my_lists(
+            vec![mine(9, "an", &[], &[], 0), mine(10, "me", &[], &[], 0)],
+            vec![],
+        ),
+        &cfg(),
+        "linearb",
+    );
+    assert_eq!(out.len(), 1);
+    assert_eq!(out[0].title, "MR mới giao cho bạn · !9");
+    assert_eq!(out[0].body, "Name an: MR 9");
+    assert_eq!(out[0].target, NavTarget::focus("mr", "7:9"));
+}
+
+#[test]
+fn approvals_and_comments_on_my_mrs_are_announced() {
+    let mut n = Notifier::default();
+    n.on_mr(
+        &my_lists(vec![], vec![mine(1, "me", &[], &[(5, "an")], 1)]),
+        &cfg(),
+        "linearb",
+    );
+    let out = n.on_mr(
+        &my_lists(
+            vec![],
+            // bob approves; bob and the LinearB bot comment; I reply myself (count, no entry).
+            vec![mine(
+                1,
+                "me",
+                &["bob"],
+                &[(9, "linearb"), (8, "bob"), (5, "an")],
+                4,
+            )],
+        ),
+        &cfg(),
+        "linearb",
+    );
+    let titles: Vec<&str> = out.iter().map(|n| n.title.as_str()).collect();
+    assert_eq!(titles, ["Name bob đã approve · !1", "1 comment mới · !1"]);
+    assert_eq!(out[1].body, "Name bob: MR 1");
+    // Nothing new: nothing announced.
+    assert!(n
+        .on_mr(
+            &my_lists(
+                vec![],
+                vec![mine(
+                    1,
+                    "me",
+                    &["bob"],
+                    &[(9, "linearb"), (8, "bob"), (5, "an")],
+                    4
+                )]
+            ),
+            &cfg(),
+            "linearb"
+        )
+        .is_empty());
+}
+
+#[test]
+fn comments_that_failed_to_load_are_not_replayed() {
+    let mut n = Notifier::default();
+    // Last load could not read the comments: the count is known, the list is empty.
+    n.on_mr(
+        &my_lists(vec![], vec![mine(1, "me", &[], &[], 2)]),
+        &cfg(),
+        "linearb",
+    );
+    let out = n.on_mr(
+        &my_lists(vec![], vec![mine(1, "me", &[], &[(2, "an"), (1, "an")], 2)]),
+        &cfg(),
+        "linearb",
+    );
+    assert!(out.is_empty());
+}
+
+#[test]
+fn activity_notices_follow_their_toggle() {
+    let mut off = cfg();
+    off.mr_activity = false;
+    let mut n = Notifier::default();
+    n.on_mr(
+        &my_lists(vec![], vec![mine(1, "me", &[], &[], 0)]),
+        &off,
+        "linearb",
+    );
+    assert!(n
+        .on_mr(
+            &my_lists(vec![], vec![mine(1, "me", &["bob"], &[(3, "bob")], 1)]),
+            &off,
+            "linearb"
+        )
+        .is_empty());
 }
 
 #[test]

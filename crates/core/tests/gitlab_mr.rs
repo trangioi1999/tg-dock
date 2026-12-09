@@ -197,6 +197,67 @@ async fn loads_three_lists_with_approvals_and_survives_an_approval_error() {
     assert!(!lists.created[0].approved_by_me);
 }
 
+#[test]
+fn comments_by_others_skip_system_notes_and_mine() {
+    let notes = json!([
+        {"id": 9, "body": "approved this merge request", "system": true, "author": {"username": "lan", "name": "Lan"}},
+        {"id": 8, "body": "done", "system": false, "author": {"username": "me", "name": "Me"}},
+        {"id": 7, "body": "why?", "system": false, "author": {"username": "lan", "name": "Lan"}}
+    ]);
+    let got = comments_by_others(notes.as_array().unwrap(), "me");
+    assert_eq!(got.len(), 1);
+    assert_eq!((got[0].id, got[0].author.username.as_str()), (7, "lan"));
+}
+
+#[tokio::test]
+async fn reads_comments_only_on_my_mrs_that_have_some() {
+    let with_notes = |iid: u64, n: u32| {
+        let mut v = mr(1, iid, "2026-10-01T00:00:00Z");
+        v["user_notes_count"] = json!(n);
+        v
+    };
+    let (a, b, c) = (with_notes(1, 3), with_notes(2, 3), with_notes(3, 0));
+    let t = Arc::new(
+        FakeTransport::new()
+            .on(Method::Get, "/api/v4/user", |_, _| json!({"username": "me"}))
+            .route(
+                |u, _| u.path() == "/api/v4/merge_requests" && scope(u).as_deref() == Some("all"),
+                move |_, _| json!([a.clone()]),
+            )
+            .route(
+                |u, _| u.path() == "/api/v4/merge_requests" && scope(u).as_deref() == Some("assigned_to_me"),
+                |_, _| json!([]),
+            )
+            .route(
+                |u, _| u.path() == "/api/v4/merge_requests" && scope(u).as_deref() == Some("created_by_me"),
+                move |_, _| json!([b.clone(), c.clone()]),
+            )
+            .route(|u, _| u.path().ends_with("/approvals"), |_, _| approvals(&[]))
+            .on(Method::Get, "/api/v4/projects/1/merge_requests/2/notes", |u, _| {
+                assert_eq!(query(u, "sort").as_deref(), Some("desc"));
+                json!([{"id": 5, "system": false, "author": {"username": "lan", "name": "Lan"}}])
+            }),
+    );
+    let lists = load_merge_requests(&client(&t), &CancellationToken::new(), None)
+        .await
+        .unwrap();
+    // !1 I only review and !3 has no comments: neither asks for notes.
+    let notes: Vec<String> = t
+        .call_urls()
+        .iter()
+        .map(|u| u.path().to_string())
+        .filter(|p| p.ends_with("/notes"))
+        .collect();
+    assert_eq!(notes, vec!["/api/v4/projects/1/merge_requests/2/notes"]);
+    let created: Vec<(u64, usize)> = lists
+        .created
+        .iter()
+        .map(|m| (m.iid, m.recent_comments.len()))
+        .collect();
+    assert_eq!(created, vec![(2, 1), (3, 0)]);
+    assert_eq!(lists.created[0].user_notes_count, 3);
+}
+
 fn detail_routes(diffs_404: bool) -> FakeTransport {
     let t = FakeTransport::new()
         .on(Method::Get, "/api/v4/projects/1/merge_requests/7", |_, _| {
@@ -371,7 +432,11 @@ async fn merge_refusals_say_why() {
         let c = client(&t);
         let ui = merge_ui_error(&c.merge(1, 7, "s", false, true).await.unwrap_err(), &c);
         assert_eq!(ui.kind, kind, "status {status}");
-        assert!(ui.message.starts_with(starts), "status {status}: {}", ui.message);
+        assert!(
+            ui.message.starts_with(starts),
+            "status {status}: {}",
+            ui.message
+        );
         // Writes are never retried.
         assert_eq!(t.calls().len(), 1);
     }

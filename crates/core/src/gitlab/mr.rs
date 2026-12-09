@@ -12,10 +12,12 @@ use super::GitLabClient;
 use crate::http::{to_ui_error, Log, RequestError};
 use crate::models::{
     Approvals, DiffStat, MergeRequestItem, MergeRequestLists, MrDetail, MrDiscussion, MrFile,
-    MrNote, MrRole, UiError, UiErrorKind,
+    MrNote, MrRole, NoteRef, UiError, UiErrorKind,
 };
 
 pub const APPROVAL_CONCURRENCY: usize = 8;
+/// Notes read per MR of mine, to tell new comments from others apart.
+pub const RECENT_NOTES: u32 = 20;
 /// Files shown per MR.
 pub const MAX_FILES: usize = 200;
 /// Diff text shown per file.
@@ -110,6 +112,29 @@ fn apply_approvals(mr: &mut MergeRequestItem, approvals: Approvals, me: &str) {
     mr.approvals = approvals;
 }
 
+/// Comments by someone other than `me`, newest first; system notes ("approved", "added 1
+/// commit") are left out.
+pub fn comments_by_others(notes: &[Value], me: &str) -> Vec<NoteRef> {
+    notes
+        .iter()
+        .filter(|n| flag(n, "system") != Some(true))
+        .filter_map(|n| {
+            let author = n.get("author").filter(|a| a.is_object()).map(map_user)?;
+            (author.username != me).then(|| NoteRef {
+                id: uint(n, "id"),
+                author,
+            })
+        })
+        .collect()
+}
+
+/// An MR whose comments matter to me: I opened it or it is assigned to me.
+fn is_mine(mr: &MergeRequestItem) -> bool {
+    mr.roles
+        .iter()
+        .any(|r| matches!(r, MrRole::Author | MrRole::Assignee))
+}
+
 /// Load the three lists, then approvals for each MR (at most 4 at a time; a failure keeps the MR
 /// without approval info).
 pub async fn load_merge_requests(
@@ -136,22 +161,38 @@ pub async fn load_merge_requests(
     let me_ref = me.as_str();
     let items: Vec<MergeRequestItem> = stream::iter(merged)
         .map(|mut mr| async move {
-            match client.approvals(mr.project_id, mr.iid, cancel).await {
-                Ok(raw) => {
-                    apply_approvals(&mut mr, map_approvals(&raw), me_ref);
-                    Ok(mr)
+            // Comments are read only where someone else's words matter: my own MRs.
+            let notes = async {
+                if is_mine(&mr) && mr.user_notes_count > 0 {
+                    Some(
+                        client
+                            .recent_notes(mr.project_id, mr.iid, RECENT_NOTES, cancel)
+                            .await,
+                    )
+                } else {
+                    None
                 }
-                Err(e) if e.is_cancelled() => Err(e),
-                Err(e) => {
-                    if let Some(log) = log {
-                        log(&format!(
-                            "Could not load approvals for {}: {e}",
-                            mr.reference
-                        ));
-                    }
-                    Ok(mr)
+            };
+            let (approvals, notes) =
+                tokio::join!(client.approvals(mr.project_id, mr.iid, cancel), notes);
+            let reference = mr.reference.clone();
+            let warn = |what: &str, e: &RequestError| {
+                if let Some(log) = log {
+                    log(&format!("Could not load {what} for {reference}: {e}"));
                 }
+            };
+            match approvals {
+                Ok(raw) => apply_approvals(&mut mr, map_approvals(&raw), me_ref),
+                Err(e) if e.is_cancelled() => return Err(e),
+                Err(e) => warn("approvals", &e),
             }
+            match notes {
+                Some(Ok(raw)) => mr.recent_comments = comments_by_others(&raw, me_ref),
+                Some(Err(e)) if e.is_cancelled() => return Err(e),
+                Some(Err(e)) => warn("comments", &e),
+                None => {}
+            }
+            Ok(mr)
         })
         .buffered(APPROVAL_CONCURRENCY)
         .collect::<Vec<Result<_, RequestError>>>()

@@ -51,7 +51,5 @@ fn fte() {
     assert_eq!(day_fte(&[true, false, true, true]), 0.75);
     assert_eq!(sprint_fte(&[]), None);
     assert_eq!(sprint_fte(&[1.0, 0.5, 0.0]), Some(0.5));
-    assert!(
-        FTE_FORMULA_DESCRIPTION.starts_with("Day FTE = tasks met ÷ tasks logged that day.")
-    );
+    assert!(FTE_FORMULA_DESCRIPTION.starts_with("Day FTE = tasks met ÷ tasks logged that day."));
 }

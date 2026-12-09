@@ -176,6 +176,8 @@ pub fn map_merge_request(raw: &Value, roles: Vec<MrRole>) -> MergeRequestItem {
         head_sha: string(raw, "sha"),
         changes: None,
         author: raw.get("author").filter(|a| a.is_object()).map(map_user),
+        user_notes_count: uint(raw, "user_notes_count") as u32,
+        recent_comments: Vec::new(),
     }
 }
 
@@ -234,6 +236,16 @@ pub fn job_action(raw_status: &str) -> Option<JobAction> {
     match raw_status {
         "manual" => Some(JobAction::Play),
         "failed" | "canceled" => Some(JobAction::Retry),
+        _ => None,
+    }
+}
+
+/// What a redeploy can do with a job of an earlier pipeline: start it if manual, otherwise run it
+/// again (GitLab retries finished jobs too, successful ones included).
+pub fn redeploy_action(raw_status: &str) -> Option<JobAction> {
+    match raw_status {
+        "manual" => Some(JobAction::Play),
+        "success" | "failed" | "canceled" => Some(JobAction::Retry),
         _ => None,
     }
 }
