@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RepoCandidate } from "../bindings/RepoCandidate";
-import { componentRows, defaultComponentPicks, defaultPicks, mergeFound, prefixLabel, remoteHost, suggestGitlab, uniqueProjects } from "./setup";
+import { componentRows, defaultComponentPicks, defaultPicks, mergeFound, prefixLabel, remoteHost, sharedPrefix, suggestGitlab, uniqueProjects } from "./setup";
 
 const repo = (path: string, remote: string | undefined, project: string | undefined, known = false): RepoCandidate => ({ path, remote, project, known });
 
@@ -59,5 +59,21 @@ describe("deploy components from repos", () => {
   it("labels an empty prefix", () => {
     expect(prefixLabel("")).toBe("1.2.3 (no prefix)");
     expect(prefixLabel("pay-v")).toBe("pay-v1.2.3");
+  });
+});
+
+describe("several components in one repo", () => {
+  const comp = (name: string, project: string, tagPrefix: string) => ({ name, project, tagPrefix, icon: null, color: "#1f6bff" });
+  const mfe = "ocb/bpa/mfe";
+  const others = [comp("host", mfe, "host-v"), comp("editor", mfe, "editor-v"), comp("design", "ocb/bpa/design", "v")];
+
+  it("follows the <name>-v pattern of the repo's other components", () => {
+    expect(sharedPrefix(mfe, "report", others)).toBe("report-v");
+  });
+
+  it("guesses nothing for a new repo, a mixed one or an empty name", () => {
+    expect(sharedPrefix("ocb/bpa/new", "report", others)).toBeNull();
+    expect(sharedPrefix("ocb/bpa/design", "report", others)).toBeNull();
+    expect(sharedPrefix(mfe, "", others)).toBeNull();
   });
 });

@@ -85,6 +85,15 @@ export function componentFor(project: string, i: number, taken: string[] = []): 
   return { name, project, tagPrefix: "", icon: null, color: SWATCHES[i % SWATCHES.length][0] };
 }
 
+/**
+ * Prefix for another component on a repo that already has some: when every component there tags
+ * "<name>-v" (host-v, editor-v…), the new one follows; otherwise `null` (the user picks one).
+ */
+export function sharedPrefix(project: string, name: string, others: DeployComponentConfig[]): string | null {
+  const same = others.filter((o) => o.project === project);
+  return name && same.length && same.every((o) => o.tagPrefix === `${o.name}-v`) ? `${name}-v` : null;
+}
+
 /** One row of "deploy components from repos": the component to add and what GitLab said. */
 export interface RepoComponentRow {
   component: DeployComponentConfig;

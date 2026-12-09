@@ -26,7 +26,7 @@ import { CompIcon } from "../components/CompIcon";
 import { PickTools, RepoComponentTable, useRepoComponents } from "../components/RepoComponents";
 import { Glyph } from "../components/sprite";
 import { clockTime } from "../lib/format";
-import { componentFor, prefixLabel, SWATCHES, uniqueProjects } from "../lib/setup";
+import { componentFor, prefixLabel, sharedPrefix, SWATCHES, uniqueProjects } from "../lib/setup";
 import { changedKeys, formatBytes, patchOf, splitItems, tabOf, toDraft, type Draft, type DraftKey, type SettingsTab } from "../lib/settingsDraft";
 import { setShowDock, setSideCollapsed, showDock, sideCollapsed } from "../prefs";
 import { setUiScale, uiScale, UI_SCALES, type UiScale } from "../scale";
@@ -616,7 +616,8 @@ function TokenRow({ source, label, note, has }: { source: TokenSource; label: st
 }
 
 /** Pick projects from the configured groups; `multi` keeps checkboxes, otherwise one click picks. */
-function ProjectPicker(props: { title: string; multi?: boolean; chosen: string[]; groups: string[]; taken?: string[]; onApply: (list: string[]) => void; onClose: () => void }) {
+/** `usedBy`: components already on a project, by project path. Such a project can still be picked: one repo may hold several components, each with its own tag prefix. */
+function ProjectPicker(props: { title: string; multi?: boolean; chosen: string[]; groups: string[]; usedBy?: Record<string, string[]>; onApply: (list: string[]) => void; onClose: () => void }) {
   const [items, setItems] = useState<ProjectOption[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
@@ -675,11 +676,10 @@ function ProjectPicker(props: { title: string; multi?: boolean; chosen: string[]
           {!items && <label>Loading projects…</label>}
           {items && shown.length === 0 && <label>No projects match</label>}
           {shown.map((p) => (
-            <label key={p.path} class={props.taken?.includes(p.path) ? "taken" : undefined}>
+            <label key={p.path}>
               <input
                 type={props.multi ? "checkbox" : "radio"}
                 name="pk"
-                disabled={props.taken?.includes(p.path)}
                 checked={chosen.includes(p.path)}
                 onChange={(e) => {
                   if (!props.multi) {
@@ -692,7 +692,7 @@ function ProjectPicker(props: { title: string; multi?: boolean; chosen: string[]
               />
               <span class="p">
                 <b>{p.path}</b>
-                <small>{props.taken?.includes(p.path) ? "Already a component" : p.name}</small>
+                <small>{props.usedBy?.[p.path]?.length ? `Already: ${props.usedBy[p.path].join(", ")}. Pick it again for another component` : p.name}</small>
               </span>
             </label>
           ))}
@@ -1246,8 +1246,7 @@ function DeployPanel({ d }: { d: Draft }) {
         <ComponentDialog
           initial={editing === "new" ? undefined : components[editing]}
           groups={(d["gitlab.groupIds"] as string[]) ?? []}
-          taken={components.filter((_, j) => j !== editing).map((c) => c.name)}
-          takenProjects={components.filter((_, j) => j !== editing).map((c) => c.project)}
+          others={components.filter((_, j) => j !== editing)}
           onClose={() => setEditing(null)}
           onSave={(list) => {
             set("deploy.components", editing === "new" ? [...components, ...list] : components.map((x, j) => (j === editing ? list[0] : x)));
@@ -1335,20 +1334,35 @@ function FromReposDialog({ projects, existing, onClose, onAdd }: { projects: str
   );
 }
 
-function ComponentDialog({ initial, groups, taken, takenProjects, onClose, onSave }: { initial?: DeployComponentConfig; groups: string[]; taken: string[]; takenProjects: string[]; onClose: () => void; onSave: (list: DeployComponentConfig[]) => void }) {
+function ComponentDialog({ initial, groups, others, onClose, onSave }: { initial?: DeployComponentConfig; groups: string[]; others: DeployComponentConfig[]; onClose: () => void; onSave: (list: DeployComponentConfig[]) => void }) {
+  const taken = others.map((o) => o.name);
+  const usedBy: Record<string, string[]> = {};
+  for (const o of others) (usedBy[o.project] ??= []).push(o.name);
   const [c, setC] = useState<DeployComponentConfig>(initial ?? { name: "", project: "", tagPrefix: "", icon: null, color: "#1f6bff" });
   const [prefixTouched, setPrefixTouched] = useState(!!initial);
   const [picking, setPicking] = useState(false);
   // Adding several projects at once: one editable row per project.
   const [batch, setBatch] = useState<DeployComponentConfig[] | null>(null);
   const latest = board.value?.deploy.data?.components.find((x) => x.project === c.project && x.tagPrefix === c.tagPrefix)?.latestTag;
-  const setName = (name: string) => setC({ ...c, name });
+  // On a shared repo where every component tags "<name>-v", typing the name fills the prefix.
+  const setName = (name: string) => {
+    const follow = prefixTouched ? null : sharedPrefix(c.project.trim(), name.trim(), others);
+    setC({ ...c, name, tagPrefix: follow ?? c.tagPrefix });
+  };
 
   const rows = batch ?? [c];
   const names = rows.map((r) => r.name.trim());
   const dupe = (n: string, i: number) => !!n && (taken.includes(n) || names.indexOf(n) !== i);
+  // One repo may hold several components, but each needs its own tag prefix there: the same
+  // project and prefix would read and create the very same tags. Names the component it clashes with.
+  const clashOf = (r: DeployComponentConfig, i: number): string | null => {
+    const key = (x: DeployComponentConfig) => `${x.project.trim()}\n${x.tagPrefix.trim()}`;
+    if (!r.project.trim()) return null;
+    const other = others.find((o) => key(o) === key(r)) ?? rows.find((x, j) => j !== i && key(x) === key(r));
+    return other ? other.name || r.project.trim() : null;
+  };
   // An empty tag prefix is fine: tags that are just "1.2.3".
-  const valid = rows.length > 0 && rows.every((r, i) => r.name.trim() && r.project.trim() && !/\s/.test(r.tagPrefix.trim()) && !dupe(r.name.trim(), i));
+  const valid = rows.length > 0 && rows.every((r, i) => r.name.trim() && r.project.trim() && !/\s/.test(r.tagPrefix.trim()) && !dupe(r.name.trim(), i) && !clashOf(r, i));
   const save = () => onSave(rows.map((r) => ({ ...r, name: r.name.trim(), project: r.project.trim(), tagPrefix: r.tagPrefix.trim() })));
   const editRow = (i: number, patch: Partial<DeployComponentConfig>) => setBatch(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
@@ -1409,7 +1423,15 @@ function ComponentDialog({ initial, groups, taken, takenProjects, onClose, onSav
                     />
                   </td>
                   <td>
-                    <input class="input" aria-label={`Tag prefix for ${r.project}`} placeholder="none: 1.2.3" style={{ fontFamily: "var(--mono)", fontSize: "13px" }} value={r.tagPrefix} onInput={(e) => editRow(i, { tagPrefix: e.currentTarget.value })} />
+                    <input
+                      class="input"
+                      aria-label={`Tag prefix for ${r.project}`}
+                      placeholder="none: 1.2.3"
+                      style={{ fontFamily: "var(--mono)", fontSize: "13px", ...(clashOf(r, i) ? { borderColor: "var(--red)" } : {}) }}
+                      title={clashOf(r, i) ? `${clashOf(r, i)} already uses this prefix on this project` : undefined}
+                      value={r.tagPrefix}
+                      onInput={(e) => editRow(i, { tagPrefix: e.currentTarget.value })}
+                    />
                   </td>
                   <td class="r">
                     <button class="ibtn del" aria-label={`Leave out ${r.project}`} title="Leave out" onClick={() => setBatch(batch.length > 1 ? batch.filter((_, j) => j !== i) : null)}>
@@ -1421,6 +1443,7 @@ function ComponentDialog({ initial, groups, taken, takenProjects, onClose, onSav
             </tbody>
           </table>
           {rows.some((r, i) => dupe(r.name.trim(), i)) && <p style={{ color: "#b42318", margin: 0, fontSize: "13px" }}>Names marked in red are already used. Pick another name.</p>}
+          {rows.some((r, i) => clashOf(r, i)) && <p style={{ color: "#b42318", margin: 0, fontSize: "13px" }}>Prefixes marked in red are already used on that project. Give each component of a repo its own prefix.</p>}
           <button class="btn ghost sm" style={{ alignSelf: "flex-start" }} onClick={() => setPicking(true)}>
             Choose projects…
           </button>
@@ -1435,7 +1458,13 @@ function ComponentDialog({ initial, groups, taken, takenProjects, onClose, onSav
                 Browse…
               </button>
             </div>
-            <small>{initial ? "Tags are created on this project; components are grouped by its parent group" : "Tick several projects in Browse… to add them all at once"}</small>
+            <small>
+              {usedBy[c.project.trim()]?.length
+                ? `Already in this repo: ${usedBy[c.project.trim()].join(", ")}. Give this one its own tag prefix`
+                : initial
+                  ? "Tags are created on this project; components are grouped by its parent group"
+                  : "Tick several projects in Browse… to add them all at once"}
+            </small>
           </div>
           <div class="two">
             <div class="field">
@@ -1456,7 +1485,13 @@ function ComponentDialog({ initial, groups, taken, takenProjects, onClose, onSav
                   setC({ ...c, tagPrefix: e.currentTarget.value });
                 }}
               />
-              <small>Empty: tags are just numbers, like 1.4.0. Set one if your tags look like payment-v1.4.0</small>
+              {clashOf(c, 0) ? (
+                <small style={{ color: "#b42318" }}>
+                  {clashOf(c, 0)} already uses {c.tagPrefix.trim() ? `prefix ${c.tagPrefix.trim()}` : "no prefix"} on this project. Pick another, e.g. {c.name.trim() || "name"}-v
+                </small>
+              ) : (
+                <small>Empty: tags are just numbers, like 1.4.0. Set one if your tags look like payment-v1.4.0</small>
+              )}
             </div>
           </div>
           <div class="two">
@@ -1496,21 +1531,24 @@ function ComponentDialog({ initial, groups, taken, takenProjects, onClose, onSav
         <ProjectPicker
           title={initial ? "Choose a project" : "Choose projects"}
           multi={!initial}
-          taken={takenProjects}
+          usedBy={usedBy}
           chosen={batch ? batch.map((r) => r.project) : c.project ? [c.project] : []}
           groups={groups}
           onApply={(list) => {
             if (initial || list.length <= 1) {
               setBatch(null);
               const project = list[0] ?? c.project;
-              const auto = componentFor(project, 0);
-              setC(c.name ? { ...c, project } : { ...c, project, name: auto.name, tagPrefix: prefixTouched ? c.tagPrefix : auto.tagPrefix });
+              const auto = componentFor(project, 0, taken);
+              const name = c.name || auto.name;
+              const tagPrefix = prefixTouched ? c.tagPrefix : (sharedPrefix(project, name, others) ?? auto.tagPrefix);
+              setC({ ...c, project, name, tagPrefix });
             } else {
               // Keep edits made to rows that are still picked.
               const used = [...taken];
               setBatch(
                 list.map((p, i) => {
-                  const r = batch?.find((x) => x.project === p) ?? componentFor(p, i, used);
+                  const auto = componentFor(p, i, used);
+                  const r = batch?.find((x) => x.project === p) ?? { ...auto, tagPrefix: sharedPrefix(p, auto.name, others) ?? auto.tagPrefix };
                   used.push(r.name);
                   return r;
                 }),
