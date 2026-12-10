@@ -1,0 +1,91 @@
+/* TG Dock design tokens: light (default) and dark (html[data-theme="dark"]).
+   Copy this file first; every component in tg-dock-ui.css reads only these variables. */
+
+:root {
+  /* page background: a cool blue-grey gradient the glass sits on */
+  --bg-1: #dfe8f7;
+  --bg-2: #b9c7de;
+
+  /* surfaces */
+  --glass: rgba(255, 255, 255, 0.72);        /* cards, search */
+  --glass-strong: rgba(255, 255, 255, 0.9);  /* hover, sticky bars */
+  --line: rgba(15, 30, 70, 0.08);            /* hairlines between rows, card borders */
+  --line-strong: rgba(15, 30, 70, 0.14);     /* inputs, hovered borders */
+  --surface: #fff;                           /* inputs, popovers, dialogs, selected tab */
+  --surface-sub: rgba(255, 255, 255, 0.75);  /* tiles, stats, quick actions inside a card */
+  --hover: rgba(255, 255, 255, 0.88);        /* hover fill of rows, nav, icon buttons */
+  --window: rgba(246, 248, 252, 0.82);       /* the app shell behind the cards */
+  --side: rgba(255, 255, 255, 0.45);         /* sidebar */
+
+  /* text */
+  --ink: #101828;    /* titles, body */
+  --ink-2: #344054;  /* secondary text, nav, labels */
+  --muted: #667085;  /* captions, timestamps, placeholders */
+
+  /* accent + status (each has a -soft tint for backgrounds) */
+  --blue: #1f6bff;    --blue-2: #0b57e8;  --blue-soft: #e8f0ff;    /* primary, selection, links */
+  --green: #12b76a;   --green-soft: #e3f8ee;                        /* success, connected, merged */
+  --orange: #f2640c;  --orange-soft: #fff0e5;                       /* repos, warnings that are not errors */
+  --red: #e5372b;     --red-soft: #feeceb;                          /* errors, failed, destructive */
+  --amber: #c27803;   --amber-soft: #fff5db;                        /* pending, due soon */
+  --violet: #7a5af8;  --violet-soft: #f0ecff;                       /* AI / automation, epics */
+
+  /* readable text on the -soft tints (light theme) */
+  --on-red-soft: #b42318;
+  --on-green-soft: #027a48;
+  --on-amber-soft: #93370d;
+  --on-violet-soft: #5925dc;
+  --on-orange-soft: #b93815;
+  --grey-soft: #eef1f6;
+
+  /* depth */
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04), 0 8px 24px rgba(16, 24, 40, 0.06);
+  --shadow-lift: 0 2px 4px rgba(16, 24, 40, 0.05), 0 16px 40px rgba(16, 24, 40, 0.12);
+  --shadow-pop: 0 24px 60px rgba(16, 24, 40, 0.22);
+  --focus-ring: 0 0 0 4px rgba(31, 107, 255, 0.12);
+
+  /* shape */
+  --r-xs: 6px;    /* kbd, inline code */
+  --r-sm: 8px;    /* small icon buttons, tags */
+  --r-md: 12px;   /* nav rows, inputs, list rows, toasts */
+  --r-lg: 16px;   /* tiles, stats, quick actions, floating bars */
+  --r-xl: 20px;   /* cards, dialogs */
+  --r-pill: 999px;/* buttons, chips, pills */
+
+  /* motion */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur: .16s;      /* hover / press / colour */
+  --dur-lift: .18s; /* cards that lift */
+  --dur-layout: .28s; /* width / collapse */
+
+  /* type */
+  --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+
+html[data-theme="dark"] {
+  --bg-1: #0b0e15; --bg-2: #141925;
+  --glass: rgba(32, 37, 49, 0.72); --glass-strong: rgba(40, 46, 60, 0.92);
+  --line: rgba(255, 255, 255, 0.08); --line-strong: rgba(255, 255, 255, 0.15);
+  --surface: #1c202b; --surface-sub: rgba(255, 255, 255, 0.04); --hover: rgba(255, 255, 255, 0.06);
+  --window: rgba(16, 19, 27, 0.94); --side: rgba(255, 255, 255, 0.03);
+  --ink: #f2f4f7; --ink-2: #cdd3dd; --muted: #8b95a7;
+  --blue: #3b82ff; --blue-2: #8db4ff; --blue-soft: rgba(59, 130, 255, 0.16);
+  --green-soft: rgba(18, 183, 106, 0.16); --orange-soft: rgba(242, 100, 12, 0.16);
+  --red-soft: rgba(229, 55, 43, 0.18); --amber-soft: rgba(247, 144, 9, 0.16);
+  --violet-soft: rgba(122, 90, 248, 0.2);
+  /* soft-tone text is lifted so it stays readable on dark glass */
+  --on-red-soft: #ff8f86; --on-green-soft: #5fe3a1; --on-amber-soft: #fbbf5c;
+  --on-violet-soft: #b9a6ff; --on-orange-soft: #ffa36b;
+  --grey-soft: rgba(255, 255, 255, 0.08);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.25);
+  --shadow-lift: 0 2px 4px rgba(0, 0, 0, 0.3), 0 16px 40px rgba(0, 0, 0, 0.45);
+  --shadow-pop: 0 24px 60px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
+/* Windows renders Inter thinner than macOS: add a touch of weight and contrast there
+   (set class="win" on <html> when navigator.platform starts with "Win"). */
+html.win body { font-weight: 500; }
+html.win:not([data-theme="dark"]) { --muted: #4f5b6e; --ink-2: #26303f; --line: rgba(15, 30, 70, 0.11); }
+html.win[data-theme="dark"] { --muted: #a3acbb; --ink-2: #dde2ea; }
