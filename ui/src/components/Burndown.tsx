@@ -3,7 +3,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { SprintReport } from "../bindings/SprintReport";
-import { burndown, hasEstimates, ticks, type BurnPoint, type BurnUnit } from "../lib/burndown";
+import { burndown, hasEstimates, hasPoints, ticks, type BurnPoint, type BurnUnit } from "../lib/burndown";
 import { formatHours } from "../lib/format";
 import { navigate } from "../store";
 import { usePersistentState } from "./common";
@@ -31,9 +31,15 @@ function useWidth<T extends HTMLElement>(): [preact.RefObject<T>, number] {
 
 export function BurndownCard({ report, loading }: { report?: SprintReport; loading: boolean }) {
   const [who, setWho] = usePersistentState<Who>("home.burn.who", "all");
-  const [unit, setUnit] = usePersistentState<BurnUnit>("home.burn.unit", "issues");
+  const [unit, setUnit] = usePersistentState<BurnUnit>("home.burn.unit", "points");
   const canHours = !!report && hasEstimates(report.burndown);
-  const u: BurnUnit = canHours ? unit : "issues";
+  const canPoints = !!report && hasPoints(report);
+  const units = [
+    { id: "issues" as BurnUnit, label: "Issues" },
+    ...(canPoints ? [{ id: "points" as BurnUnit, label: "Points" }] : []),
+    ...(canHours ? [{ id: "hours" as BurnUnit, label: "Hours" }] : []),
+  ];
+  const u: BurnUnit = units.some((x) => x.id === unit) ? unit : "issues";
 
   const head = (
     <div class="card-h">
@@ -48,7 +54,7 @@ export function BurndownCard({ report, loading }: { report?: SprintReport; loadi
         {report && report.burndown.length > 0 && (
           <>
             <Segmented label="Whose issues" value={who} onChange={setWho} options={[{ id: "all", label: "Team" }, { id: "mine", label: "Mine" }]} />
-            {canHours && <Segmented label="Unit" value={u} onChange={setUnit} options={[{ id: "issues", label: "Issues" }, { id: "hours", label: "Hours" }]} />}
+            {units.length > 1 && <Segmented label="Unit" value={u} onChange={setUnit} options={units} />}
           </>
         )}
         <button class="more" onClick={() => navigate("sprint")}>
@@ -78,26 +84,63 @@ export function BurndownCard({ report, loading }: { report?: SprintReport; loadi
 
   const b = burndown(report, { mine: who === "mine", unit: u });
   const fmt = (n: number) => (u === "hours" ? formatHours(n) : String(n));
-  const noun = u === "hours" ? "" : b.scope === 1 ? " issue" : " issues";
-  const behind = b.gap > (u === "hours" ? 0.5 : 0.25);
+  const noun = u === "hours" ? "" : u === "points" ? " points" : b.scope === 1 ? " issue" : " issues";
+  const behind = b.gap > (u === "issues" ? 0.25 : 0.5);
+  const added = b.scope > b.start ? ` · ${fmt(round1(b.scope - b.start))} added` : "";
+  const addedIssues = report.burndown.filter((i) => (who === "all" || i.mine) && i.addedOn && i.addedOn > report.sprint.startDate).length;
+  const doneIssues = report.burndown.filter((i) => (who === "all" || i.mine) && i.doneOn).length;
+  const pct = b.burned && b.burned.total ? Math.round((b.burned.done / b.burned.total) * 100) : 0;
 
   return (
     <div class="card enter burn">
       {head}
       <div class="burn-body">
-        {b.issues ? <Chart points={b.points} fmt={fmt} /> : <p class="muted burn-empty">None of the sprint's issues are assigned to you.</p>}
+        {b.issues ? (
+          <Chart
+            points={b.points}
+            fmt={fmt}
+            note={u !== "issues" && b.estimated < b.issues ? `${b.issues - b.estimated} of ${b.issues} issues have no ${u === "points" ? "points" : "estimate"} (count as 0)` : undefined}
+          />
+        ) : <p class="muted burn-empty">None of the sprint's issues are assigned to you.</p>}
         <div class="burn-side">
-          <div>
-            <strong>
-              {fmt(b.remaining)}
-              <small> / {fmt(b.scope)}</small>
-            </strong>
-            <small>left{noun}</small>
-          </div>
-          <div>
-            <strong>{fmt(b.done)}</strong>
-            <small>done{b.scope > b.start ? ` · ${fmt(round1(b.scope - b.start))} added` : ""}</small>
-          </div>
+          {b.burned && (
+            <div title={`${report.pointsField}: done ÷ all issues in the sprint`}>
+              <strong>
+                {b.burned.done}
+                <small> / {b.burned.total}</small>
+              </strong>
+              <small>points burned · {pct}%</small>
+              <span class="meter">
+                <i style={{ width: `${pct}%` }} />
+              </span>
+            </div>
+          )}
+          {b.burned && u === "points" ? (
+            <div>
+              <strong>
+                {doneIssues}
+                <small> / {b.issues}</small>
+              </strong>
+              <small>issues done{addedIssues ? ` · ${addedIssues} added` : ""}</small>
+            </div>
+          ) : (
+            <div>
+              <strong>
+                {fmt(b.remaining)}
+                <small> / {fmt(b.scope)}</small>
+              </strong>
+              <small>
+                left{noun}
+                {added}
+              </small>
+            </div>
+          )}
+          {!b.burned && (
+            <div>
+              <strong>{fmt(b.done)}</strong>
+              <small>done</small>
+            </div>
+          )}
           <div>
             <span class={`pill ${behind ? "amber" : "green"}`}>{behind ? `${fmt(b.gap)} behind` : b.gap < 0 ? `${fmt(-b.gap)} ahead` : "On track"}</span>
             <small>vs the ideal line</small>
@@ -108,18 +151,14 @@ export function BurndownCard({ report, loading }: { report?: SprintReport; loadi
           </div>
         </div>
       </div>
-      {u === "hours" && b.estimated < b.issues && (
-        <p class="burn-note">
-          {b.issues - b.estimated} of {b.issues} issues have no estimate and count as 0h.
-        </p>
-      )}
+
     </div>
   );
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
-function Chart({ points, fmt }: { points: BurnPoint[]; fmt: (n: number) => string }) {
+function Chart({ points, fmt, note }: { points: BurnPoint[]; fmt: (n: number) => string; note?: string }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const max = Math.max(1, ...points.map((p) => Math.max(p.ideal, p.remaining ?? 0)));
@@ -157,13 +196,14 @@ function Chart({ points, fmt }: { points: BurnPoint[]; fmt: (n: number) => strin
 
   return (
     <div class="burn-chart" ref={ref}>
-      <div class="burn-legend" aria-hidden="true">
+      <div class="burn-legend">
         <span>
           <i class="lk act" /> Remaining
         </span>
         <span>
           <i class="lk ideal" /> Ideal
         </span>
+        {note && <span class="note">{note}</span>}
       </div>
       {width > 0 && (
         <svg

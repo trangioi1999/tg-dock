@@ -30,14 +30,27 @@ fn local_date<Tz: TimeZone>(v: Option<&str>, tz: &Tz) -> Option<NaiveDate> {
     parse_jira_time(v?).map(|t| t.with_timezone(tz).date_naive())
 }
 
+/// The board's story point field: `(field id, display name)` from its configuration, unless the
+/// board estimates in time (that is already the hours view) or issue count.
+pub fn points_field(config: &Value) -> Option<(String, String)> {
+    let field = config.pointer("/estimation/field")?;
+    let id = s(field, &["fieldId"]).filter(|id| !id.is_empty())?;
+    if matches!(id, "timeoriginalestimate" | "timeestimate" | "issueCount") {
+        return None;
+    }
+    let name = s(field, &["displayName"]).unwrap_or("Story Points");
+    Some((id.to_string(), name.to_string()))
+}
+
 /// Map raw sprint issues. Sub-tasks are left out (their parent carries them), and so are issues
-/// already done before the sprint started.
+/// already done before the sprint started. `points` is the story point field id, if any.
 pub fn map_burndown<Tz: TimeZone>(
     issues: &[Value],
     start: NaiveDate,
     me: &Value,
     tz: &Tz,
     base_url: &str,
+    points: Option<&str>,
 ) -> Vec<BurndownIssue> {
     issues
         .iter()
@@ -63,8 +76,13 @@ pub fn map_burndown<Tz: TimeZone>(
                 .and_then(Value::as_f64)
                 .filter(|n| *n > 0.0)
                 .map(|n| (n / 36.0).round() / 100.0);
+            let points = points
+                .and_then(|id| f.get(id))
+                .and_then(Value::as_f64)
+                .filter(|n| *n > 0.0);
             Some(BurndownIssue {
                 url: issue_url(base_url, &key),
+                points,
                 summary: s(f, &["summary"]).unwrap_or("").to_string(),
                 status: s(f, &["status", "name"]).unwrap_or("").to_string(),
                 done_on,
@@ -110,7 +128,7 @@ mod tests {
             issue(
                 "A-2",
                 "indeterminate",
-                json!({"assignee": {"accountId": "me"}, "aggregatetimeoriginalestimate": 28800}),
+                json!({"assignee": {"accountId": "me"}, "aggregatetimeoriginalestimate": 28800, "cf_sp": 5.0}),
             ),
             issue(
                 "A-3",
@@ -125,7 +143,7 @@ mod tests {
             issue("A-5", "done", json!({"issuetype": {"subtask": true}})),
             issue("A-6", "done", json!({})),
         ];
-        let out = map_burndown(&raw, d("2026-12-01"), &me, &tz, "https://j");
+        let out = map_burndown(&raw, d("2026-12-01"), &me, &tz, "https://j", Some("cf_sp"));
         let keys: Vec<_> = out.iter().map(|i| i.key.as_str()).collect();
         assert_eq!(keys, ["A-1", "A-2", "A-3", "A-6"]);
         // 18:30 UTC is the next morning in UTC+7.
@@ -133,8 +151,21 @@ mod tests {
         assert_eq!(out[0].added_on, None);
         assert!(out[1].mine && out[1].done_on.is_none());
         assert_eq!(out[1].estimate_hours, Some(8.0));
+        assert_eq!(out[1].points, Some(5.0));
+        assert_eq!(out[0].points, None);
         assert_eq!(out[2].added_on, Some(d("2026-12-03")));
         assert_eq!(out[3].done_on, Some(d("2026-12-01")));
         assert_eq!(out[3].url, "https://j/browse/A-6");
+    }
+
+    #[test]
+    fn finds_the_story_point_field() {
+        let cfg = |id: &str| json!({"estimation": {"type": "field", "field": {"fieldId": id, "displayName": "Story point estimate"}}});
+        assert_eq!(
+            points_field(&cfg("customfield_10016")),
+            Some(("customfield_10016".into(), "Story point estimate".into()))
+        );
+        assert_eq!(points_field(&cfg("timeoriginalestimate")), None);
+        assert_eq!(points_field(&json!({"estimation": {"type": "none"}})), None);
     }
 }

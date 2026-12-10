@@ -16,4 +16,9 @@ fteAvailable: boolean, fteNote?: string,
 /**
  * Issues of the whole sprint (not only mine), for the burndown. Sub-tasks are left out.
  */
-burndown: Array<BurndownIssue>, };
+burndown: Array<BurndownIssue>, 
+/**
+ * Name of the board's story point field ("Story Points"); `None` when the board does not
+ * estimate in points.
+ */
+pointsField?: string, };

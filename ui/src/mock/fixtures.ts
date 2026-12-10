@@ -217,6 +217,7 @@ export function sprintReport(): SprintReport {
       shortHours: past.reduce((n, d) => n + d.shortBy, 0),
     },
     burndown: burndownIssues(),
+    pointsField: "Story Points",
     fteFormula: "Day FTE = tasks met ÷ tasks logged that day. A task is met when it is in the sprint and code mentioning its Jira key was pushed the same day. A work day with no logs counts as 0.",
     fteAvailable: true,
   };
@@ -245,13 +246,15 @@ function burndownIssues(): SprintReport["burndown"] {
     ["PAY-420", "Hotfix làm tròn số tiền", -3, -4, 2, true],
     ["BB-145", "Cảnh báo lệch tồn > 5%", null, -2, 4, false],
   ];
-  return rows.map(([key, summary, done, added, est, mine]) => ({
+  const SP = [1, 2, 3, 5, 8];
+  return rows.map(([key, summary, done, added, est, mine], n) => ({
     key,
     summary,
     status: done === null ? "In Progress" : "Done",
     doneOn: done === null ? undefined : dateKey(done),
     addedOn: added === null ? undefined : dateKey(added),
     estimateHours: est,
+    points: n === 15 ? undefined : SP[(est + n) % SP.length],
     mine,
     url: `${JIRA}/browse/${key}`,
   }));

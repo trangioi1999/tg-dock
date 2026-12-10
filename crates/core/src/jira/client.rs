@@ -443,6 +443,21 @@ impl JiraClient {
             .await
     }
 
+    /// Board configuration; `estimation.field` names the field the board estimates with
+    /// (story points, or the original time estimate).
+    pub async fn board_configuration(
+        &self,
+        board_id: u64,
+        cancel: &CancellationToken,
+    ) -> Result<Value, RequestError> {
+        self.get(
+            &format!("/rest/agile/1.0/board/{board_id}/configuration"),
+            &[],
+            cancel,
+        )
+        .await
+    }
+
     /// Boards visible to the user (first 200).
     pub async fn boards(&self, cancel: &CancellationToken) -> Result<Vec<Value>, RequestError> {
         let mut boards: Vec<Value> = Vec::new();

@@ -1504,6 +1504,7 @@ html[data-theme="dark"] .rel-banner > span:nth-child(2) { color: var(--ink); }
 .burn-chart { position: relative; min-width: 0; }
 .burn-legend { display: flex; gap: 16px; margin: 0 0 4px 34px; font-size: 12px; color: var(--ink-2); }
 .burn-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.burn-legend .note { margin-left: auto; color: var(--muted); }
 .lk { display: inline-block; width: 16px; height: 0; border-top: 2px solid var(--blue); border-radius: 2px; }
 .lk.ideal { border-top: 2px dashed #98a2b3; }
 .burn-chart svg { display: block; overflow: visible; touch-action: none; }
@@ -1527,7 +1528,8 @@ html[data-theme="dark"] .rel-banner > span:nth-child(2) { color: var(--ink); }
 .burn-tip em { margin-left: auto; font-style: normal; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 .burn-tip .keys { flex-wrap: wrap; gap: 4px; margin-top: 2px; color: var(--muted); }
 .burn-tip code { font: 500 11px var(--mono); padding: 1px 5px; border-radius: 5px; background: rgba(16, 24, 40, 0.05); color: var(--ink-2); }
-.burn-side { display: flex; flex-direction: column; gap: 14px; padding-top: 20px; }
+.burn-side { display: flex; flex-direction: column; gap: 12px; padding-top: 18px; }
+.burn-side .meter { display: block; margin-top: 6px; }
 .burn-side strong { display: block; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .burn-side strong small { font-size: 13px; font-weight: 500; color: var(--muted); }
 .burn-side > div > small { display: block; color: var(--muted); font-size: 12.5px; }
@@ -1544,27 +1546,41 @@ html[data-theme="dark"] .lk.ideal { border-top-color: #7a8496; }
 html[data-theme="dark"] .burn-tip { background: #232733; border-color: rgba(255, 255, 255, 0.08); }
 html[data-theme="dark"] .burn-tip code { background: rgba(255, 255, 255, 0.06); }
 
-/* home on a big screen (22-24" and up at 100%): everything fits without scrolling.
+/* home on a big screen (.fit: at least 1680 x 860 after zoom, see scale.ts): everything fits
+   without scrolling.
    Four equal columns: hero and Today take two each, the burndown three, the bottom row one each. */
-@media (min-width: 1680px) and (min-height: 860px) {
-  .no-dock .scroll.home { padding-bottom: 24px; }
-  .home .grid-top { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .home .hero { min-height: 0; padding: 24px 36px; }
-  .home .hero h1 { font-size: 30px; }
-  .home .hero p { margin: 8px 0 16px; font-size: 15px; }
-  .home .hero .btn { height: 40px; }
-  .home .hero-art { width: 160px; height: 160px; right: 32px; }
-  .home .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .home .stat strong { font-size: 20px; white-space: nowrap; }
-  .home .grid-mid { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto auto; }
-  .home .grid-mid > .burn { grid-column: 1 / 4; grid-row: 1; }
-  .home .grid-mid > .col > .card:first-child { grid-column: 4; grid-row: 1; }
-  .home .grid-mid > .twc { grid-column: 1; grid-row: 2; }
-  .home .grid-mid > .depc { grid-column: 2; grid-row: 2; }
-  .home .grid-mid > .mrc { grid-column: 3; grid-row: 2; display: block; }
-  .home .grid-mid > .col > .agent { grid-column: 4; grid-row: 2; }
-  .home .grid-mid > .mrc > .row { width: 100%; margin: 0 -10px; padding: 10px; border: 0 !important; border-radius: 12px; background: transparent; }
-  .home .grid-mid > .mrc > .row + .row { border-top: 1px solid var(--line) !important; }
-  .home .grid-mid > .mrc > .row:hover { background: rgba(255, 255, 255, 0.9); }
-  html[data-theme="dark"] .home .grid-mid > .mrc > .row { background: transparent; }
+.fit.no-dock .scroll.home { padding-bottom: 24px; }
+.fit .home .grid-top { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.fit .home .hero { min-height: 0; padding: 24px 36px; }
+.fit .home .hero h1 { font-size: 30px; }
+.fit .home .hero p { margin: 8px 0 16px; font-size: 15px; }
+.fit .home .hero .btn { height: 40px; }
+.fit .home .hero-art { width: 160px; height: 160px; right: 32px; }
+.fit .home .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.fit .home .stat strong { font-size: 20px; white-space: nowrap; }
+.fit .home .grid-mid { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto auto; }
+.fit .home .grid-mid > .burn { grid-column: 1 / 4; grid-row: 1; }
+.fit .home .grid-mid > .col > .card:first-child { grid-column: 4; grid-row: 1; }
+.fit .home .grid-mid > .twc { grid-column: 1; grid-row: 2; }
+.fit .home .grid-mid > .depc { grid-column: 2; grid-row: 2; }
+.fit .home .grid-mid > .mrc { grid-column: 3; grid-row: 2; display: block; }
+.fit .home .grid-mid > .col > .agent { grid-column: 4; grid-row: 2; }
+.fit .home .grid-mid > .mrc > .row { width: 100%; margin: 0 -10px; padding: 10px; border: 0 !important; border-radius: 12px; background: transparent; }
+.fit .home .grid-mid > .mrc > .row + .row { border-top: 1px solid var(--line) !important; }
+.fit .home .grid-mid > .mrc > .row:hover { background: rgba(255, 255, 255, 0.9); }
+html[data-theme="dark"] .fit .home .grid-mid > .mrc > .row { background: transparent; }
+
+/* scrollbars: thin and quiet. The thumb shows while the pointer is over the area that scrolls and
+   darkens under the pointer; the track stays transparent so nothing shifts when it appears.
+   (Standard scrollbar-* properties would switch these off in Chromium, so they are only a fallback.) */
+:root { --sb: rgba(16, 24, 40, 0.2); --sb-hover: rgba(16, 24, 40, 0.38); }
+html[data-theme="dark"] { --sb: rgba(255, 255, 255, 0.16); --sb-hover: rgba(255, 255, 255, 0.32); }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-button { display: none; }
+::-webkit-scrollbar-thumb { min-height: 40px; border: 3px solid transparent; border-radius: 999px; background: transparent padding-box; transition: background-color .16s var(--ease); }
+:hover::-webkit-scrollbar-thumb { background-color: var(--sb); }
+::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { border-width: 2px; background-color: var(--sb-hover); }
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: var(--sb) transparent; }
 }

@@ -663,6 +663,11 @@ pub struct SprintReport {
     /// Issues of the whole sprint (not only mine), for the burndown. Sub-tasks are left out.
     #[serde(default)]
     pub burndown: Vec<BurndownIssue>,
+    /// Name of the board's story point field ("Story Points"); `None` when the board does not
+    /// estimate in points.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub points_field: Option<String>,
 }
 
 /// One sprint issue as the burndown needs it.
@@ -685,6 +690,10 @@ pub struct BurndownIssue {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub estimate_hours: Option<f64>,
+    /// Story points, from the board's estimation field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub points: Option<f64>,
     /// Assigned to me.
     pub mine: bool,
     pub url: String,

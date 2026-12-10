@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { BurndownIssue } from "../bindings/BurndownIssue";
 import type { SprintDay } from "../bindings/SprintDay";
 import type { SprintReport } from "../bindings/SprintReport";
-import { burndown, hasEstimates, ticks } from "./burndown";
+import { burndown, hasEstimates, hasPoints, ticks } from "./burndown";
 
 // Mon 07/12 – Fri 11/12, today Wed 09/12, with a weekend before the start.
 const DATES = ["2026-12-05", "2026-12-06", "2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11"];
@@ -55,5 +55,21 @@ describe("burndown", () => {
     expect(ticks(23)).toEqual([0, 10, 20, 30]);
     expect(ticks(14)).toEqual([0, 5, 10, 15]);
     expect(ticks(0)).toEqual([0, 1]);
+  });
+});
+
+describe("story points", () => {
+  const r = { ...report([issue("A", { doneOn: "2026-12-07", points: 3 }), issue("B", { points: 5, mine: true }), issue("C", { addedOn: "2026-12-08", doneOn: "2026-12-09", points: 2 }), issue("D")]), pointsField: "Story Points" };
+  it("burns points and totals them", () => {
+    const b = burndown(r, { mine: false, unit: "points" });
+    expect(b.points.map((p) => p.remaining)).toEqual([8, 5, 7, 5, null, null]);
+    expect(b.burned).toEqual({ done: 5, total: 10 });
+    expect(b.estimated).toBe(3);
+    expect(burndown(r, { mine: true, unit: "issues" }).burned).toEqual({ done: 0, total: 5 });
+  });
+  it("needs the board's point field", () => {
+    expect(hasPoints(r)).toBe(true);
+    expect(hasPoints({ ...r, pointsField: undefined })).toBe(false);
+    expect(burndown({ ...r, pointsField: undefined }, { mine: false, unit: "issues" }).burned).toBeNull();
   });
 });

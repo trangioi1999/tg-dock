@@ -17,6 +17,10 @@ addedOn?: string,
  */
 estimateHours?: number, 
 /**
+ * Story points, from the board's estimation field.
+ */
+points?: number, 
+/**
  * Assigned to me.
  */
 mine: boolean, url: string, };

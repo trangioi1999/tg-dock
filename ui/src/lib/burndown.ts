@@ -4,7 +4,7 @@
 import type { BurndownIssue } from "../bindings/BurndownIssue";
 import type { SprintReport } from "../bindings/SprintReport";
 
-export type BurnUnit = "issues" | "hours";
+export type BurnUnit = "issues" | "points" | "hours";
 
 export interface BurnPoint {
   /** YYYY-MM-DD, or the sprint start for the first point. */
@@ -33,16 +33,21 @@ export interface Burndown {
   workDaysLeft: number;
   /** Issues counted, whatever the unit. */
   issues: number;
-  /** Issues with an estimate, for the hours unit. */
+  /** Issues with a value in the unit (an estimate, or points). */
   estimated: number;
+  /** Story points burned (done) and in scope, whatever the unit; null without points. */
+  burned: { done: number; total: number } | null;
 }
 
 const WD = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-export const weight = (i: BurndownIssue, unit: BurnUnit) => (unit === "issues" ? 1 : (i.estimateHours ?? 0));
+export const weight = (i: BurndownIssue, unit: BurnUnit) => (unit === "issues" ? 1 : unit === "points" ? (i.points ?? 0) : (i.estimateHours ?? 0));
 
 /** Does any issue carry an estimate, so the hours view means something? */
 export const hasEstimates = (issues: BurndownIssue[]) => issues.some((i) => (i.estimateHours ?? 0) > 0);
+
+/** Does any issue carry story points? */
+export const hasPoints = (report: SprintReport) => !!report.pointsField && report.burndown.some((i) => (i.points ?? 0) > 0);
 
 export function burndown(report: SprintReport, opts: { mine: boolean; unit: BurnUnit }): Burndown {
   const issues = report.burndown.filter((i) => !opts.mine || i.mine);
@@ -87,7 +92,13 @@ export function burndown(report: SprintReport, opts: { mine: boolean; unit: Burn
     gap: round(remaining - last.ideal),
     workDaysLeft: work.filter((d) => d.isFuture || d.isToday).length,
     issues: issues.length,
-    estimated: issues.filter((i) => (i.estimateHours ?? 0) > 0).length,
+    estimated: opts.unit === "issues" ? issues.length : issues.filter((i) => w(i) > 0).length,
+    burned: hasPoints(report)
+      ? {
+          done: round(issues.filter((i) => i.doneOn).reduce((n, i) => n + (i.points ?? 0), 0)),
+          total: round(issues.reduce((n, i) => n + (i.points ?? 0), 0)),
+        }
+      : null,
   };
 }
 
