@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { crData } from "../mock/fixtures";
+import { baseCrData as crData } from "../mock/fixtures";
 import { applyCrFilter, filterCounts, releaseSprints, waitingSprints } from "./cr";
 
 describe("CR helpers", () => {

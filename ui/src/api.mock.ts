@@ -180,6 +180,15 @@ export function createMock(options: MockOptions = {}): Handler {
       { id: 34, name: "BB board", type: "scrum" },
       { id: 12, name: "Payment Kanban", type: "kanban" },
     ],
+    jira_releases: async ({ project }) => {
+      await sleep(delay);
+      const l = fx.releaseList();
+      return project && project !== "BB" ? { ...l, project, versions: [] } : l;
+    },
+    jira_release_issues: async ({ versionId }) => {
+      await sleep(delay + 200);
+      return fx.releaseIssues(versionId);
+    },
     jira_transitions: async ({ key }) => {
       await sleep(delay);
       const cat = (full.jira.data?.issues[key]?.statusCategory ?? "todo") as string;
