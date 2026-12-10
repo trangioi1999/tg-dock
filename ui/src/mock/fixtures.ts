@@ -216,9 +216,45 @@ export function sprintReport(): SprintReport {
       shortDays: past.filter((d) => d.shortBy > 0).length,
       shortHours: past.reduce((n, d) => n + d.shortBy, 0),
     },
+    burndown: burndownIssues(),
     fteFormula: "Day FTE = tasks met ÷ tasks logged that day. A task is met when it is in the sprint and code mentioning its Jira key was pushed the same day. A work day with no logs counts as 0.",
     fteAvailable: true,
   };
+}
+
+/** 18 issues of Sprint 42: done spread over the past days, two added mid-sprint, four of them mine. */
+function burndownIssues(): SprintReport["burndown"] {
+  // [key, summary, done offset (days from today) or null, added offset or null, estimate h, mine]
+  const rows: [string, string, number | null, number | null, number, boolean][] = [
+    ["PAY-401", "Thiết kế API hoàn tiền", -8, null, 6, false],
+    ["PAY-402", "Đổi tên bảng refund_log", -7, null, 2, false],
+    ["PAY-405", "Validate số tiền hoàn", -6, null, 4, false],
+    ["PAY-406", "Màn hình lịch sử hoàn tiền", -6, null, 8, false],
+    ["PAY-408", "Log audit thao tác hoàn", -5, null, 3, false],
+    ["PAY-410", "Chặn hoàn trùng", -2, null, 5, false],
+    ["PAY-411", "Báo cáo hoàn tiền theo ngày", -1, null, 6, false],
+    ["PAY-414", "Kiểm tra số tiền hoàn tối đa", -1, null, 6, true],
+    ["PAY-412", "Webhook kết quả hoàn", 0, null, 4, false],
+    ["PAY-415", "API hoàn tiền một phần", null, null, 8, true],
+    ["PAY-416", "Ghi log giao dịch hoàn tiền", null, null, 4, true],
+    ["PAY-417", "Retry khi cổng thanh toán lỗi", null, null, 6, false],
+    ["PAY-418", "Thông báo email khi hoàn xong", null, null, 3, false],
+    ["BB-131", "Job đối soát tồn kho", null, null, 10, false],
+    ["BB-140", "Đồng bộ tồn kho theo lô", null, null, 8, false],
+    ["BB-142", "Màn hình chênh lệch tồn", null, null, 5, false],
+    ["PAY-420", "Hotfix làm tròn số tiền", -3, -4, 2, true],
+    ["BB-145", "Cảnh báo lệch tồn > 5%", null, -2, 4, false],
+  ];
+  return rows.map(([key, summary, done, added, est, mine]) => ({
+    key,
+    summary,
+    status: done === null ? "In Progress" : "Done",
+    doneOn: done === null ? undefined : dateKey(done),
+    addedOn: added === null ? undefined : dateKey(added),
+    estimateHours: est,
+    mine,
+    url: `${JIRA}/browse/${key}`,
+  }));
 }
 
 type JobSpec = [name: string, raw: string, secs?: number, agoSecs?: number];

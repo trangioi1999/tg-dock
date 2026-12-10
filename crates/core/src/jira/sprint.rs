@@ -21,6 +21,7 @@ use crate::models::{
 use crate::text::mentions_key;
 
 use super::adf::adf_to_text;
+use super::burndown::{map_burndown, BURNDOWN_FIELDS};
 use super::mapper::{issue_url, parse_jira_time, s, to_iso_date};
 use super::JiraClient;
 
@@ -299,6 +300,7 @@ pub fn build_sprint_report<Tz: TimeZone>(input: SprintReportInput<'_, Tz>) -> Sp
         fte_formula: FTE_FORMULA_DESCRIPTION.to_string(),
         fte_available,
         fte_note: input.fte_note,
+        burndown: Vec::new(),
     }
 }
 
@@ -341,6 +343,7 @@ where
     let mut issues: Vec<IssueWorklogs> = Vec::new();
     let mut sprint_keys: HashSet<String> = HashSet::new();
     let mut fte_note: Option<String> = None;
+    let mut burndown = Vec::new();
     let pushes: Option<Vec<PushInfo>>;
 
     if start <= until {
@@ -375,9 +378,10 @@ where
         };
         let (found, in_sprint, (my_pushes, note)) = futures::try_join!(
             client.search_issues(&jql, MAX_WORKLOG_ISSUES, &["summary", "parent"], cancel),
-            client.search_issues(&sprint_jql, MAX_SPRINT_ISSUES, &["parent"], cancel),
+            client.search_issues(&sprint_jql, MAX_SPRINT_ISSUES, BURNDOWN_FIELDS, cancel),
             load_pushes
         )?;
+        burndown = map_burndown(&in_sprint, start, &me, &tz, client.base_url());
         sprint_keys.extend(
             in_sprint
                 .iter()
@@ -413,7 +417,7 @@ where
         pushes = Some(Vec::new());
     }
 
-    Ok(Some(build_sprint_report(SprintReportInput {
+    let mut report = build_sprint_report(SprintReportInput {
         sprint: &sprint,
         board_id: options.board_id,
         issues: &issues,
@@ -425,5 +429,7 @@ where
         work_days: options.work_days,
         now: options.now,
         base_url: client.base_url(),
-    })))
+    });
+    report.burndown = burndown;
+    Ok(Some(report))
 }
