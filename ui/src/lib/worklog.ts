@@ -53,36 +53,91 @@ function hhmm(minutes: number): string {
   return `${p(Math.floor(minutes / 60))}:${p(minutes % 60)}`;
 }
 
-/** "08:00" + 4h → "12:00"; `null` past midnight or for a bad time. */
-export function endTime(start: string, seconds: number): string | null {
+/**
+ * The working day: 08:00–12:00 and 13:00–17:00. The gaps between blocks (lunch) are not work: a
+ * worklog that runs across one ends that much later. Time before the first block or after the
+ * last (overtime) counts as it is.
+ */
+export const WORK_DAY: [string, string][] = [
+  ["08:00", "12:00"],
+  ["13:00", "17:00"],
+];
+
+/** The breaks between working blocks, in minutes: [[720, 780]] for lunch 12:00–13:00. */
+function breaksOf(day: [string, string][]): [number, number][] {
+  const blocks = day.map(([a, b]) => [minutesOf(a), minutesOf(b)] as const).filter((x): x is readonly [number, number] => x[0] !== null && x[1] !== null && x[1] > x[0]);
+  blocks.sort((x, y) => x[0] - y[0]);
+  const out: [number, number][] = [];
+  for (let i = 1; i < blocks.length; i++) if (blocks[i][0] > blocks[i - 1][1]) out.push([blocks[i - 1][1], blocks[i][0]]);
+  return out;
+}
+
+/** A start inside a break moves to the end of it: 12:15 → 13:00. */
+export function workStart(start: string, day = WORK_DAY): string {
+  const s = minutesOf(start);
+  if (s === null) return start;
+  const br = breaksOf(day).find(([a, b]) => s >= a && s < b);
+  return br ? hhmm(br[1]) : start;
+}
+
+function endMinutes(s: number, minutes: number, day: [string, string][]): number {
+  let t = s;
+  let left = minutes;
+  for (const [a, b] of breaksOf(day)) {
+    if (t >= b) continue;
+    if (t >= a) {
+      t = b;
+      continue;
+    }
+    if (t + left <= a) break;
+    left -= a - t;
+    t = b;
+  }
+  return t + left;
+}
+
+/** "08:00" + 8h → "17:00" (lunch skipped), "08:00" + 4h → "12:00"; `null` past midnight or for a bad time. */
+export function endTime(start: string, seconds: number, day = WORK_DAY): string | null {
   const s = minutesOf(start);
   if (s === null) return null;
-  const e = s + Math.round(seconds / 60);
+  const e = endMinutes(s, Math.round(seconds / 60), day);
   return e < 24 * 60 ? hhmm(e) : null;
 }
 
-/** Seconds from "08:00" to "12:00"; `null` unless the end is after the start. */
-export function between(start: string, end: string): number | null {
+/** Work between "08:00" and "17:00" in seconds, lunch not counted (8h); `null` unless the end is after the start. */
+export function between(start: string, end: string, day = WORK_DAY): number | null {
   const s = minutesOf(start);
   const e = minutesOf(end);
-  return s !== null && e !== null && e > s ? (e - s) * 60 : null;
+  if (s === null || e === null || e <= s) return null;
+  const lunch = breaksOf(day).reduce((sum, [a, b]) => sum + Math.max(0, Math.min(e, b) - Math.max(s, a)), 0);
+  const work = e - s - lunch;
+  return work > 0 ? work * 60 : null;
+}
+
+/** The breaks a worklog from `start` to `end` runs across, e.g. ["12:00–13:00"]. */
+export function breaksAcross(start: string, end: string, day = WORK_DAY): string[] {
+  const s = minutesOf(start);
+  const e = minutesOf(end);
+  if (s === null || e === null) return [];
+  return breaksOf(day)
+    .filter(([a, b]) => s < b && e > a)
+    .map(([a, b]) => `${hhmm(a)}–${hhmm(b)}`);
 }
 
 /**
  * Where the next worklog of a day starts: when the latest one that day ended (local time, nearest
- * quarter hour), else
- * `fallback`. Worklogs are `{ startedAt (ISO), hours }`.
+ * quarter hour, lunch skipped), else `fallback`. Worklogs are `{ startedAt (ISO), hours }`.
  */
-export function nextStart(entries: { startedAt: string; hours: number }[], fallback = "08:00"): string {
+export function nextStart(entries: { startedAt: string; hours: number }[], fallback = "08:00", day = WORK_DAY): string {
   let latest = -1;
   for (const e of entries) {
     const d = new Date(e.startedAt);
     if (Number.isNaN(d.getTime())) continue;
-    latest = Math.max(latest, d.getHours() * 60 + d.getMinutes() + Math.round(e.hours * 60));
+    latest = Math.max(latest, endMinutes(d.getHours() * 60 + d.getMinutes(), Math.round(e.hours * 60), day));
   }
   // To the nearest quarter hour: 11:32 → 11:30.
   const q = Math.round(latest / 15) * 15;
-  return latest > 0 && q < 24 * 60 ? hhmm(q) : fallback;
+  return latest > 0 && q < 24 * 60 ? workStart(hhmm(q), day) : fallback;
 }
 
 /** Jira refused a status change because its screen wants the time spent (a worklog). */

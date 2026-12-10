@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asksForTimeSpent, between, endTime, formatDuration, jiraStarted, nextStart, parseDuration, restOfDay, worklogNotOnScreen } from "./worklog";
+import { asksForTimeSpent, between, breaksAcross, endTime, workStart, formatDuration, jiraStarted, nextStart, parseDuration, restOfDay, worklogNotOnScreen } from "./worklog";
 
 describe("parseDuration", () => {
   it("reads hours and minutes the way people type them", () => {
@@ -39,6 +39,19 @@ describe("from / to", () => {
     expect(endTime("08:00", 4 * 3600)).toBe("12:00");
     expect(endTime("13:30", 5400)).toBe("15:00");
     expect(endTime("22:00", 3 * 3600)).toBeNull();
+    // Lunch 12:00–13:00 is not work.
+    expect(endTime("08:00", 8 * 3600)).toBe("17:00");
+    expect(endTime("10:00", 4 * 3600)).toBe("15:00");
+    expect(endTime("13:00", 4 * 3600)).toBe("17:00");
+    expect(endTime("12:30", 3600)).toBe("14:00");
+    expect(endTime("17:00", 2 * 3600)).toBe("19:00");
+    expect(between("08:00", "17:00")).toBe(8 * 3600);
+    expect(between("10:00", "15:00")).toBe(4 * 3600);
+    expect(between("12:00", "13:00")).toBeNull();
+    expect(breaksAcross("10:00", "15:00")).toEqual(["12:00–13:00"]);
+    expect(breaksAcross("08:00", "12:00")).toEqual([]);
+    expect(workStart("12:15")).toBe("13:00");
+    expect(workStart("09:00")).toBe("09:00");
     expect(between("08:00", "12:00")).toBe(4 * 3600);
     expect(between("12:00", "08:00")).toBeNull();
     expect(between("8:00", "12:00")).toBeNull();
@@ -48,6 +61,9 @@ describe("from / to", () => {
     expect(nextStart([{ startedAt: at(8), hours: 4 }, { startedAt: at(13), hours: 1.5 }])).toBe("14:30");
     expect(nextStart([{ startedAt: at(9, 2), hours: 2.5 }])).toBe("11:30");
     expect(nextStart([])).toBe("08:00");
+    // A morning ending at 12:00 goes on after lunch; 8h from 08:00 ends at 17:00.
+    expect(nextStart([{ startedAt: at(8), hours: 4 }])).toBe("13:00");
+    expect(nextStart([{ startedAt: at(8), hours: 8 }])).toBe("17:00");
   });
 });
 

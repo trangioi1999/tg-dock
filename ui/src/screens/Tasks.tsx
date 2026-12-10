@@ -19,7 +19,7 @@ import { clockTime, formatFte, formatHours, relativeTime, shortDate, weekdayShor
 import { pushesForKeyOn, type GitTone } from "../lib/gitLinks";
 import { rowGitChip, taskGitView, type TaskGitView } from "../lib/taskGit";
 import { childrenOf, statusHint, transitionFor, type StatusHint } from "../lib/taskStatus";
-import { asksForTimeSpent, between, endTime, formatDuration, jiraStarted, nextStart, parseDuration, restOfDay, worklogNotOnScreen } from "../lib/worklog";
+import { asksForTimeSpent, between, breaksAcross, endTime, formatDuration, jiraStarted, nextStart, parseDuration, restOfDay, workStart, worklogNotOnScreen } from "../lib/worklog";
 import { ancestorsOf, buildRows, myLogs, progressOf, tabCounts, timeOf, typeLabel, type Row, type TaskTab, type TaskView } from "../lib/taskTree";
 import { board, navigate, refresh, settings, toast } from "../store";
 
@@ -399,6 +399,9 @@ function LogWorkDialog({ task, report, onClose, initialMove = "", needsTime = fa
   const seconds = parseDuration(time);
   const end = endEdit ?? (seconds ? (endTime(start, seconds) ?? "") : "");
   const pastMidnight = !!seconds && !endTime(start, seconds);
+  // A start in the lunch break counts from when it ends; a span across it says lunch isn't counted.
+  const from = workStart(start);
+  const lunch = seconds && end && endEdit === null ? breaksAcross(from, end) : [];
   const perDay = report?.hoursPerDay ?? settings.value?.config.sprint.hoursPerDay ?? 8;
   const rest = day ? restOfDay(day.hours, perDay) : null;
   // With nothing typed, a picked status is just a move (a task can go New → Done with no time).
@@ -436,7 +439,7 @@ function LogWorkDialog({ task, report, onClose, initialMove = "", needsTime = fa
       }
     }
     const logged = `Logged ${formatDuration(seconds!)} on ${task.key}`;
-    const started = jiraStarted(date, start);
+    const started = jiraStarted(date, from);
     const note = comment.trim() || null;
     // A screen on the move (often Done) may require "Time Spent": log it inside the move itself.
     if (move && (move.hasScreen || needTime)) {
@@ -505,7 +508,7 @@ function LogWorkDialog({ task, report, onClose, initialMove = "", needsTime = fa
         </div>
       </div>
       <small class="time" style={{ marginTop: "-6px" }}>
-        {endEdit !== null ? "\"To\" must be after \"From\"" : pastMidnight ? "A worklog can't run past midnight" : day ? `You logged ${formatHours(day.hours)} of ${perDay}h that day` : report ? "Outside the active sprint" : ""}
+        {endEdit !== null ? "\"To\" must be after \"From\"" : pastMidnight ? "A worklog can't run past midnight" : from !== start ? `${start} is lunch: this worklog starts at ${from}` : lunch.length ? `${formatDuration(seconds!)} runs ${from}–${end}; lunch ${lunch.join(", ")} isn't counted` : day ? `You logged ${formatHours(day.hours)} of ${perDay}h that day` : report ? "Outside the active sprint" : ""}
       </small>
       <div class="field">
         <label for="lw-time">Time spent{needTime && move ? ` (Jira needs it for ${move.toStatus})` : ""}</label>
