@@ -5,13 +5,16 @@
 import type { ComponentChildren } from "preact";
 import type { BoardState } from "../bindings/BoardState";
 import type { DeployComponent } from "../bindings/DeployComponent";
+import type { DeployData } from "../bindings/DeployData";
+import type { MergeRequestLists } from "../bindings/MergeRequestLists";
+import type { SourceState } from "../bindings/SourceState";
 import type { MergeRequestItem } from "../bindings/MergeRequestItem";
 import type { TaskItem } from "../bindings/TaskItem";
 import { useTick } from "../components/common";
 import { focusItem } from "../components/Palette";
 import { age, attention, AttentionLogo, notifOpen, openAttention } from "../components/Notifications";
 import { BurndownCard } from "../components/Burndown";
-import { Glyph } from "../components/sprite";
+import { Glyph, type GlyphName } from "../components/sprite";
 import { nextAction } from "../lib/deploy";
 import { dueInfo, dueLabel, todayKey } from "../lib/due";
 import { formatFte, formatHours, relativeTime, shortDate, weekdayShort } from "../lib/format";
@@ -273,8 +276,8 @@ export function Home() {
           )}
         </div>
 
-        <RecentDeploys list={b?.deploy.data?.components ?? []} />
-        <MyMrs list={b?.mr.data?.created ?? []} />
+        <RecentDeploys src={b?.deploy} />
+        <MyMrs src={b?.mr} reviews={reviews.length} />
       </div>
     </div>
   );
@@ -405,12 +408,48 @@ function envClass(env: string): string {
   return e.includes("prod") ? "prod" : e.includes("uat") || e.includes("stag") ? "uat" : "dev";
 }
 
-function RecentDeploys({ list }: { list: DeployComponent[] }) {
-  const recent = list
+/** The quiet placeholder a Home card shows instead of disappearing, so the grid keeps its shape. */
+function CardEmpty({ icon, title, sub, action }: { icon: GlyphName; title: string; sub?: string; action?: ComponentChildren }) {
+  return (
+    <div class="card-empty">
+      <span class="ce-ic">
+        <Glyph name={icon} size={18} />
+      </span>
+      <b>{title}</b>
+      {sub && <small>{sub}</small>}
+      {action}
+    </div>
+  );
+}
+
+/** Empty, loading, error and not-set-up states for a Home card fed by one source. */
+function sourceEmpty<T>(src: SourceState<T> | undefined, what: string, icon: GlyphName): ComponentChildren | null {
+  if (src?.missing?.length)
+    return (
+      <CardEmpty
+        icon={icon}
+        title={`Finish setup to see ${what}`}
+        sub={`Missing: ${src.missing.map((m) => m.label).join(", ")}`}
+        action={
+          <button class="btn ghost sm" onClick={() => navigate("settings")}>
+            Open Settings
+          </button>
+        }
+      />
+    );
+  if (src?.error && !src.data) return <CardEmpty icon={icon} title={`Couldn't load ${what}`} sub={src.error.message} />;
+  if (!src?.data) return <CardEmpty icon={icon} title={`Loading ${what}…`} />;
+  return null;
+}
+
+function RecentDeploys({ src }: { src: SourceState<DeployData> | undefined }) {
+  const recent = (src?.data?.components ?? [])
     .filter((c) => c.latestTag && c.latestAt)
     .sort((a, b) => (b.latestAt ?? "").localeCompare(a.latestAt ?? ""))
     .slice(0, 3);
-  if (!recent.length) return null;
+  const empty =
+    sourceEmpty(src, "deploys", "rocket") ??
+    (!recent.length && <CardEmpty icon="rocket" title="No deploys yet" sub="Tagged releases of your components show up here." />);
   return (
     <div class="card enter depc">
       <div class="card-h">
@@ -418,7 +457,7 @@ function RecentDeploys({ list }: { list: DeployComponent[] }) {
         <h2>Recent deploys</h2>
         <More to="deploy" label="Deploy" />
       </div>
-      {recent.map((c) => {
+      {empty || recent.map((c) => {
         const r = reached(c);
         return (
           <button
@@ -450,8 +489,24 @@ function mrState(m: MergeRequestItem): { text: string; tone: string } {
   return { text: "In review", tone: "amber" };
 }
 
-function MyMrs({ list }: { list: MergeRequestItem[] }) {
-  if (!list.length) return null;
+function MyMrs({ src, reviews }: { src: SourceState<MergeRequestLists> | undefined; reviews: number }) {
+  const list = src?.data?.created ?? [];
+  const empty =
+    sourceEmpty(src, "merge requests", "lab") ??
+    (!list.length && (
+      <CardEmpty
+        icon="lab"
+        title="No open merge requests"
+        sub={reviews ? undefined : "MRs you open in GitLab show up here."}
+        action={
+          reviews ? (
+            <button class="btn ghost sm" onClick={() => navigate("mr")}>
+              Review {plural(reviews, "MR")} <SmallArrow />
+            </button>
+          ) : undefined
+        }
+      />
+    ));
   return (
     <div class="card enter mrc">
       <div class="card-h">
@@ -459,7 +514,7 @@ function MyMrs({ list }: { list: MergeRequestItem[] }) {
         <h2>My merge requests</h2>
         <More to="mr" />
       </div>
-      {list.slice(0, 3).map((m) => {
+      {empty || list.slice(0, 3).map((m) => {
         const st = mrState(m);
         const sub = [
           m.approvals.required ? `${m.approvals.approvedBy.length} of ${m.approvals.required} approvals` : "",
