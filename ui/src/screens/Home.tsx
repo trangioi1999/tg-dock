@@ -116,7 +116,7 @@ export function Home() {
   const sprintLine = report ? `${report.sprint.name}, day ${dayNumber(report)} of ${report.totals.totalWorkDays}` : undefined;
 
   return (
-    <div class="scroll screen">
+    <div class="scroll screen home">
       <div class="grid-top">
         <div class="card hero enter">
           <div class="hero-copy">

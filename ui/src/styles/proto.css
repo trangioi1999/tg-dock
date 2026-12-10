@@ -1543,3 +1543,28 @@ html[data-theme="dark"] .lk.ideal { border-top-color: #7a8496; }
 @media (prefers-reduced-motion: reduce) { .burn-chart .dot { transition: none; } }
 html[data-theme="dark"] .burn-tip { background: #232733; border-color: rgba(255, 255, 255, 0.08); }
 html[data-theme="dark"] .burn-tip code { background: rgba(255, 255, 255, 0.06); }
+
+/* home on a big screen (22-24" and up at 100%): everything fits without scrolling.
+   Four equal columns: hero and Today take two each, the burndown three, the bottom row one each. */
+@media (min-width: 1680px) and (min-height: 860px) {
+  .no-dock .scroll.home { padding-bottom: 24px; }
+  .home .grid-top { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home .hero { min-height: 0; padding: 24px 36px; }
+  .home .hero h1 { font-size: 30px; }
+  .home .hero p { margin: 8px 0 16px; font-size: 15px; }
+  .home .hero .btn { height: 40px; }
+  .home .hero-art { width: 160px; height: 160px; right: 32px; }
+  .home .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .home .stat strong { font-size: 20px; white-space: nowrap; }
+  .home .grid-mid { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto auto; }
+  .home .grid-mid > .burn { grid-column: 1 / 4; grid-row: 1; }
+  .home .grid-mid > .col > .card:first-child { grid-column: 4; grid-row: 1; }
+  .home .grid-mid > .twc { grid-column: 1; grid-row: 2; }
+  .home .grid-mid > .depc { grid-column: 2; grid-row: 2; }
+  .home .grid-mid > .mrc { grid-column: 3; grid-row: 2; display: block; }
+  .home .grid-mid > .col > .agent { grid-column: 4; grid-row: 2; }
+  .home .grid-mid > .mrc > .row { width: 100%; margin: 0 -10px; padding: 10px; border: 0 !important; border-radius: 12px; background: transparent; }
+  .home .grid-mid > .mrc > .row + .row { border-top: 1px solid var(--line) !important; }
+  .home .grid-mid > .mrc > .row:hover { background: rgba(255, 255, 255, 0.9); }
+  html[data-theme="dark"] .home .grid-mid > .mrc > .row { background: transparent; }
+}
