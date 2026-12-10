@@ -93,6 +93,8 @@ function mr(iid: number, title: string, extra: Partial<MergeRequestItem>): Merge
     userNotesCount: 0,
     recentComments: [],
     state: "opened",
+    squash: false,
+    removeSourceBranch: true,
     ...extra,
   };
 }

@@ -181,6 +181,12 @@ pub fn map_merge_request(raw: &Value, roles: Vec<MrRole>) -> MergeRequestItem {
         state: string(raw, "state"),
         merged_at: st(raw, "merged_at").map(str::to_string),
         merged_by: raw.get("merged_by").filter(|a| a.is_object()).map(map_user),
+        // `squash_on_merge` (GitLab 16+) also reflects a project that always or never squashes.
+        squash: flag(raw, "squash_on_merge")
+            .or_else(|| flag(raw, "squash"))
+            .unwrap_or(false),
+        remove_source_branch: flag(raw, "force_remove_source_branch").unwrap_or(false)
+            || flag(raw, "should_remove_source_branch").unwrap_or(false),
     }
 }
 

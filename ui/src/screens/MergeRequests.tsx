@@ -280,8 +280,14 @@ function MrDetailPane({ mr: listed, tab, me }: { mr: MergeRequestItem; tab: MrTa
   const fromList = tab !== "all" || !detail;
   const mr: MergeRequestItem = { ...(detail?.mr ?? listed), approvedByMe: fromList ? listed.approvedByMe : detail.mr.approvedByMe, approvals: fromList ? listed.approvals : detail.mr.approvals };
   const open = isOpen(mr);
-  const [squash, setSquash] = useState(true);
-  const [removeBranch, setRemoveBranch] = useState(true);
+  // Start from what the MR itself is set to on GitLab; the detail is the fresher copy.
+  const [squash, setSquash] = useState(listed.squash);
+  const [removeBranch, setRemoveBranch] = useState(listed.removeSourceBranch);
+  useEffect(() => {
+    if (!detail) return;
+    setSquash(detail.mr.squash);
+    setRemoveBranch(detail.mr.removeSourceBranch);
+  }, [detail?.mr.squash, detail?.mr.removeSourceBranch]);
   const [busy, setBusy] = useState(false);
   const [jump, setJump] = useState<Jump | undefined>();
   const jira = jiraKeyOf(mr);
