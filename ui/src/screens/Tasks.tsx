@@ -19,7 +19,7 @@ import { clockTime, formatFte, formatHours, relativeTime, shortDate, weekdayShor
 import { pushesForKeyOn, type GitTone } from "../lib/gitLinks";
 import { rowGitChip, taskGitView, type TaskGitView } from "../lib/taskGit";
 import { childrenOf, statusHint, transitionFor, type StatusHint } from "../lib/taskStatus";
-import { between, endTime, formatDuration, jiraStarted, nextStart, parseDuration, restOfDay } from "../lib/worklog";
+import { asksForTimeSpent, between, endTime, formatDuration, jiraStarted, nextStart, parseDuration, restOfDay, worklogNotOnScreen } from "../lib/worklog";
 import { ancestorsOf, buildRows, myLogs, progressOf, tabCounts, timeOf, typeLabel, type Row, type TaskTab, type TaskView } from "../lib/taskTree";
 import { board, navigate, refresh, settings, toast } from "../store";
 
@@ -39,11 +39,13 @@ const Chev = ({ size = 14, class: cls }: { size?: number; class?: string }) => (
 
 export function Tasks() {
   const b = board.value;
-  const [tab, setTab] = usePersistentState<TaskTab>("tasks.tab", "mine");
+  // Opening Tasks always starts on "My tasks".
+  const [tab, setTab] = useState<TaskTab>("mine");
   const [selected, setSelected] = usePersistentState<string | null>("tasks.selected", null);
   useFocusRequest("task", (key) => {
     setSelected(key);
-    setTab("sprint");
+    // Stay on "My tasks" when the task is there; otherwise show the whole sprint.
+    if (!board.value?.jira.data?.mine.includes(key)) setTab("sprint");
   });
   const jira = b?.jira.data;
   const today = todayKey();
@@ -300,7 +302,10 @@ function TaskDetail(props: { task: TaskItem; data: JiraData; gitlab?: GitLabData
   const ideMr = git?.mrs.find((m) => m.mr.state === "opened")?.mr ?? git?.mrs[0]?.mr;
   const crumbClass = (t: TaskItem) => (t.level === "epic" ? "epic" : t.level === "subtask" ? "sub" : "us");
   const crumbTag = (t: TaskItem) => (t.level === "epic" ? "EPIC" : t.level === "subtask" ? "" : "US");
-  const [logging, setLogging] = useState(false);
+  // The log dialog; opened by a status change Jira refused for want of the time spent, it
+  // comes with that move picked.
+  const [logging, setLogging] = useState<{ move?: string } | null>(null);
+  const needsTime = (t: JiraTransition) => setLogging({ move: t.id });
 
   return (
     <div class="card enter" style={{ padding: "24px" }} aria-live="polite">
@@ -320,7 +325,7 @@ function TaskDetail(props: { task: TaskItem; data: JiraData; gitlab?: GitLabData
         <button class="btn ghost sm" onClick={() => openExternal(task.url)}>
           Open in Jira
         </button>
-        <button class="btn sm" onClick={() => setLogging(true)}>
+        <button class="btn sm" onClick={() => setLogging({})}>
           Log work
         </button>
         {ideMr && (
@@ -331,7 +336,7 @@ function TaskDetail(props: { task: TaskItem; data: JiraData; gitlab?: GitLabData
       </div>
       <h2 class="detail-title">{task.title}</h2>
       <div class="tags" style={{ margin: 0 }}>
-        <StatusMenu task={task} />
+        <StatusMenu task={task} onNeedsTime={needsTime} />
         {due && (
           <span class={`pill ${due.state === "overdue" ? "red" : due.state === "today" ? "amber" : "grey"}`}>
             Due {shortDate(task.dueDate!)}
@@ -340,7 +345,7 @@ function TaskDetail(props: { task: TaskItem; data: JiraData; gitlab?: GitLabData
         )}
         <Assignee name={task.assignee} me={mine} />
       </div>
-      <StatusHintBox task={task} hint={statusHint(task, childrenOf(task, data))} />
+      <StatusHintBox task={task} hint={statusHint(task, childrenOf(task, data))} onNeedsTime={needsTime} />
       <div class="tiles">
         <div class="tile">
           <span>Logged / estimate</span>
@@ -357,7 +362,7 @@ function TaskDetail(props: { task: TaskItem; data: JiraData; gitlab?: GitLabData
         <FteToday report={report} gitlab={gitlab} taskKey={task.key} />
       </div>
 
-      {logging && <LogWorkDialog task={task} report={report} onClose={() => setLogging(false)} />}
+      {logging && <LogWorkDialog key={logging.move ?? ""} task={task} report={report} initialMove={logging.move} needsTime={!!logging.move} onClose={() => setLogging(null)} />}
       {gitlab && git ? (
         <MergeFlow task={task} git={git} gitlab={gitlab} />
       ) : (
@@ -373,7 +378,7 @@ const QUICK_DURATIONS = ["30m", "1h", "2h", "4h"];
  * Log time on an issue: date, from–to or how long, an optional comment. "From" starts where the
  * day's last worklog ended; changing "To" sets the duration and the other way round.
  */
-function LogWorkDialog({ task, report, onClose }: { task: TaskItem; report: SprintReport | null; onClose: () => void }) {
+function LogWorkDialog({ task, report, onClose, initialMove = "", needsTime = false }: { task: TaskItem; report: SprintReport | null; onClose: () => void; initialMove?: string; needsTime?: boolean }) {
   const [date, setDate] = useState(todayKey());
   const day = report?.days.find((d) => d.date === date);
   const [start, setStart] = useState(() => nextStart(day?.entries ?? []));
@@ -384,7 +389,9 @@ function LogWorkDialog({ task, report, onClose }: { task: TaskItem; report: Spri
   const [error, setError] = useState<string | null>(null);
   // Statuses Jira allows next; "" keeps the current one.
   const [moves, setMoves] = useState<JiraTransition[] | null>(null);
-  const [moveTo, setMoveTo] = useState("");
+  const [moveTo, setMoveTo] = useState(initialMove);
+  // Jira said this move needs the time spent: send it with the move.
+  const [needTime, setNeedTime] = useState(needsTime);
   useEffect(() => {
     api.jiraTransitions(task.key).then(setMoves, () => setMoves([]));
   }, [task.key]);
@@ -394,7 +401,9 @@ function LogWorkDialog({ task, report, onClose }: { task: TaskItem; report: Spri
   const pastMidnight = !!seconds && !endTime(start, seconds);
   const perDay = report?.hoursPerDay ?? settings.value?.config.sprint.hoursPerDay ?? 8;
   const rest = day ? restOfDay(day.hours, perDay) : null;
-  const ok = !!seconds && !pastMidnight && /^\d{2}:\d{2}$/.test(start);
+  // With nothing typed, a picked status is just a move (a task can go New → Done with no time).
+  const moveOnly = !time.trim() && !!move && !needTime;
+  const ok = moveOnly || (!!seconds && !pastMidnight && /^\d{2}:\d{2}$/.test(start));
 
   const pickDate = (d: string) => {
     setDate(d);
@@ -406,26 +415,56 @@ function LogWorkDialog({ task, report, onClose }: { task: TaskItem; report: Spri
     if (sec) typeTime(formatDuration(sec));
     else setEndEdit(v);
   };
+  const fail = (message: string) => (setError(message), setBusy(false));
   const send = async () => {
     if (!ok || busy) return;
     setBusy(true);
     setError(null);
-    try {
-      await api.jiraLogWork(task.key, jiraStarted(date, start), seconds!, comment.trim() || null);
-      if (move) {
-        try {
-          await api.jiraTransition(task.key, move.id);
-          toast(`Logged ${formatDuration(seconds!)} on ${task.key} and moved it to ${move.toStatus}`, "ok");
-        } catch (e) {
-          // The time is logged; only the move failed. Close so it is not logged twice.
-          toast(`Logged ${formatDuration(seconds!)} on ${task.key}, but couldn't move it to ${move.toStatus}: ${asUiError(e).message}`, "error", 10000);
+    if (moveOnly) {
+      try {
+        await api.jiraTransition(task.key, move!.id);
+        toast(`${task.key} → ${move!.toStatus}`, "ok");
+        return onClose();
+      } catch (e) {
+        const msg = asUiError(e).message;
+        if (asksForTimeSpent(msg) && !worklogNotOnScreen(msg)) {
+          setNeedTime(true);
+          document.getElementById("lw-time")?.focus();
+          return fail(`Jira needs the time spent to move ${task.key} to ${move!.toStatus}. Enter it above, then press again.`);
         }
-      } else toast(`Logged ${formatDuration(seconds!)} on ${task.key}`, "ok");
-      onClose();
-    } catch (e) {
-      setError(asUiError(e).message);
-      setBusy(false);
+        return fail(msg);
+      }
     }
+    const logged = `Logged ${formatDuration(seconds!)} on ${task.key}`;
+    const started = jiraStarted(date, start);
+    const note = comment.trim() || null;
+    // A screen on the move (often Done) may require "Time Spent": log it inside the move itself.
+    if (move && (move.hasScreen || needTime)) {
+      try {
+        await api.jiraTransition(task.key, move.id, { started, seconds: seconds!, comment: note });
+        toast(`${logged} and moved it to ${move.toStatus}`, "ok");
+        return onClose();
+      } catch (e) {
+        const msg = asUiError(e).message;
+        // The screen has no Log Work field: log first, then move, below.
+        if (!worklogNotOnScreen(msg)) return fail(msg);
+      }
+    }
+    try {
+      await api.jiraLogWork(task.key, started, seconds!, note);
+    } catch (e) {
+      return fail(asUiError(e).message);
+    }
+    if (move) {
+      try {
+        await api.jiraTransition(task.key, move.id);
+        toast(`${logged} and moved it to ${move.toStatus}`, "ok");
+      } catch (e) {
+        // The time is logged; only the move failed. Close so it is not logged twice.
+        toast(`${logged}, but couldn't move it to ${move.toStatus}: ${asUiError(e).message}`, "error", 10000);
+      }
+    } else toast(logged, "ok");
+    onClose();
   };
   return (
     <Dialog
@@ -443,7 +482,7 @@ function LogWorkDialog({ task, report, onClose }: { task: TaskItem; report: Spri
             Cancel
           </button>
           <button class="btn sm" disabled={!ok || busy} onClick={send}>
-            {busy ? "Logging…" : seconds ? `Log ${formatDuration(seconds)}${move ? ` & move to ${move.toStatus}` : ""}` : "Log work"}
+            {busy ? (moveOnly ? "Moving…" : "Logging…") : seconds ? `Log ${formatDuration(seconds)}${move ? ` & move to ${move.toStatus}` : ""}` : moveOnly ? `Move to ${move!.toStatus}` : "Log work"}
           </button>
         </>
       }
@@ -469,14 +508,14 @@ function LogWorkDialog({ task, report, onClose }: { task: TaskItem; report: Spri
         {endEdit !== null ? "\"To\" must be after \"From\"" : pastMidnight ? "A worklog can't run past midnight" : day ? `You logged ${formatHours(day.hours)} of ${perDay}h that day` : report ? "Outside the active sprint" : ""}
       </small>
       <div class="field">
-        <label for="lw-time">Time spent</label>
+        <label for="lw-time">Time spent{needTime && move ? ` (Jira needs it for ${move.toStatus})` : ""}</label>
         <input
           id="lw-time"
           class="input"
           autoFocus
-          placeholder="8h, 1h 30m, 1.5 — or fill From and To"
+          placeholder={move && !needTime ? "Optional when you only move it — 8h, 1h 30m, 1.5" : "8h, 1h 30m, 1.5 — or fill From and To"}
           value={time}
-          style={time && !seconds ? { borderColor: "var(--red)" } : undefined}
+          style={(time && !seconds) || (needTime && !seconds) ? { borderColor: "var(--red)" } : undefined}
           onInput={(e) => typeTime(e.currentTarget.value)}
           onKeyDown={(e) => e.key === "Enter" && void send()}
         />
@@ -522,14 +561,22 @@ function LogWorkDialog({ task, report, onClose }: { task: TaskItem; report: Spri
   );
 }
 
-/** Move an issue to another status; the change is checked against the workflow first. */
-async function moveIssue(task: TaskItem, t: JiraTransition): Promise<boolean> {
+/**
+ * Move an issue to another status; the change is checked against the workflow first. When Jira
+ * wants the time spent for it, `onNeedsTime` opens the log dialog with this move picked.
+ */
+async function moveIssue(task: TaskItem, t: JiraTransition, onNeedsTime?: (t: JiraTransition) => void): Promise<boolean> {
   try {
     const moved = await api.jiraTransition(task.key, t.id);
     toast(`${task.key} → ${moved.toStatus}`, "ok");
     return true;
   } catch (e) {
     const err = asUiError(e);
+    if (onNeedsTime && asksForTimeSpent(err.message) && !worklogNotOnScreen(err.message)) {
+      toast(`Jira needs the time spent to move ${task.key} to ${t.toStatus}`, "info");
+      onNeedsTime(t);
+      return true;
+    }
     // A transition with a screen may need fields only Jira can ask for.
     toast(t.hasScreen ? `${err.message} This status may need more fields: change it in Jira.` : err.message, "error", 8000);
     return false;
@@ -537,7 +584,7 @@ async function moveIssue(task: TaskItem, t: JiraTransition): Promise<boolean> {
 }
 
 /** The status pill, as a menu of the statuses Jira allows next. */
-function StatusMenu({ task }: { task: TaskItem }) {
+function StatusMenu({ task, onNeedsTime }: { task: TaskItem; onNeedsTime: (t: JiraTransition) => void }) {
   const [open, setOpen] = useState(false);
   const [list, setList] = useState<JiraTransition[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -566,7 +613,7 @@ function StatusMenu({ task }: { task: TaskItem }) {
   };
   const pick = async (t: JiraTransition) => {
     setBusy(true);
-    if (await moveIssue(task, t)) setOpen(false);
+    if (await moveIssue(task, t, onNeedsTime)) setOpen(false);
     setBusy(false);
   };
   return (
@@ -607,7 +654,7 @@ function StatusMenu({ task }: { task: TaskItem }) {
 }
 
 /** "All 4 subtasks are done · Move to Done": for stories and epics whose status lags behind. */
-function StatusHintBox({ task, hint }: { task: TaskItem; hint: StatusHint | null }) {
+function StatusHintBox({ task, hint, onNeedsTime }: { task: TaskItem; hint: StatusHint | null; onNeedsTime: (t: JiraTransition) => void }) {
   const [busy, setBusy] = useState(false);
   if (!hint) return null;
   const label = hint.target === "done" ? "Done" : "In Progress";
@@ -616,7 +663,7 @@ function StatusHintBox({ task, hint }: { task: TaskItem; hint: StatusHint | null
     try {
       const t = transitionFor(await api.jiraTransitions(task.key), hint.target);
       if (!t) toast(`Jira offers no move to ${label} from "${task.status}". Change it in Jira.`, "info", 8000);
-      else await moveIssue(task, t);
+      else await moveIssue(task, t, onNeedsTime);
     } catch (e) {
       toast(asUiError(e).message, "error");
     }

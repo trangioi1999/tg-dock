@@ -82,6 +82,16 @@ fn normalizes_and_clamps_values() {
 }
 
 #[test]
+fn the_old_default_jql_moves_to_the_new_one() {
+    let old = Config::from_value(&json!({"jira": {"jql": OLD_DEFAULT_JQL}}));
+    assert_eq!(old.jira.jql, DEFAULT_JQL);
+    assert!(DEFAULT_JQL.contains("sprint IN openSprints()"));
+    // A JQL the user wrote is kept.
+    let own = Config::from_value(&json!({"jira": {"jql": "project = BB"}}));
+    assert_eq!(own.jira.jql, "project = BB");
+}
+
+#[test]
 fn wrong_types_fall_back_to_defaults() {
     let c = Config::from_value(&json!({
         "jira": {"maxResults": "50", "jql": "   ", "deployment": 7},

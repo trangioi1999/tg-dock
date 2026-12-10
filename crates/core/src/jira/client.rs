@@ -12,6 +12,7 @@ use crate::config::JiraDeployment;
 use crate::http::{build_url, encode_component, Http, RequestError};
 
 use super::mapper::ISSUE_FIELDS;
+use super::worklog::WorklogInput;
 
 /// Jira Cloud returns at most 100 issues per page when fields are requested.
 const SEARCH_PAGE_SIZE: usize = 100;
@@ -268,21 +269,27 @@ impl JiraClient {
         )?;
         let headers = [("Authorization".to_string(), self.auth_header())];
         let mut body = serde_json::json!({ "started": started, "timeSpentSeconds": seconds });
-        if let Some(text) = comment.map(str::trim).filter(|t| !t.is_empty()) {
-            body["comment"] = match self.deployment {
-                JiraDeployment::Cloud => serde_json::json!({
-                    "type": "doc",
-                    "version": 1,
-                    "content": [{"type": "paragraph", "content": [{"type": "text", "text": text}]}]
-                }),
-                JiraDeployment::Server => Value::String(text.to_string()),
-            };
+        if let Some(c) = self.worklog_comment(comment) {
+            body["comment"] = c;
         }
         Ok(self
             .http
             .post_json(&url, &headers, &body, cancel)
             .await?
             .data)
+    }
+
+    /// A worklog comment as this API version takes it: a document on Cloud, plain text on Server.
+    fn worklog_comment(&self, comment: Option<&str>) -> Option<Value> {
+        let text = comment.map(str::trim).filter(|t| !t.is_empty())?;
+        Some(match self.deployment {
+            JiraDeployment::Cloud => serde_json::json!({
+                "type": "doc",
+                "version": 1,
+                "content": [{"type": "paragraph", "content": [{"type": "text", "text": text}]}]
+            }),
+            JiraDeployment::Server => Value::String(text.to_string()),
+        })
     }
 
     /// Status changes the issue's workflow allows from its current status, for this user.
@@ -305,11 +312,14 @@ impl JiraClient {
         Ok(items(&v, "transitions"))
     }
 
-    /// Move the issue through a transition (an id from `transitions`). Not retried.
+    /// Move the issue through a transition (an id from `transitions`). With `worklog`, the time is
+    /// logged by the transition itself, for workflows whose screen asks for "Time Spent".
+    /// Not retried.
     pub async fn do_transition(
         &self,
         key: &str,
         transition_id: &str,
+        worklog: Option<&WorklogInput>,
         cancel: &CancellationToken,
     ) -> Result<(), RequestError> {
         let url = build_url(
@@ -322,7 +332,17 @@ impl JiraClient {
             &[],
         )?;
         let headers = [("Authorization".to_string(), self.auth_header())];
-        let body = serde_json::json!({ "transition": { "id": transition_id } });
+        let mut body = serde_json::json!({ "transition": { "id": transition_id } });
+        if let Some(w) = worklog {
+            let mut add = serde_json::json!({
+                "started": w.started,
+                "timeSpent": format!("{}m", (w.seconds / 60).max(1)),
+            });
+            if let Some(c) = self.worklog_comment(w.comment.as_deref()) {
+                add["comment"] = c;
+            }
+            body["update"] = serde_json::json!({ "worklog": [{ "add": add }] });
+        }
         self.http.post_json(&url, &headers, &body, cancel).await?;
         Ok(())
     }

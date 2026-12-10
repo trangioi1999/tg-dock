@@ -178,6 +178,9 @@ pub fn map_merge_request(raw: &Value, roles: Vec<MrRole>) -> MergeRequestItem {
         author: raw.get("author").filter(|a| a.is_object()).map(map_user),
         user_notes_count: uint(raw, "user_notes_count") as u32,
         recent_comments: Vec::new(),
+        state: string(raw, "state"),
+        merged_at: st(raw, "merged_at").map(str::to_string),
+        merged_by: raw.get("merged_by").filter(|a| a.is_object()).map(map_user),
     }
 }
 

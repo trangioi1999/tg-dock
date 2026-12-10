@@ -4,6 +4,7 @@
 //! The config never holds a token: tokens live in the OS keychain (app side).
 
 pub mod import;
+pub mod share;
 pub mod store;
 pub mod validate;
 
@@ -25,6 +26,9 @@ use validate::{
 pub const CONFIG_VERSION: u32 = 1;
 
 pub const DEFAULT_JQL: &str =
+    "assignee = currentUser() AND sprint IN openSprints() ORDER BY status DESC, updated DESC";
+/// The default before 1.1.6: a config still holding it gets the new default.
+pub const OLD_DEFAULT_JQL: &str =
     "assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC";
 
 pub const DEFAULT_GITLAB_URL: &str = "https://gitlab.com";
@@ -368,7 +372,7 @@ impl Config {
                 base_url: normalize_base_url(get("jira.baseUrl")),
                 email: str_of(get("jira.email")).unwrap_or_default(),
                 jql: str_of(get("jira.jql"))
-                    .filter(|s| !s.is_empty())
+                    .filter(|s| !s.is_empty() && s.trim() != OLD_DEFAULT_JQL)
                     .unwrap_or_else(|| DEFAULT_JQL.to_string()),
                 max_results: num(get("jira.maxResults"), 50.0, 1.0, 1000.0).round() as u32,
             },

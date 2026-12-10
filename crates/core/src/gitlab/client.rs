@@ -201,6 +201,32 @@ impl GitLabClient {
         Ok(list(self.get("/merge_requests", &params, cancel).await?))
     }
 
+    /// One page of MRs for the "All MRs" tab, from `path` (`/merge_requests`, a group's or a
+    /// project's), newest update first, and whether there is a next page.
+    pub async fn search_merge_requests(
+        &self,
+        path: &str,
+        params: &[(&str, Option<String>)],
+        page: u32,
+        per_page: u32,
+        cancel: &CancellationToken,
+    ) -> Result<(Vec<Value>, bool), RequestError> {
+        let mut all: Params = params.to_vec();
+        all.push(p("order_by", "updated_at"));
+        all.push(p("sort", "desc"));
+        all.push(p("per_page", per_page));
+        all.push(p("page", page.max(1)));
+        let r = self.get_raw(path, &all, cancel).await?;
+        let next = r
+            .headers
+            .get("x-next-page")
+            .is_some_and(|n| !n.trim().is_empty());
+        let items = list(r.data);
+        let more =
+            next || (items.len() as u32 >= per_page && !r.headers.contains_key("x-next-page"));
+        Ok((items, more))
+    }
+
     pub async fn merge_request(
         &self,
         project_id: u64,
@@ -439,6 +465,22 @@ impl GitLabClient {
             )
             .await?;
         Ok(v.get("changes").cloned().map(list).unwrap_or_default())
+    }
+
+    /// Commits of an MR, newest first (at most 3 pages of 100).
+    pub async fn mr_commits(
+        &self,
+        project_id: u64,
+        iid: u64,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<Value>, RequestError> {
+        self.get_all(
+            &format!("/projects/{project_id}/merge_requests/{iid}/commits"),
+            &[],
+            3,
+            cancel,
+        )
+        .await
     }
 
     pub async fn discussions(

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mrLists } from "../mock/fixtures";
-import { approvalText, fileDiff, jiraKeyOf, roleText, waitingFor } from "./mr";
+import { approvalText, fileDiff, isOpen, jiraKeyOf, roleText, stateOf, waitingFor } from "./mr";
 
 describe("mr helpers", () => {
   const lists = mrLists();
@@ -30,5 +30,19 @@ describe("mr helpers", () => {
     expect(f?.hunks[0].lines.map((l) => l.kind)).toEqual(["del", "add", "ctx"]);
     const added = fileDiff({ oldPath: "b.ts", newPath: "b.ts", newFile: true, renamedFile: false, deletedFile: false, diff: "@@ -0,0 +1 @@\n+x\n", additions: 1, deletions: 0, tooLarge: false, collapsed: false });
     expect(added?.status).toBe("added");
+  });
+});
+
+describe("MR state", () => {
+  it("reads GitLab's state", () => {
+    expect(stateOf({ state: "merged", draft: false }).text).toBe("Merged");
+    expect(stateOf({ state: "closed", draft: false }).text).toBe("Closed");
+    expect(stateOf({ state: "opened", draft: true }).text).toBe("Draft");
+    expect(stateOf({ state: "opened", draft: false }).text).toBe("Open");
+  });
+  it("treats a list item without a state as open", () => {
+    expect(isOpen({ state: "" })).toBe(true);
+    expect(isOpen({ state: "opened" })).toBe(true);
+    expect(isOpen({ state: "merged" })).toBe(false);
   });
 });

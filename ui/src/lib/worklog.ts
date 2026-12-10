@@ -84,3 +84,13 @@ export function nextStart(entries: { startedAt: string; hours: number }[], fallb
   const q = Math.round(latest / 15) * 15;
   return latest > 0 && q < 24 * 60 ? hhmm(q) : fallback;
 }
+
+/** Jira refused a status change because its screen wants the time spent (a worklog). */
+export function asksForTimeSpent(message: string): boolean {
+  return /time\s*spent|worklog|log\s*work|timetracking|thời gian (đã )?làm/i.test(message);
+}
+
+/** Jira can't take a worklog inside this transition (no Log Work field on its screen). */
+export function worklogNotOnScreen(message: string): boolean {
+  return /cannot be set|not on the appropriate screen|unknown field/i.test(message);
+}

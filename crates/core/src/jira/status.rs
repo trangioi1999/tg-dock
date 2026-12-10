@@ -7,6 +7,7 @@ use tokio_util::sync::CancellationToken;
 use ts_rs::TS;
 
 use super::mapper::{map_status_category, s};
+use super::worklog::WorklogInput;
 use super::JiraClient;
 use crate::http::RequestError;
 use crate::models::StatusCategory;
@@ -61,18 +62,21 @@ pub async fn list_transitions(
         .collect())
 }
 
-/// Move `key` through `transition_id`, after checking the workflow still offers it.
-/// Returns the status it moved to.
+/// Move `key` through `transition_id`, after checking the workflow still offers it; `worklog` is
+/// logged by the same request. Returns the status it moved to.
 pub async fn transition_issue(
     client: &JiraClient,
     key: &str,
     transition_id: &str,
+    worklog: Option<&WorklogInput>,
     cancel: &CancellationToken,
 ) -> Result<Option<JiraTransition>, RequestError> {
     let offered = list_transitions(client, key, cancel).await?;
     let Some(t) = offered.into_iter().find(|t| t.id == transition_id) else {
         return Ok(None);
     };
-    client.do_transition(key, transition_id, cancel).await?;
+    client
+        .do_transition(key, transition_id, worklog, cancel)
+        .await?;
     Ok(Some(t))
 }

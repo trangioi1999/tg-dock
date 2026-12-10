@@ -11,8 +11,8 @@ use super::mapper::{flag, map_merge_request, map_user, st, string, uint};
 use super::GitLabClient;
 use crate::http::{to_ui_error, Log, RequestError};
 use crate::models::{
-    Approvals, DiffStat, MergeRequestItem, MergeRequestLists, MrDetail, MrDiscussion, MrFile,
-    MrNote, MrRole, NoteRef, UiError, UiErrorKind,
+    Approvals, DiffStat, MergeRequestItem, MergeRequestLists, MrCommit, MrDetail, MrDiscussion,
+    MrFile, MrNote, MrQuery, MrRole, MrSearchResult, NoteRef, SourceCheck, UiError, UiErrorKind,
 };
 
 pub const APPROVAL_CONCURRENCY: usize = 8;
@@ -144,11 +144,12 @@ pub async fn load_merge_requests(
 ) -> Result<MergeRequestLists, RequestError> {
     // Only the review list needs my username: the other two lists do not wait for it.
     let review_list = async {
-        let me = string(&client.current_user(cancel).await?, "username");
+        let user = client.current_user(cancel).await?;
+        let me = string(&user, "username");
         let review = client.open_merge_requests("all", Some(&me), cancel).await?;
-        Ok::<_, RequestError>((me, review))
+        Ok::<_, RequestError>(((me, map_user(&user)), review))
     };
-    let ((me, review), assigned, created) = tokio::try_join!(
+    let (((me, me_user), review), assigned, created) = tokio::try_join!(
         review_list,
         client.open_merge_requests("assigned_to_me", None, cancel),
         client.open_merge_requests("created_by_me", None, cancel),
@@ -199,7 +200,9 @@ pub async fn load_merge_requests(
         .await
         .into_iter()
         .collect::<Result<_, _>>()?;
-    Ok(split_tabs(items, &me))
+    let mut lists = split_tabs(items, &me);
+    lists.me_user = Some(me_user).filter(|u| !u.username.is_empty());
+    Ok(lists)
 }
 
 /// Roles of `me` on a single MR (detail endpoint).
@@ -325,11 +328,18 @@ pub async fn load_mr_detail(
     me: &str,
     cancel: &CancellationToken,
 ) -> Result<MrDetail, RequestError> {
-    let (raw, approvals, raw_files, raw_discussions) = tokio::try_join!(
+    let (raw, approvals, raw_files, raw_discussions, raw_commits) = tokio::try_join!(
         client.merge_request(project_id, iid, cancel),
         client.approvals(project_id, iid, cancel),
         files(client, project_id, iid, cancel),
         client.discussions(project_id, iid, cancel),
+        // The commit list is extra: without it the MR still shows.
+        async {
+            Ok(client
+                .mr_commits(project_id, iid, cancel)
+                .await
+                .unwrap_or_default())
+        },
     )?;
     let mut mr = map_merge_request(&raw, roles_of(&raw, me));
     apply_approvals(&mut mr, map_approvals(&approvals), me);
@@ -351,7 +361,25 @@ pub async fn load_mr_detail(
         files,
         files_truncated,
         discussions,
+        commits: raw_commits.iter().map(map_commit).collect(),
     })
+}
+
+pub fn map_commit(raw: &Value) -> MrCommit {
+    let id = string(raw, "id");
+    MrCommit {
+        short_id: st(raw, "short_id")
+            .map(str::to_string)
+            .unwrap_or_else(|| id.chars().take(8).collect()),
+        id,
+        title: string(raw, "title"),
+        author_name: string(raw, "author_name"),
+        authored_at: st(raw, "authored_date")
+            .or_else(|| st(raw, "created_at"))
+            .unwrap_or("")
+            .to_string(),
+        url: string(raw, "web_url"),
+    }
 }
 
 /// Approve at the sha the user saw; a non-empty comment is posted first.
@@ -402,4 +430,123 @@ pub fn mr_ui_error(error: &RequestError, client: &GitLabClient) -> UiError {
         _ => {}
     }
     ui
+}
+
+/// MRs per group or project on one page of the "All MRs" tab.
+pub const SEARCH_PAGE: u32 = 20;
+
+/// One page of the "All MRs" tab: merged MRs, other people's MRs, a search. "Everyone" looks in
+/// the groups and projects of Settings → GitLab (all of GitLab when there are none); a group or
+/// project that can't be read is skipped and reported, unless every one fails.
+pub async fn search_merge_requests(
+    client: &GitLabClient,
+    me: &str,
+    q: &MrQuery,
+    groups: &[String],
+    projects: &[String],
+    cancel: &CancellationToken,
+) -> Result<MrSearchResult, RequestError> {
+    let mut params: Vec<(&str, Option<String>)> = vec![(
+        "state",
+        Some(match q.state.as_str() {
+            "merged" | "opened" | "closed" => q.state.clone(),
+            _ => "all".into(),
+        }),
+    )];
+    let search = q.search.trim();
+    if let Some(iid) = search.strip_prefix('!').and_then(|n| n.parse::<u64>().ok()) {
+        params.push(("iids[]", Some(iid.to_string())));
+    } else if !search.is_empty() {
+        params.push(("search", Some(search.to_string())));
+    }
+    // (path, group?, id shown when it fails)
+    let mut sources: Vec<(String, Option<(bool, String)>)> = Vec::new();
+    match q.who.as_str() {
+        "mine" => {
+            params.push(("scope", Some("created_by_me".into())));
+            sources.push(("/merge_requests".into(), None));
+        }
+        "reviewed" => {
+            params.push(("scope", Some("all".into())));
+            params.push(("reviewer_username", Some(me.to_string())));
+            sources.push(("/merge_requests".into(), None));
+        }
+        _ => {
+            params.push(("scope", Some("all".into())));
+            for g in groups {
+                sources.push((
+                    format!(
+                        "/groups/{}/merge_requests",
+                        super::client::encode_project(g)
+                    ),
+                    Some((true, g.clone())),
+                ));
+            }
+            for p in projects {
+                sources.push((
+                    format!(
+                        "/projects/{}/merge_requests",
+                        super::client::encode_project(p)
+                    ),
+                    Some((false, p.clone())),
+                ));
+            }
+            if sources.is_empty() {
+                sources.push(("/merge_requests".into(), None));
+            }
+        }
+    }
+    let pages =
+        futures::future::join_all(sources.iter().map(|(path, _)| {
+            client.search_merge_requests(path, &params, q.page, SEARCH_PAGE, cancel)
+        }))
+        .await;
+    let mut raws: Vec<Value> = Vec::new();
+    let mut more = false;
+    let mut skipped = Vec::new();
+    let mut first_error = None;
+    let total = sources.len();
+    for ((_, source), page) in sources.into_iter().zip(pages) {
+        match page {
+            Ok((items, next)) => {
+                raws.extend(items);
+                more |= next;
+            }
+            Err(e) => {
+                if e.is_cancelled() {
+                    return Err(e);
+                }
+                if let Some((group, id)) = source {
+                    skipped.push(SourceCheck {
+                        error: Some(crate::cr::source_error(
+                            &e,
+                            &id,
+                            group,
+                            client.http().timeout(),
+                        )),
+                        id,
+                        group,
+                    });
+                }
+                first_error.get_or_insert(e);
+            }
+        }
+    }
+    if skipped.len() == total || (total == 1 && first_error.is_some()) {
+        if let Some(e) = first_error {
+            return Err(e);
+        }
+    }
+    let mut seen = std::collections::HashSet::new();
+    let mut items: Vec<MergeRequestItem> = raws
+        .iter()
+        .filter(|raw| seen.insert((uint(raw, "project_id"), uint(raw, "iid"))))
+        .map(|raw| map_merge_request(raw, roles_of(raw, me)))
+        .collect();
+    items.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+    Ok(MrSearchResult {
+        items,
+        more,
+        skipped,
+    })
 }

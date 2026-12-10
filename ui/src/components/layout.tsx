@@ -44,15 +44,23 @@ function syncState(): { latest?: string; error: boolean; loading: boolean } {
   return { latest, error: states.some((s) => s.status === "error"), loading: states.some((s) => s.status === "loading") };
 }
 
-/** Me, from the MR lists: full name and username. */
-export function me(): { name?: string; username?: string } {
+/** Me, as GitLab knows me: name, username and avatar (from the MR lists). */
+export function me(): { name?: string; username?: string; avatarUrl?: string } {
   const lists = board.value?.mr.data;
   if (!lists) return {};
+  if (lists.meUser) return { name: lists.meUser.name, username: lists.meUser.username, avatarUrl: lists.meUser.avatarUrl };
   for (const m of [...lists.review, ...lists.assigned, ...lists.created]) {
     const u = [m.author, ...m.reviewers].find((x) => x?.username === lists.me);
-    if (u) return { name: u.name, username: u.username };
+    if (u) return { name: u.name, username: u.username, avatarUrl: u.avatarUrl };
   }
   return { username: lists.me };
+}
+
+/** The sidebar avatar: the GitLab picture, or the first letter when there is none (or it fails). */
+function MeAvatar({ name, url }: { name: string; url?: string }) {
+  const [broken, setBroken] = useState<string | null>(null);
+  if (url && broken !== url) return <img class="avatar" src={url} alt="" onError={() => setBroken(url)} />;
+  return <div class="avatar">{name.slice(0, 1).toUpperCase()}</div>;
 }
 
 export function Side({ onMenu }: { onMenu: () => void }) {
@@ -108,9 +116,9 @@ export function Side({ onMenu }: { onMenu: () => void }) {
         <span class="lb">Collapse</span>
       </button>
       <button class="me" onClick={onMenu} aria-haspopup="menu" title={mini ? (who.name ?? who.username ?? "Account") : undefined}>
-        <div class="avatar">{(who.name ?? who.username ?? "?").slice(0, 1).toUpperCase()}</div>
+        <MeAvatar name={who.name ?? who.username ?? "?"} url={who.avatarUrl} />
         <div class="me-t" style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
-          <b class="ellipsis">{who.name ?? "TG Dock"}</b>
+          <b class="ellipsis">{who.name ?? who.username ?? "TG Dock"}</b>
           <small>{who.username ? `@${who.username}` : "Not signed in"}</small>
         </div>
         <svg class="me-c" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#667085" stroke-width="2" aria-hidden="true">

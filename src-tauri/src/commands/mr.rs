@@ -5,10 +5,12 @@ use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
 use tg_dock_core::board::SourceData;
 use tg_dock_core::git::{ensure_branch_worktree, project_slug};
-use tg_dock_core::gitlab::mr::{approve, load_mr_detail, merge_ui_error, mr_ui_error};
+use tg_dock_core::gitlab::mr::{
+    approve, load_mr_detail, merge_ui_error, mr_ui_error, search_merge_requests,
+};
 use tg_dock_core::gitlab::GitLabClient;
 use tg_dock_core::ide::{ide_label, open_with_cli};
-use tg_dock_core::models::{MrDetail, SourceId, UiError, UiErrorKind};
+use tg_dock_core::models::{MrDetail, MrQuery, MrSearchResult, SourceId, UiError, UiErrorKind};
 use tg_dock_core::repos::{expand_home, find_repo};
 use tokio_util::sync::CancellationToken;
 
@@ -47,6 +49,27 @@ pub async fn mr_detail(
     load_mr_detail(&client, project_id, iid, &me, &CancellationToken::new())
         .await
         .map_err(|e| mr_ui_error(&e, &client))
+}
+
+/// One page of the "All MRs" tab: merged MRs, other people's MRs, a search.
+#[tauri::command]
+pub async fn mr_search(
+    state: State<'_, AppState>,
+    query: MrQuery,
+) -> Result<MrSearchResult, UiError> {
+    let client = state.board.gitlab_for_actions()?;
+    let me = me(&state, &client).await?;
+    let config = state.config();
+    search_merge_requests(
+        &client,
+        &me,
+        &query,
+        &config.gitlab.group_ids,
+        &config.gitlab.project_ids,
+        &CancellationToken::new(),
+    )
+    .await
+    .map_err(|e| mr_ui_error(&e, &client))
 }
 
 #[tauri::command]

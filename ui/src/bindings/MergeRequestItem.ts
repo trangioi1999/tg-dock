@@ -36,4 +36,8 @@ userNotesCount: number,
  * Latest comments by other people on an MR I opened or am assigned to, newest first
  * (empty on MRs I only review). Background notices diff these between loads.
  */
-recentComments: Array<NoteRef>, };
+recentComments: Array<NoteRef>, 
+/**
+ * "opened", "merged", "closed" or "locked".
+ */
+state: string, mergedAt?: string, mergedBy?: UserRef, };

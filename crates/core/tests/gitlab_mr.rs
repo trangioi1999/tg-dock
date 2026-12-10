@@ -123,7 +123,7 @@ async fn loads_three_lists_with_approvals_and_survives_an_approval_error() {
             .on(
                 Method::Get,
                 "/api/v4/user",
-                |_, _| json!({"username": "me"}),
+                |_, _| json!({"username": "me", "name": "Trần Giỏi", "avatar_url": "https://gl.test/a.png"}),
             )
             .route(
                 |u, _| {
@@ -182,6 +182,11 @@ async fn loads_three_lists_with_approvals_and_survives_an_approval_error() {
         .await
         .unwrap();
     assert_eq!(lists.me, "me");
+    let me = lists.me_user.as_ref().unwrap();
+    assert_eq!(
+        (me.name.as_str(), me.avatar_url.as_deref()),
+        ("Trần Giỏi", Some("https://gl.test/a.png"))
+    );
     // !2 is both reviewer and assignee: it only shows in the review tab, before the approved !1.
     assert_eq!(
         lists.review.iter().map(|m| m.iid).collect::<Vec<_>>(),
@@ -268,6 +273,12 @@ fn detail_routes(diffs_404: bool) -> FakeTransport {
             v
         })
         .on(Method::Get, "/api/v4/projects/1/merge_requests/7/approvals", |_, _| approvals(&[]))
+        .on(Method::Get, "/api/v4/projects/1/merge_requests/7/commits", |_, _| {
+            json!([
+                {"id": "abcdef1234567890", "short_id": "abcdef12", "title": "BB-1 fix", "author_name": "Me", "authored_date": "2026-10-01T00:00:00Z", "web_url": "https://g/c/abcdef1"},
+                {"id": "1234567890abcdef", "title": "first", "author_name": "Lan", "created_at": "2026-09-30T00:00:00Z", "web_url": "https://g/c/1234567"}
+            ])
+        })
         .on(Method::Get, "/api/v4/projects/1/merge_requests/7/discussions", |_, _| {
             json!([
                 {"id": "d1", "notes": [{"id": 1, "body": "why?", "resolvable": true, "resolved": false, "created_at": "c", "author": {"username": "lan"}, "position": {"new_path": "a.rs", "new_line": 3}}, {"id": 2, "body": "because", "created_at": "c2", "author": {"username": "me"}}]},
@@ -324,6 +335,24 @@ async fn check_detail(t: FakeTransport) {
         (Some("a.rs"), Some(3))
     );
     assert_eq!(d.mr.unresolved_threads, 1);
+    let commits: Vec<(&str, &str, &str)> = d
+        .commits
+        .iter()
+        .map(|c| {
+            (
+                c.short_id.as_str(),
+                c.title.as_str(),
+                c.authored_at.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        commits,
+        vec![
+            ("abcdef12", "BB-1 fix", "2026-10-01T00:00:00Z"),
+            ("12345678", "first", "2026-09-30T00:00:00Z")
+        ]
+    );
 }
 
 #[tokio::test]
@@ -448,4 +477,108 @@ fn caps_huge_diffs() {
     assert!(f.too_large);
     assert!(f.diff.is_empty());
     assert_eq!(f.additions, 200_000);
+}
+
+#[tokio::test]
+async fn all_mrs_search_the_settings_groups_and_skip_a_hidden_one() {
+    let t = Arc::new(
+        FakeTransport::new()
+            .on(Method::Get, "/api/v4/groups/web/merge_requests", |u, _| {
+                assert_eq!(query(u, "state").as_deref(), Some("merged"));
+                assert_eq!(query(u, "scope").as_deref(), Some("all"));
+                assert_eq!(query(u, "search").as_deref(), Some("BB-1"));
+                let mut a = mr(1, 1, "2026-10-01T00:00:00Z");
+                a["state"] = json!("merged");
+                a["merged_at"] = json!("2026-10-01T00:00:00Z");
+                a["merged_by"] = json!({"username": "lan", "name": "Lan"});
+                json!([a, mr(1, 2, "2026-10-03T00:00:00Z")])
+            })
+            .on(
+                Method::Get,
+                "/api/v4/projects/web%2Fapp/merge_requests",
+                |_, _| {
+                    json!([
+                        mr(1, 2, "2026-10-03T00:00:00Z"),
+                        mr(2, 5, "2026-10-02T00:00:00Z")
+                    ])
+                },
+            ),
+    );
+    let q = MrQuery {
+        state: "merged".into(),
+        who: "everyone".into(),
+        search: " BB-1 ".into(),
+        page: 1,
+    };
+    let r = search_merge_requests(
+        &client(&t),
+        "me",
+        &q,
+        &["web".into(), "hidden".into()],
+        &["web/app".into()],
+        &CancellationToken::new(),
+    )
+    .await
+    .unwrap();
+    let got: Vec<(u64, u64)> = r.items.iter().map(|m| (m.project_id, m.iid)).collect();
+    assert_eq!(got, vec![(1, 2), (2, 5), (1, 1)]);
+    let merged = r.items.iter().find(|m| m.iid == 1).unwrap();
+    assert_eq!(merged.state, "merged");
+    assert_eq!(
+        merged.merged_by.as_ref().map(|u| u.name.as_str()),
+        Some("Lan")
+    );
+    assert_eq!(merged.roles, vec![MrRole::Reviewer]);
+    assert!(!r.more);
+    assert_eq!(r.skipped.len(), 1);
+    assert_eq!(r.skipped[0].id, "hidden");
+    assert!(r.skipped[0].error.as_ref().unwrap().message.contains("404"));
+}
+
+#[tokio::test]
+async fn my_mrs_and_an_iid_go_to_the_global_list() {
+    let t = Arc::new(
+        FakeTransport::new().on(Method::Get, "/api/v4/merge_requests", |u, _| {
+            assert_eq!(query(u, "scope").as_deref(), Some("created_by_me"));
+            assert_eq!(query(u, "state").as_deref(), Some("all"));
+            assert_eq!(query(u, "iids[]").as_deref(), Some("12"));
+            assert_eq!(query(u, "page").as_deref(), Some("2"));
+            json!([mr(1, 12, "2026-10-01T00:00:00Z")])
+        }),
+    );
+    let q = MrQuery {
+        state: "all".into(),
+        who: "mine".into(),
+        search: "!12".into(),
+        page: 2,
+    };
+    let r = search_merge_requests(
+        &client(&t),
+        "me",
+        &q,
+        &["web".into()],
+        &[],
+        &CancellationToken::new(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(r.items.len(), 1);
+    // Every source failing is an error, not an empty list.
+    let t = Arc::new(FakeTransport::new());
+    let q = MrQuery {
+        state: "all".into(),
+        who: "everyone".into(),
+        search: String::new(),
+        page: 1,
+    };
+    assert!(search_merge_requests(
+        &client(&t),
+        "me",
+        &q,
+        &["web".into()],
+        &[],
+        &CancellationToken::new()
+    )
+    .await
+    .is_err());
 }

@@ -429,7 +429,9 @@ async fn moves_an_issue_only_through_an_offered_transition() {
         "",
         "pat",
     );
-    let moved = transition_issue(&c, "BB-1", "31", &none()).await.unwrap();
+    let moved = transition_issue(&c, "BB-1", "31", None, &none())
+        .await
+        .unwrap();
     assert_eq!(moved.map(|m| m.to_status), Some("Done".into()));
     let post = t
         .calls()
@@ -442,7 +444,9 @@ async fn moves_an_issue_only_through_an_offered_transition() {
     );
     // A transition the workflow no longer offers is not sent.
     assert_eq!(
-        transition_issue(&c, "BB-1", "99", &none()).await.unwrap(),
+        transition_issue(&c, "BB-1", "99", None, &none())
+            .await
+            .unwrap(),
         None
     );
     assert_eq!(
@@ -451,6 +455,54 @@ async fn moves_an_issue_only_through_an_offered_transition() {
             .filter(|r| r.method == Method::Post)
             .count(),
         1
+    );
+}
+
+#[tokio::test]
+async fn a_transition_can_log_the_time_its_screen_asks_for() {
+    use tg_dock_core::jira::status::*;
+    use tg_dock_core::jira::worklog::WorklogInput;
+    let t = Arc::new(
+        FakeTransport::new()
+            .on(Method::Get, "/rest/api/2/issue/BB-1/transitions", |_, _| {
+                transitions_body()
+            })
+            .on(
+                Method::Post,
+                "/rest/api/2/issue/BB-1/transitions",
+                |_, _| HttpResponse {
+                    status: 204,
+                    headers: Default::default(),
+                    body: String::new(),
+                },
+            ),
+    );
+    let c = client(
+        t.clone(),
+        JiraDeployment::Server,
+        "https://jira.acme.vn",
+        "",
+        "pat",
+    );
+    let w = WorklogInput {
+        started: "2026-12-10T08:00:00.000+0700".into(),
+        seconds: 5400,
+        comment: Some("done".into()),
+    };
+    transition_issue(&c, "BB-1", "31", Some(&w), &none())
+        .await
+        .unwrap();
+    let post = t
+        .calls()
+        .into_iter()
+        .find(|r| r.method == Method::Post)
+        .unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(post.body.as_deref().unwrap()).unwrap(),
+        json!({
+            "transition": {"id": "31"},
+            "update": {"worklog": [{"add": {"started": "2026-12-10T08:00:00.000+0700", "timeSpent": "90m", "comment": "done"}}]}
+        })
     );
 }
 

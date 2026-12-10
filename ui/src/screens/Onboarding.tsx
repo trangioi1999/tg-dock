@@ -180,6 +180,27 @@ export function Onboarding() {
     setBusy(false);
   };
 
+  // A teammate's exported config fills everything but the tokens: go straight to GitLab for them.
+  const importShared = async () => {
+    setBusy(true);
+    try {
+      const r = await api.configImportFile();
+      if (r) {
+        await loadSettings();
+        setSeeded(false);
+        if (r.imported.length) {
+          setImported(`Imported the team config${r.files[0] ? ` from ${r.files[0]}` : ""}. Add your own GitLab and Jira tokens to finish.`);
+          setDone(new Set([REPOS]));
+          setStep(GITLAB);
+        }
+        if (r.errors.length) toast(r.errors.join(" "), "info", 9000);
+      }
+    } catch (e) {
+      toast(asUiError(e).message, "error", 8000);
+    }
+    setBusy(false);
+  };
+
   // Several folders can be scanned: results add up, earlier ticks stay.
   const scan = async () => {
     try {
@@ -256,6 +277,11 @@ export function Onboarding() {
             <small>About 3 minutes. You can change everything later in Settings.</small>
           </div>
           <span class="grow" />
+          {step !== READY && (
+            <button class="btn ghost sm" disabled={busy} title="A config.json a teammate exported from Settings → Quick setup. Tokens are never in it." onClick={importShared}>
+              Import a teammate's config…
+            </button>
+          )}
           <button class="btn ghost sm" onClick={close}>
             {step === READY ? "Close" : "Skip for now"}
           </button>

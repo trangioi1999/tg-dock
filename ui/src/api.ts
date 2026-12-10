@@ -22,6 +22,8 @@ import type { TagResult } from "./bindings/TagResult";
 import type { ImportResult } from "./bindings/ImportResult";
 import type { ConnectionCheck } from "./bindings/ConnectionCheck";
 import type { MrDetail } from "./bindings/MrDetail";
+import type { MrQuery } from "./bindings/MrQuery";
+import type { MrSearchResult } from "./bindings/MrSearchResult";
 import type { PatchResult } from "./bindings/PatchResult";
 import type { ProjectOption } from "./bindings/ProjectOption";
 import type { SourceCheck } from "./bindings/SourceCheck";
@@ -33,6 +35,7 @@ import type { RepoStatus } from "./bindings/RepoStatus";
 import type { SettingsView } from "./bindings/SettingsView";
 import type { SourceId } from "./bindings/SourceId";
 import type { UiError } from "./bindings/UiError";
+import type { WorklogInput } from "./bindings/WorklogInput";
 import type { WorktreeUsage } from "./bindings/WorktreeUsage";
 
 export type TokenSource = "jira" | "gitlab";
@@ -49,12 +52,13 @@ export interface Commands {
   connection_test: [{}, ConnectionCheck[]];
   jira_boards: [{}, BoardOption[]];
   jira_transitions: [{ key: string }, JiraTransition[]];
-  jira_transition: [{ key: string; transitionId: string }, JiraTransition];
+  jira_transition: [{ key: string; transitionId: string; worklog: WorklogInput | null }, JiraTransition];
   jira_log_work: [{ key: string; started: string; seconds: number; comment: string | null }, null];
   gitlab_projects: [{ groupIds: string[] }, ProjectOption[]];
   gitlab_check_sources: [{ groupIds: string[]; projectIds: string[] }, SourceCheck[]];
   deploy_detect_prefixes: [{ projects: string[] }, TagGuess[]];
   mr_detail: [{ projectId: number; iid: number }, MrDetail];
+  mr_search: [{ query: MrQuery }, MrSearchResult];
   mr_approve: [{ projectId: number; iid: number; sha: string; comment: string | null }, null];
   mr_unapprove: [{ projectId: number; iid: number }, null];
   mr_merge: [{ projectId: number; iid: number; sha: string; squash: boolean; removeSourceBranch: boolean }, null];
@@ -83,6 +87,7 @@ export interface Commands {
   review_dismiss: [{ runId: string }, null];
   import_taskpilot: [{}, ImportResult];
   config_import_file: [{}, ImportResult | null];
+  config_export_file: [{}, string | null];
   pick_folder: [{}, string | null];
   repos_scan: [{ dir: string }, RepoCandidate[]];
   repos_status: [{}, RepoStatus[]];
@@ -136,12 +141,13 @@ export const api = {
   connectionTest: () => call("connection_test", {}),
   jiraBoards: () => call("jira_boards", {}),
   jiraTransitions: (key: string) => call("jira_transitions", { key }),
-  jiraTransition: (key: string, transitionId: string) => call("jira_transition", { key, transitionId }),
+  jiraTransition: (key: string, transitionId: string, worklog: WorklogInput | null = null) => call("jira_transition", { key, transitionId, worklog }),
   jiraLogWork: (key: string, started: string, seconds: number, comment: string | null) => call("jira_log_work", { key, started, seconds, comment }),
   gitlabProjects: (groupIds: string[]) => call("gitlab_projects", { groupIds }),
   gitlabCheckSources: (groupIds: string[], projectIds: string[]) => call("gitlab_check_sources", { groupIds, projectIds }),
   deployDetectPrefixes: (projects: string[]) => call("deploy_detect_prefixes", { projects }),
   mrDetail: (projectId: number, iid: number) => call("mr_detail", { projectId, iid }),
+  mrSearch: (query: MrQuery) => call("mr_search", { query }),
   mrApprove: (projectId: number, iid: number, sha: string, comment: string | null) => call("mr_approve", { projectId, iid, sha, comment }),
   mrUnapprove: (projectId: number, iid: number) => call("mr_unapprove", { projectId, iid }),
   mrMerge: (projectId: number, iid: number, sha: string, squash: boolean, removeSourceBranch: boolean) => call("mr_merge", { projectId, iid, sha, squash, removeSourceBranch }),
@@ -170,6 +176,7 @@ export const api = {
   reviewDismiss: (runId: string) => call("review_dismiss", { runId }),
   importTaskpilot: () => call("import_taskpilot", {}),
   configImportFile: () => call("config_import_file", {}),
+  configExportFile: () => call("config_export_file", {}),
   pickFolder: () => call("pick_folder", {}),
   reposScan: (dir: string) => call("repos_scan", { dir }),
   reposStatus: () => call("repos_status", {}),

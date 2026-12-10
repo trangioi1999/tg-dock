@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { between, endTime, formatDuration, jiraStarted, nextStart, parseDuration, restOfDay } from "./worklog";
+import { asksForTimeSpent, between, endTime, formatDuration, jiraStarted, nextStart, parseDuration, restOfDay, worklogNotOnScreen } from "./worklog";
 
 describe("parseDuration", () => {
   it("reads hours and minutes the way people type them", () => {
@@ -48,5 +48,17 @@ describe("from / to", () => {
     expect(nextStart([{ startedAt: at(8), hours: 4 }, { startedAt: at(13), hours: 1.5 }])).toBe("14:30");
     expect(nextStart([{ startedAt: at(9, 2), hours: 2.5 }])).toBe("11:30");
     expect(nextStart([])).toBe("08:00");
+  });
+});
+
+describe("Jira's answers to a status change", () => {
+  it("knows when the screen wants the time spent", () => {
+    expect(asksForTimeSpent("Jira trả về lỗi 400. Chi tiết: Time Spent is required.")).toBe(true);
+    expect(asksForTimeSpent("Jira trả về lỗi 400. Chi tiết: You must log work before resolving.")).toBe(true);
+    expect(asksForTimeSpent("Jira trả về lỗi 400. Chi tiết: Resolution is required.")).toBe(false);
+  });
+  it("knows when a worklog can't ride along", () => {
+    expect(worklogNotOnScreen("Field 'worklog' cannot be set. It is not on the appropriate screen, or unknown.")).toBe(true);
+    expect(worklogNotOnScreen("Time Spent is required")).toBe(false);
   });
 });

@@ -82,6 +82,11 @@ const BoltIcon = ({ size = 16 }: { size?: number }) => (
     <path d="M13 2L4 14h7l-1 8 9-12h-7z" />
   </svg>
 );
+const ShareIcon = ({ size = 16 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="#12b76a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
+  </svg>
+);
 const BellIcon = ({ size = 16 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="#e5372b" stroke-width="2.2" aria-hidden="true">
     <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4" />
@@ -108,7 +113,7 @@ const META: Record<SettingsTab, { label: string; bg: string; icon: (s: number) =
   sprint: { label: "Sprint & FTE", bg: "var(--blue-soft)", icon: (s) => <Glyph name="chart" size={s} />, title: "Sprint & FTE", sub: "How hours and daily FTE are counted" },
   deploy: { label: "Deploy", bg: "var(--green-soft)", icon: (s) => <Glyph name="rocket" size={s} />, title: "Deploy", sub: "Components that get tags, and quick picks" },
   agent: { label: "AI agent", bg: "var(--violet-soft)", icon: (s) => <TermIcon size={s} />, title: "AI agent", sub: "Agent used to fix LinearB comments" },
-  quick: { label: "Quick setup", bg: "var(--amber-soft)", icon: (s) => <BoltIcon size={s} />, group: "App", title: "Quick setup", sub: "Reuse a config you already have instead of typing. Tokens aren't in the file, so they stay as they are." },
+  quick: { label: "Quick setup", bg: "var(--amber-soft)", icon: (s) => <BoltIcon size={s} />, group: "App", title: "Quick setup", sub: "Reuse a config you already have, or export yours so a teammate starts with the same setup. Tokens are never in the file." },
   notify: { label: "Notifications", bg: "var(--red-soft)", icon: (s) => <BellIcon size={s} />, title: "Notifications", sub: "Desktop alerts when something needs you" },
   system: { label: "System", bg: "#e6f7f4", icon: (s) => <Glyph name="gear" size={s} />, title: "System", sub: "Appearance, interface size, background running and refresh" },
 };
@@ -478,7 +483,7 @@ function JiraPanel({ view, d }: { view: SettingsView; d: Draft }) {
       </div>
       <div class="card">
         <h3 style={{ margin: "0 0 14px", fontSize: "15px", fontWeight: 600 }}>Which tasks</h3>
-        <Field label="JQL" k="jira.jql" id="f-jql" hint="Default: tasks assigned to you that aren't done">
+        <Field label="JQL" k="jira.jql" id="f-jql" hint="Default: your tasks in the open sprints — assignee = currentUser() AND sprint IN openSprints() ORDER BY status DESC, updated DESC">
           <textarea id="f-jql" class="input" style={invalid("jira.jql")} rows={2} value={String(d["jira.jql"] ?? "")} onInput={(e) => set("jira.jql", e.currentTarget.value)} spellcheck={false} />
         </Field>
         <Field label="Max tasks" k="jira.maxResults" id="f-max" style={{ marginTop: "14px" }}>
@@ -1663,6 +1668,20 @@ function QuickPanel() {
       <button class="act" disabled={busy} title="TG Dock's config.json (a backup, another machine) or VS Code / Kiro settings.json" onClick={() => run(async () => afterImport(await api.configImportFile(), "the file"))}>
         <FolderIcon size={26} color="#f79009" />
         Import from file…
+      </button>
+      <button
+        class="act"
+        disabled={busy}
+        title="Save every setting to a file a teammate can import. Tokens and your Jira email are left out."
+        onClick={() =>
+          run(async () => {
+            const path = await api.configExportFile();
+            if (path) toast(`Saved ${path}. Tokens and your Jira email aren't in it: teammates add their own.`, "ok", 8000);
+          })
+        }
+      >
+        <ShareIcon size={26} />
+        Export for teammates…
       </button>
       <button class="act" onClick={() => navigate("onboarding")}>
         <BoltIcon size={26} />

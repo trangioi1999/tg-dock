@@ -186,15 +186,18 @@ export function createMock(options: MockOptions = {}): Handler {
       const all: JiraTransition[] = [
         { id: "11", name: "To Do", toStatus: "To Do", toCategory: "todo", hasScreen: false },
         { id: "21", name: "Start progress", toStatus: "In Progress", toCategory: "inprogress", hasScreen: false },
-        { id: "31", name: "Done", toStatus: "Done", toCategory: "done", hasScreen: false },
+        { id: "31", name: "Done", toStatus: "Done", toCategory: "done", hasScreen: true },
       ];
       return all.filter((t) => t.toCategory !== cat);
     },
-    jira_transition: async ({ key, transitionId }) => {
+    jira_transition: async ({ key, transitionId, worklog }) => {
       await sleep(delay);
       const t = (await impl.jira_transitions!({ key })).find((x) => x.id === transitionId);
       if (!t) throw { kind: "conflict", message: `${key} không còn chuyển được sang trạng thái này. Tải lại rồi thử lại.` };
+      // Like workflows whose Done screen asks for the time spent.
+      if (t.toCategory === "done" && t.hasScreen && !worklog) throw { kind: "http", status: 400, message: "Jira trả về lỗi 400. Chi tiết: Time Spent is required." };
       const issues = full.jira.data?.issues;
+      if (worklog && issues?.[key]) issues[key].timeSpentSeconds = (issues[key].timeSpentSeconds ?? 0) + worklog.seconds;
       if (issues?.[key]) issues[key] = { ...issues[key], status: t.toStatus, statusCategory: t.toCategory };
       loaded.delete("jira");
       void load(["jira"], true);
@@ -254,6 +257,10 @@ export function createMock(options: MockOptions = {}): Handler {
       await sleep(delay);
       config = { ...config, jira: { ...config.jira, baseUrl: "https://acme.atlassian.net", email: "gioi@acme.vn" } };
       return { imported: ["config.json"], files: ["~/Downloads/config.json"], errors: [] };
+    },
+    config_export_file: async () => {
+      await sleep(delay);
+      return "~/Downloads/tg-dock-config.json";
     },
     pick_folder: () => "~/code",
     repos_scan: async () => {
@@ -452,9 +459,23 @@ export function createMock(options: MockOptions = {}): Handler {
     mr_detail: async ({ projectId, iid }) => {
       await sleep(delay);
       const lists = (state.mr.data ?? fx.mrLists()) as ReturnType<typeof fx.mrLists>;
-      const mr = [...lists.review, ...lists.assigned, ...lists.created].find((m) => m.projectId === projectId && m.iid === iid);
+      const mr = [...lists.review, ...lists.assigned, ...lists.created, ...fx.mrHistory()].find((m) => m.projectId === projectId && m.iid === iid);
       if (!mr) throw { kind: "notFound", message: "Không thấy MR." };
       return fx.mrDetail(mr);
+    },
+    mr_search: async ({ query }) => {
+      await sleep(delay);
+      const lists = (state.mr.data ?? fx.mrLists()) as ReturnType<typeof fx.mrLists>;
+      const all = [...fx.mrHistory(), ...lists.review, ...lists.assigned, ...lists.created];
+      const seen = new Set<string>();
+      const text = query.search.trim().toLowerCase();
+      const items = all
+        .filter((m) => !seen.has(`${m.projectId}:${m.iid}`) && seen.add(`${m.projectId}:${m.iid}`))
+        .filter((m) => query.state === "all" || m.state === query.state)
+        .filter((m) => query.who === "everyone" || (query.who === "mine" ? m.author?.username === "tgioi" : m.reviewers.some((r) => r.username === "tgioi")))
+        .filter((m) => !text || (text.startsWith("!") ? `!${m.iid}` === text : m.title.toLowerCase().includes(text)))
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      return { items: query.page > 1 ? [] : items, more: false, skipped: [] };
     },
     mr_approve: async ({ projectId, iid }) => {
       await sleep(delay);
