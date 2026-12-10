@@ -7,7 +7,8 @@ export function formatNumber(n: number): string {
 }
 
 export function formatHours(n: number): string {
-  return `${formatNumber(n)}h`;
+  // Sums of float hours can land on -0 or -0.0001, which would read "-0h".
+  return `${formatNumber(Math.abs(n) < 0.005 ? 0 : n)}h`;
 }
 
 /** "HH:mm" in local time. */

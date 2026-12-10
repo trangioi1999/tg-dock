@@ -329,6 +329,41 @@ pub struct MergeRequestItem {
     /// (empty on MRs I only review). Background notices diff these between loads.
     #[serde(default)]
     pub recent_comments: Vec<NoteRef>,
+    /// "opened", "merged", "closed" or "locked".
+    #[serde(default)]
+    pub state: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub merged_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub merged_by: Option<UserRef>,
+}
+
+/// What the "All MRs" tab asks GitLab for.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MrQuery {
+    /// "merged", "opened", "closed" or "all".
+    pub state: String,
+    /// "everyone", "mine" (I opened it) or "reviewed" (I am a reviewer).
+    pub who: String,
+    #[serde(default)]
+    pub search: String,
+    /// 1-based.
+    pub page: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MrSearchResult {
+    pub items: Vec<MergeRequestItem>,
+    /// GitLab has another page.
+    pub more: bool,
+    /// Groups or projects of Settings → GitLab that could not be searched.
+    pub skipped: Vec<SourceCheck>,
 }
 
 /// A group or project of Settings → GitLab, and whether GitLab lets me read it.
@@ -753,6 +788,10 @@ pub struct MergeRequestLists {
     pub created: Vec<MergeRequestItem>,
     /// My GitLab username.
     pub me: String,
+    /// My GitLab account: name and avatar for the sidebar.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub me_user: Option<UserRef>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -813,6 +852,23 @@ pub struct MrDetail {
     pub files_truncated: bool,
     /// Discussions without system notes, oldest first.
     pub discussions: Vec<MrDiscussion>,
+    /// Commits of the MR, newest first.
+    #[serde(default)]
+    pub commits: Vec<MrCommit>,
+}
+
+/// One commit of a merge request.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MrCommit {
+    pub id: String,
+    pub short_id: String,
+    pub title: String,
+    pub author_name: String,
+    /// ISO time the commit was authored.
+    pub authored_at: String,
+    pub url: String,
 }
 
 /// One of my MRs with the LinearB threads still open on it.

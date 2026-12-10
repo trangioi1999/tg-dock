@@ -24,16 +24,9 @@ export function greeting(hour: number): string {
   return "Good evening";
 }
 
-/** My given name (the last word of my GitLab name), found on any MR I appear in. */
-/** How the greeting names me: my full GitLab name, else my GitLab username (account). */
+/** How the greeting names me: my GitLab account (username). The sidebar shows the full name. */
 export function myDisplayName(b: BoardState | null): string | undefined {
-  const lists = b?.mr.data;
-  if (!lists) return undefined;
-  for (const m of [...lists.review, ...lists.assigned, ...lists.created]) {
-    const me = [m.author, ...m.reviewers].find((u) => u?.username === lists.me);
-    if (me?.name?.trim()) return me.name.trim().replace(/\s+/g, " ");
-  }
-  return lists.me || undefined;
+  return b?.mr.data?.me || undefined;
 }
 
 const RANK = { overdue: 0, today: 1 } as const;

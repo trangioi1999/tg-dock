@@ -44,15 +44,23 @@ function syncState(): { latest?: string; error: boolean; loading: boolean } {
   return { latest, error: states.some((s) => s.status === "error"), loading: states.some((s) => s.status === "loading") };
 }
 
-/** Me, from the MR lists: full name and username. */
-export function me(): { name?: string; username?: string } {
+/** Me, as GitLab knows me: name, username and avatar (from the MR lists). */
+export function me(): { name?: string; username?: string; avatarUrl?: string } {
   const lists = board.value?.mr.data;
   if (!lists) return {};
+  if (lists.meUser) return { name: lists.meUser.name, username: lists.meUser.username, avatarUrl: lists.meUser.avatarUrl };
   for (const m of [...lists.review, ...lists.assigned, ...lists.created]) {
     const u = [m.author, ...m.reviewers].find((x) => x?.username === lists.me);
-    if (u) return { name: u.name, username: u.username };
+    if (u) return { name: u.name, username: u.username, avatarUrl: u.avatarUrl };
   }
   return { username: lists.me };
+}
+
+/** The sidebar avatar: the GitLab picture, or the first letter when there is none (or it fails). */
+function MeAvatar({ name, url }: { name: string; url?: string }) {
+  const [broken, setBroken] = useState<string | null>(null);
+  if (url && broken !== url) return <img class="avatar" src={url} alt="" onError={() => setBroken(url)} />;
+  return <div class="avatar">{name.slice(0, 1).toUpperCase()}</div>;
 }
 
 export function Side({ onMenu }: { onMenu: () => void }) {
@@ -65,6 +73,7 @@ export function Side({ onMenu }: { onMenu: () => void }) {
   const connected = [s?.hasToken.jira && "Jira", s?.hasToken.gitlab && "GitLab"].filter(Boolean).join(" · ");
   const mini = sideCollapsed.value;
   return (
+    <>
     <aside class="side" data-tauri-drag-region>
       <div class="brand" data-tauri-drag-region>
         <img src="/logo.svg" alt="" />
@@ -93,24 +102,10 @@ export function Side({ onMenu }: { onMenu: () => void }) {
         );
       })}
       <div class="grow" />
-      <button
-        class="nav side-fold"
-        aria-label={mini ? "Expand sidebar" : "Collapse sidebar"}
-        title={mini ? "Expand sidebar (Ctrl+B)" : "Collapse sidebar to icons (Ctrl+B)"}
-        aria-expanded={!mini}
-        onClick={() => setSideCollapsed(!mini)}
-      >
-        <span class="ico">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d={mini ? "M6 7l5 5-5 5M13 7l5 5-5 5" : "M18 7l-5 5 5 5M11 7l-5 5 5 5"} />
-          </svg>
-        </span>
-        <span class="lb">Collapse</span>
-      </button>
       <button class="me" onClick={onMenu} aria-haspopup="menu" title={mini ? (who.name ?? who.username ?? "Account") : undefined}>
-        <div class="avatar">{(who.name ?? who.username ?? "?").slice(0, 1).toUpperCase()}</div>
+        <MeAvatar name={who.name ?? who.username ?? "?"} url={who.avatarUrl} />
         <div class="me-t" style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
-          <b class="ellipsis">{who.name ?? "TG Dock"}</b>
+          <b class="ellipsis">{who.name ?? who.username ?? "TG Dock"}</b>
           <small>{who.username ? `@${who.username}` : "Not signed in"}</small>
         </div>
         <svg class="me-c" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#667085" stroke-width="2" aria-hidden="true">
@@ -130,6 +125,19 @@ export function Side({ onMenu }: { onMenu: () => void }) {
         </span>
       </div>
     </aside>
+    {/* A round handle in the middle of the sidebar's edge; it shows while the pointer is over the sidebar. */}
+    <button
+      class="side-fold"
+      aria-label={mini ? "Expand sidebar" : "Collapse sidebar"}
+      title={mini ? "Expand sidebar (Ctrl+B)" : "Collapse sidebar (Ctrl+B)"}
+      aria-expanded={!mini}
+      onClick={() => setSideCollapsed(!mini)}
+    >
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d={mini ? "M9 6l6 6-6 6" : "M15 6l-6 6 6 6"} />
+      </svg>
+    </button>
+    </>
   );
 }
 

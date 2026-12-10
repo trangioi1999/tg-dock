@@ -92,13 +92,28 @@ function mr(iid: number, title: string, extra: Partial<MergeRequestItem>): Merge
     author: user("tgioi", "Trần Giỏi"),
     userNotesCount: 0,
     recentComments: [],
+    state: "opened",
     ...extra,
   };
+}
+
+/** MRs for the "All MRs" tab: merged, closed and other people's. */
+export function mrHistory(): MergeRequestItem[] {
+  const lan = user("lanpt", "Phạm Lan");
+  const huy = user("quanghuy", "Quang Huy");
+  return [
+    mr(18, "BB-1860 Payment retry on timeout", { roles: [], author: huy, state: "opened", reviewers: [lan], updatedAt: iso(3 * 3_600_000) }),
+    mr(17, "BB-1855 Round shipping fee after surcharge", { state: "merged", mergedAt: iso(26 * 3_600_000), mergedBy: huy, updatedAt: iso(26 * 3_600_000) }),
+    mr(16, "BB-1830 Refund partial amount", { roles: [], author: lan, state: "merged", mergedAt: iso(50 * 3_600_000), mergedBy: user("tgioi", "Trần Giỏi"), updatedAt: iso(50 * 3_600_000) }),
+    mr(15, "BB-1821 Old checkout flow", { roles: [], author: huy, state: "closed", updatedAt: iso(80 * 3_600_000) }),
+    mr(14, "BB-1800 Fee rules table", { state: "merged", mergedAt: iso(120 * 3_600_000), mergedBy: lan, updatedAt: iso(120 * 3_600_000) }),
+  ];
 }
 
 export function mrLists(): MergeRequestLists {
   return {
     me: "tgioi",
+    meUser: { username: "tgioi", name: "Trần Giỏi" },
     review: [
       mr(491, "BB-140 Đồng bộ tồn kho theo lô", { roles: ["reviewer"], author: user("lanpt", "Phạm Lan"), reviewers: [user("tgioi", "Trần Giỏi")], pipeline: { status: "success", rawStatus: "success" }, approvals: { approvedBy: [user("minhnv", "Nguyễn Minh")], required: 2, left: 1 }, unresolvedThreads: 2, projectId: 14, reference: "bb/inventory!491", sourceBranch: "feature/BB-140-batch-sync" }),
       mr(488, "PAY-402 Đổi tên bảng refund_log", { roles: ["reviewer", "assignee"], author: user("quanghuy", "Quang Huy"), reviewers: [user("tgioi", "Trần Giỏi")], pipeline: { status: "running", rawStatus: "running" }, updatedAt: iso(2 * 3_600_000) }),
@@ -305,7 +320,7 @@ export function linearbData(): LinearbData {
 export function config(): Config {
   return {
     version: 1,
-    jira: { deployment: "cloud", baseUrl: JIRA, email: "gioi@acme.vn", jql: "assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC", maxResults: 50 },
+    jira: { deployment: "cloud", baseUrl: JIRA, email: "gioi@acme.vn", jql: "assignee = currentUser() AND sprint IN openSprints() ORDER BY status DESC, updated DESC", maxResults: 50 },
     gitlab: { baseUrl: GITLAB, projectIds: ["bb/payment-service"], groupIds: ["bb"], crHistoryDays: 90 },
     sprint: { boardId: 34, hoursPerDay: 8, workDays: ["mon", "tue", "wed", "thu", "fri"] },
     cache: { ttlSeconds: 300 },
@@ -361,6 +376,11 @@ export function mrDetail(mr: MergeRequestItem): MrDetail {
     description: "Tách phần tính phí ship ra khỏi `checkout.ts`.\n\n- Làm tròn **sau** khi cộng phụ phí\n- Thêm test cho miễn phí ship",
     files: files.map((f) => ({ oldPath: f.path, newPath: f.path, newFile: !!f.newFile, renamedFile: false, deletedFile: false, diff: f.diff, additions: f.additions, deletions: f.deletions, tooLarge: false, collapsed: false })),
     filesTruncated: false,
+    commits: [
+      { id: "9f2c1a7e00", shortId: "9f2c1a7e", title: "test: free shipping from 500k", authorName: mr.author?.name ?? "Trần Giỏi", authoredAt: iso(4 * 3_600_000), url: `${mr.url}/diffs?commit_id=9f2c1a7e00` },
+      { id: "5b81d0c300", shortId: "5b81d0c3", title: "fix: round shipping fee after the surcharge", authorName: mr.author?.name ?? "Trần Giỏi", authoredAt: iso(26 * 3_600_000), url: `${mr.url}/diffs?commit_id=5b81d0c300` },
+      { id: "e04a77b100", shortId: "e04a77b1", title: "refactor: move fee rules out of checkout.ts", authorName: mr.author?.name ?? "Trần Giỏi", authoredAt: iso(50 * 3_600_000), url: `${mr.url}/diffs?commit_id=e04a77b100` },
+    ],
     discussions: [
       { id: "q1", resolvable: true, resolved: false, path: "src/fee/calculator.ts", line: 88, notes: [{ id: 1, author: user("quanghuy", "Quang Huy"), body: "Phí ship nội thành đang làm tròn trước khi cộng phụ phí, nên làm tròn sau cùng.", createdAt: iso(3_600_000), system: false }] },
       { id: "l1", resolvable: true, resolved: false, path: "src/order/checkout.ts", line: 40, notes: [{ id: 2, author: user("linearb-bot", "LinearB"), body: "Hàm `calculateFee` được gọi hai lần trong cùng request; có thể lưu kết quả lần đầu.", createdAt: iso(2 * 3_600_000), system: false }] },

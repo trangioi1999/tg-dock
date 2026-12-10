@@ -8,15 +8,17 @@ import type { MergeRequestItem } from "../bindings/MergeRequestItem";
 import type { MergeRequestLists } from "../bindings/MergeRequestLists";
 import type { MrDetail } from "../bindings/MrDetail";
 import type { MrDiscussion } from "../bindings/MrDiscussion";
+import type { MrQuery } from "../bindings/MrQuery";
+import type { SourceCheck } from "../bindings/SourceCheck";
 import type { UiError } from "../bindings/UiError";
 import { Avatar, EmptyBox, ErrorBox, Skeleton, SourceView, openExternal, useFocusRequest, usePersistentState } from "../components/common";
 import { FileTree, type InlineComment, type Jump, type TreeFile } from "../components/FileTree";
-import { Page, Tabs } from "../components/layout";
+import { Page, Segmented, Tabs } from "../components/layout";
 import { Markdown } from "../components/Markdown";
 import { focusItem } from "../components/Palette";
 import { Glyph } from "../components/sprite";
 import { relativeTime } from "../lib/format";
-import { approvalText, fileDiff, filePath, jiraKeyOf, projectOf, viewedKey, waitingFor, type MrTab } from "../lib/mr";
+import { approvalText, fileDiff, filePath, isOpen, jiraKeyOf, projectOf, stateOf, viewedKey, waitingFor, type MrTab } from "../lib/mr";
 import { threadKind } from "../lib/review";
 import { board, navigate, refresh, toast } from "../store";
 
@@ -36,7 +38,7 @@ export function MergeRequests() {
     setSelected(id);
     const [p, i] = id.split(":").map(Number);
     const l = board.value?.mr.data;
-    if (l) for (const t of ["review", "assigned", "created"] as MrTab[]) if (l[t].some((m) => m.projectId === p && m.iid === i)) setTab(t);
+    if (l) for (const t of ["review", "assigned", "created"] as const) if (l[t].some((m) => m.projectId === p && m.iid === i)) setTab(t);
   });
   const waiting = lists ? lists.review.filter((m) => !m.approvedByMe).length : undefined;
   const sub = lists
@@ -57,12 +59,13 @@ export function MergeRequests() {
             { id: "review", label: "To review", count: lists?.review.length },
             { id: "assigned", label: "Assigned to me", count: lists?.assigned.length },
             { id: "created", label: "Created by me", count: lists?.created.length },
+            { id: "all", label: "All MRs" },
           ]}
         />
       }
     >
       <SourceView state={b?.mr} title="merge requests" tokenTab="gitlab" onRetry={reload}>
-        {(data: MergeRequestLists) => <MrBody lists={data} tab={tab} selected={selected} onSelect={setSelected} />}
+        {(data: MergeRequestLists) => (tab === "all" ? <AllMrs me={data.me} /> : <MrBody lists={data} tab={tab} selected={selected} onSelect={setSelected} />)}
       </SourceView>
     </Page>
   );
@@ -70,7 +73,7 @@ export function MergeRequests() {
 
 const idOf = (m: Pick<MergeRequestItem, "projectId" | "iid">) => `${m.projectId}:${m.iid}`;
 
-function MrBody({ lists, tab, selected, onSelect }: { lists: MergeRequestLists; tab: MrTab; selected: string | null; onSelect: (id: string) => void }) {
+function MrBody({ lists, tab, selected, onSelect }: { lists: MergeRequestLists; tab: Exclude<MrTab, "all">; selected: string | null; onSelect: (id: string) => void }) {
   const items = lists[tab];
   const current = items.find((m) => idOf(m) === selected) ?? items[0];
   return (
@@ -84,6 +87,117 @@ function MrBody({ lists, tab, selected, onSelect }: { lists: MergeRequestLists; 
       </div>
       {current ? (
         <MrDetailPane key={idOf(current)} mr={current} tab={tab} me={lists.me} />
+      ) : (
+        <div class="card">
+          <EmptyBox icon="gitlab" title="Pick a merge request to see it here" />
+        </div>
+      )}
+    </div>
+  );
+}
+
+type MrState = "merged" | "opened" | "closed" | "all";
+type MrWho = "everyone" | "mine" | "reviewed";
+
+/** "All MRs": merged MRs and other people's, by state, by who and by a search, page by page. */
+function AllMrs({ me }: { me: string }) {
+  const [state, setState] = usePersistentState<MrState>("mr.all.state", "merged");
+  const [who, setWho] = usePersistentState<MrWho>("mr.all.who", "everyone");
+  const [text, setText] = useState("");
+  const [search, setSearch] = useState("");
+  const [items, setItems] = useState<MergeRequestItem[] | null>(null);
+  const [skipped, setSkipped] = useState<SourceCheck[]>([]);
+  const [page, setPage] = useState(1);
+  const [more, setMore] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<UiError | undefined>();
+  const [selected, setSelected] = useState<string | null>(null);
+  useEffect(() => {
+    const t = setTimeout(() => setSearch(text.trim()), 400);
+    return () => clearTimeout(t);
+  }, [text]);
+  const load = (n: number) => {
+    const query: MrQuery = { state, who, search, page: n };
+    setBusy(true);
+    setError(undefined);
+    let live = true;
+    api.mrSearch(query).then(
+      (r) => {
+        if (!live) return;
+        setItems((old) => {
+          const all = n > 1 && old ? [...old, ...r.items] : r.items;
+          const seen = new Set<string>();
+          return all.filter((m) => !seen.has(idOf(m)) && !!seen.add(idOf(m)));
+        });
+        setSkipped(r.skipped);
+        setMore(r.more);
+        setPage(n);
+        setBusy(false);
+      },
+      (e) => {
+        if (!live) return;
+        setError(asUiError(e));
+        setBusy(false);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  };
+  useEffect(() => load(1), [state, who, search]);
+  const list = items ?? [];
+  const current = list.find((m) => idOf(m) === selected) ?? list[0];
+  return (
+    <div class="split">
+      <div class="card enter" style={{ padding: "12px" }}>
+        <div class="mr-filters">
+          <Segmented<MrState>
+            label="MR state"
+            value={state}
+            onChange={setState}
+            options={[
+              { id: "merged", label: "Merged" },
+              { id: "opened", label: "Open" },
+              { id: "closed", label: "Closed" },
+              { id: "all", label: "All" },
+            ]}
+          />
+          <Segmented<MrWho>
+            label="Whose MRs"
+            value={who}
+            onChange={setWho}
+            options={[
+              { id: "everyone", label: "Everyone" },
+              { id: "mine", label: "Mine" },
+              { id: "reviewed", label: "I review" },
+            ]}
+          />
+          <input class="input" type="search" placeholder="Search title or description, or !123" value={text} onInput={(e) => setText(e.currentTarget.value)} aria-label="Search merge requests" />
+        </div>
+        {skipped.length > 0 && (
+          <p class="mr-skipped" role="status">
+            Skipped {skipped.map((c) => c.id).join(", ")}: {skipped[0].error?.message}
+          </p>
+        )}
+        <div role="list" aria-label="Merge requests" aria-busy={busy}>
+          {error ? (
+            <ErrorBox error={error} onRetry={() => load(1)} tokenTab="gitlab" />
+          ) : items === null ? (
+            <Skeleton rows={4} label="Looking for merge requests" />
+          ) : list.length === 0 ? (
+            <EmptyBox icon="gitlab" title={search ? `No merge request matches "${search}"` : "No merge requests here"} />
+          ) : (
+            list.map((m) => <MrRow key={idOf(m)} mr={m} tab="all" selected={current === m} onSelect={() => setSelected(idOf(m))} />)
+          )}
+          {more && !error && (
+            <button class="btn ghost sm" style={{ width: "100%", marginTop: "8px" }} disabled={busy} onClick={() => load(page + 1)}>
+              {busy ? "Loading…" : "Load more"}
+            </button>
+          )}
+        </div>
+      </div>
+      {current ? (
+        <MrDetailPane key={idOf(current)} mr={current} tab="all" me={me} />
       ) : (
         <div class="card">
           <EmptyBox icon="gitlab" title="Pick a merge request to see it here" />
@@ -107,9 +221,19 @@ function MrRow({ mr, tab, selected, onSelect }: { mr: MergeRequestItem; tab: MrT
           {who}, updated {relativeTime(mr.updatedAt)}
         </small>
         <div class="tags">
-          <span class={`pill ${WAIT_PILL[wait.tone]}`}>{wait.text}</span>
-          <span class="pill grey">{approvalText(mr)}</span>
-          {mr.draft && <span class="pill grey">Draft</span>}
+          {tab === "all" ? (
+            <>
+              <span class={`pill ${stateOf(mr).pill}`}>{stateOf(mr).text}</span>
+              <span class="pill grey">→ {mr.targetBranch}</span>
+              {mr.mergedAt && <span class="pill grey">merged {relativeTime(mr.mergedAt)}</span>}
+            </>
+          ) : (
+            <>
+              <span class={`pill ${WAIT_PILL[wait.tone]}`}>{wait.text}</span>
+              <span class="pill grey">{approvalText(mr)}</span>
+              {mr.draft && <span class="pill grey">Draft</span>}
+            </>
+          )}
           {mr.linearbOpen > 0 && <span class="pill violet">LinearB {mr.linearbOpen}</span>}
           {mr.pipeline?.status === "failed" && <span class="pill red">Pipeline failed</span>}
           {mr.pipeline?.status === "running" && <span class="pill blue">Pipeline running</span>}
@@ -152,7 +276,10 @@ function sizeOf(lines: number): string {
 function MrDetailPane({ mr: listed, tab, me }: { mr: MergeRequestItem; tab: MrTab; me: string }) {
   const { detail, error, load } = useDetail(listed);
   // The list item is the freshest approve state; the detail adds description, files and threads.
-  const mr: MergeRequestItem = { ...(detail?.mr ?? listed), approvedByMe: listed.approvedByMe, approvals: listed.approvals };
+  // "All MRs" items come without approvals: the detail has them.
+  const fromList = tab !== "all" || !detail;
+  const mr: MergeRequestItem = { ...(detail?.mr ?? listed), approvedByMe: fromList ? listed.approvedByMe : detail.mr.approvedByMe, approvals: fromList ? listed.approvals : detail.mr.approvals };
+  const open = isOpen(mr);
   const [squash, setSquash] = useState(true);
   const [removeBranch, setRemoveBranch] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -196,7 +323,7 @@ function MrDetailPane({ mr: listed, tab, me }: { mr: MergeRequestItem; tab: MrTa
   const required = ap.required ?? 0;
   const left = ap.left ?? 0;
   const pipe = mr.pipeline ? (PIPE[mr.pipeline.status] ?? { text: mr.pipeline.rawStatus, color: "var(--ink)" }) : undefined;
-  const open = detail ? detail.discussions.filter((d) => d.resolvable && !d.resolved) : [];
+  const unresolved = detail ? detail.discussions.filter((d) => d.resolvable && !d.resolved) : [];
   const isBot = (d: MrDiscussion) => !!bot && d.notes[0]?.author.username === bot;
   const lbAll = detail ? detail.discussions.filter(isBot) : [];
 
@@ -249,7 +376,7 @@ function MrDetailPane({ mr: listed, tab, me }: { mr: MergeRequestItem; tab: MrTa
     indexed && { cls: indexed.hasConflicts ? "bad" : "ok", text: indexed.hasConflicts ? `Conflicts with ${mr.targetBranch}` : `No conflicts with ${mr.targetBranch}` },
     mr.draft && { cls: "bad", text: "Marked as draft" },
     required > 0 && { cls: left ? "no" : "ok", text: `Approvals ${ap.approvedBy.length} / ${required}`, small: left ? `${left} more needed` : undefined },
-    { cls: open.length ? "warn" : "ok", text: open.length ? `${open.length} unresolved ${open.length === 1 ? "thread" : "threads"}` : "All threads resolved", small: open.length ? "may block merge" : undefined },
+    { cls: unresolved.length ? "warn" : "ok", text: unresolved.length ? `${unresolved.length} unresolved ${unresolved.length === 1 ? "thread" : "threads"}` : "All threads resolved", small: unresolved.length ? "may block merge" : undefined },
   ].filter(Boolean) as { cls: string; text: string; small?: string }[];
   const blocked = checks.filter((c) => c.cls === "bad" || c.cls === "no").length;
   // What stops the merge, most actionable first; GitLab checks again when the button is pressed.
@@ -287,10 +414,11 @@ function MrDetailPane({ mr: listed, tab, me }: { mr: MergeRequestItem; tab: MrTa
       <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", color: "var(--ink-2)" }}>
         {author && <Avatar name={author} url={mr.author?.avatarUrl} size={24} />}
         {author && <b>{mr.author?.username === me ? "You" : author}</b>}
-        {tab === "review" ? "asked you to review" : "wants to merge"} <span class="code">{mr.sourceBranch}</span> → <span class="code">{mr.targetBranch}</span>
+        {tab === "review" ? "asked you to review" : mr.state === "merged" ? "merged" : mr.state === "closed" ? "closed a request to merge" : "wants to merge"}
+        {detail && ` ${commitCount(detail)} from`} <span class="code">{mr.sourceBranch}</span> → <span class="code">{mr.targetBranch}</span>
       </div>
       <div class="mr-actions">
-        {mr.author?.username === me ? (
+        {!open ? null : mr.author?.username === me ? (
           <button class="btn green sm" disabled title="You opened this merge request; approvals come from reviewers">
             Approve
           </button>
@@ -334,6 +462,14 @@ function MrDetailPane({ mr: listed, tab, me }: { mr: MergeRequestItem; tab: MrTa
                 <span style={{ color: "#027a48" }}>+{mr.changes.additions}</span> <span style={{ color: "#b42318" }}>−{mr.changes.deletions}</span>
               </>
             )}
+            {detail && detail.commits.length > 0 && (
+              <>
+                {mr.changes ? " · " : ""}
+                <button class="link-btn" title="Show the commits" onClick={() => document.getElementById(`commits-${mr.projectId}-${mr.iid}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+                  {commitCount(detail)}
+                </button>
+              </>
+            )}
           </small>
         </div>
         <div class="tile">
@@ -343,6 +479,18 @@ function MrDetailPane({ mr: listed, tab, me }: { mr: MergeRequestItem; tab: MrTa
         </div>
       </div>
 
+      {!open ? (
+        <div class="mergebox done">
+          <div>
+            <h3>{stateOf(mr).text}</h3>
+            <p class="muted" style={{ margin: 0 }}>
+              {mr.state === "merged"
+                ? `${mr.mergedBy ? `${mr.mergedBy.username === me ? "You" : mr.mergedBy.name} merged` : "Merged"} into ${mr.targetBranch}${mr.mergedAt ? ` ${relativeTime(mr.mergedAt)}` : ""}${detail ? `, ${commitCount(detail)}` : ""}`
+                : `Closed without merging, last updated ${relativeTime(mr.updatedAt)}`}
+            </p>
+          </div>
+        </div>
+      ) : (
       <div class="mergebox">
         <div>
           <h3>Merge checks</h3>
@@ -356,7 +504,7 @@ function MrDetailPane({ mr: listed, tab, me }: { mr: MergeRequestItem; tab: MrTa
         </div>
         <div class="mb-act">
           <label>
-            <input type="checkbox" checked={squash} onChange={() => setSquash(!squash)} /> Squash into 1 commit
+            <input type="checkbox" checked={squash} onChange={() => setSquash(!squash)} /> {detail && detail.commits.length > 1 ? `Squash ${commitCount(detail)} into 1` : "Squash into 1 commit"}
           </label>
           <label>
             <input type="checkbox" checked={removeBranch} onChange={() => setRemoveBranch(!removeBranch)} /> Delete source branch after merge
@@ -367,6 +515,7 @@ function MrDetailPane({ mr: listed, tab, me }: { mr: MergeRequestItem; tab: MrTa
           <span class="hint">{mergeHint}</span>
         </div>
       </div>
+      )}
 
       {error ? (
         <div style={{ marginTop: "16px" }}>
@@ -389,6 +538,7 @@ function MrDetailPane({ mr: listed, tab, me }: { mr: MergeRequestItem; tab: MrTa
               </div>
             </details>
           )}
+          {detail.commits.length > 0 && <Commits mr={mr} detail={detail} />}
           {lbAll.length > 0 && <LinearbReview mr={mr} threads={lbAll} bot={bot!} run={run} busy={busy} onJump={(path, id) => setJump({ path, id, n: (jump?.n ?? 0) + 1 })} />}
           <FileTree
             files={files}
@@ -417,6 +567,38 @@ function MrDetailPane({ mr: listed, tab, me }: { mr: MergeRequestItem; tab: MrTa
       )}
 
     </div>
+  );
+}
+
+/** "3 commits" ("300+ commits" when GitLab had more than the app reads). */
+function commitCount(d: MrDetail): string {
+  const n = d.commits.length;
+  return `${n}${n >= 300 ? "+" : ""} ${n === 1 ? "commit" : "commits"}`;
+}
+
+function Commits({ mr, detail }: { mr: MergeRequestItem; detail: MrDetail }) {
+  return (
+    <details id={`commits-${mr.projectId}-${mr.iid}`} class="desc commits" open={detail.commits.length <= 5}>
+      <summary>
+        <svg class="chev-i" width="16" height="16" aria-hidden="true">
+          <use href="#i-chev" />
+        </svg>
+        Commits <small>{commitCount(detail)}</small>
+      </summary>
+      <ul class="commit-list">
+        {detail.commits.map((c) => (
+          <li key={c.id}>
+            <button class="link-btn code" title="Open on GitLab" onClick={() => openExternal(c.url || `${mr.url}/diffs?commit_id=${c.id}`)}>
+              {c.shortId}
+            </button>
+            <span class="commit-title">{c.title}</span>
+            <small class="muted">
+              {c.authorName}, {relativeTime(c.authoredAt)}
+            </small>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 

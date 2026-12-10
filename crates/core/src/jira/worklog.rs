@@ -3,7 +3,9 @@
 use std::sync::LazyLock;
 
 use regex::Regex;
+use serde::Deserialize;
 use tokio_util::sync::CancellationToken;
+use ts_rs::TS;
 
 use super::JiraClient;
 use crate::http::RequestError;
@@ -15,6 +17,18 @@ pub const MAX_WORKLOG_SECONDS: u32 = 24 * 3600;
 static STARTED: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{4}$").expect("valid regex")
 });
+
+/// Time to log along with a status change, for workflows that ask for it on the way to Done.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct WorklogInput {
+    /// Jira's format, e.g. "2026-12-08T09:00:00.000+0700".
+    pub started: String,
+    pub seconds: u32,
+    #[serde(default)]
+    pub comment: Option<String>,
+}
 
 /// Why a worklog cannot be sent, in the app's language; `None` when it is fine.
 pub fn check_worklog(started: &str, seconds: u32) -> Option<String> {

@@ -119,19 +119,40 @@ button { font: inherit; color: inherit; }
 /* sidebar: a round fold button on its right edge, and the icons-only width */
 .side { position: relative; z-index: 3; }
 .brand-t { flex: 1; min-width: 0; }
-/* Collapse / expand: a quiet row at the bottom of the menu. */
-.nav.side-fold { color: var(--muted); font-weight: 500; margin-bottom: 6px; }
-.nav.side-fold .ico { color: currentColor; }
-.window { transition: grid-template-columns .2s var(--ease); }
-.window.side-mini { grid-template-columns: 76px minmax(0, 1fr); }
-.side-mini .side { padding-left: 12px; padding-right: 12px; }
-.side-mini .brand { justify-content: center; padding: 0 0 20px; }
-.side-mini :is(.brand-t, .nav .lb, .me-t, .me-c, .conn-t) { display: none; }
-.side-mini .nav { position: relative; justify-content: center; padding: 0; }
+/* Collapse / expand: a round handle centred on the sidebar's right edge, shown on hover. */
+.side-fold {
+  position: absolute; z-index: 5; top: 50%; left: 236px;
+  width: 24px; height: 24px; margin-top: -12px; padding: 0;
+  display: grid; place-items: center; border-radius: 50%;
+  border: 1px solid var(--line); background: #fff; color: var(--ink-2);
+  box-shadow: 0 2px 8px rgba(16, 24, 40, 0.12); cursor: pointer;
+  opacity: 0; pointer-events: none;
+  transition: left .28s var(--ease), opacity .16s var(--ease), background-color .16s var(--ease), transform .16s var(--ease);
+}
+.side:hover + .side-fold, .side-fold:hover, .side-fold:focus-visible { opacity: 1; pointer-events: auto; }
+.side-fold:hover { background: var(--blue-soft); color: var(--blue-2); transform: scale(1.08); }
+.side-mini .side-fold { left: 62px; }
+html[data-theme="dark"] .side-fold { background: #1d2433; color: #cfd6e4; }
+/* Collapse / expand. Nothing jumps: the icons, logo and avatar keep their place (the 74px rail
+   is exactly their centre line), labels fade and get clipped instead of vanishing on frame one,
+   and only the width moves. */
+.window { transition: grid-template-columns .28s var(--ease); }
+.window.side-mini { grid-template-columns: 74px minmax(0, 1fr); }
+.side { overflow: hidden; contain: layout paint; }
+.brand { padding: 0 5px 20px; }
+.brand img, .nav .ico, .avatar { flex: none; }
+.me { padding: 10px 5px; overflow: hidden; }
+.nav { overflow: hidden; white-space: nowrap; }
+:is(.brand-t, .nav .lb, .me-t, .me-c, .conn-t) { white-space: nowrap; transition: opacity .18s var(--ease) .06s; }
+.conn { overflow: hidden; transition: padding .28s var(--ease); }
+.side-mini :is(.brand-t, .nav .lb, .me-t, .me-c, .conn-t) { opacity: 0; pointer-events: none; transition: opacity .1s var(--ease); }
 .side-mini .nav .n { position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; margin: 0; }
-.side-mini .me { justify-content: center; padding: 8px 0; }
-.side-mini .conn { justify-content: center; padding: 10px 0; }
-@media (prefers-reduced-motion: reduce) { .window, .side-fold { transition: none; } }
+.side-mini .nav { position: relative; }
+.side-mini .conn { padding-left: 19px; padding-right: 19px; }
+.conn .dot { flex: none; }
+.conn-t { max-height: 40px; overflow: hidden; transition: opacity .18s var(--ease) .06s, max-height .28s var(--ease); }
+.side-mini .conn-t { max-height: 0; transition: opacity .1s var(--ease), max-height .28s var(--ease); }
+@media (prefers-reduced-motion: reduce) { .window, .side-fold, .conn, :is(.brand-t, .nav .lb, .me-t, .me-c, .conn-t) { transition: none; } }
 
 /* ---------- main ---------- */
 .main { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
@@ -1320,3 +1341,17 @@ html[data-theme="dark"] .icon-del:hover { background: rgba(240, 68, 56, 0.14); c
 .rd-origin { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 10px; background: rgba(16, 24, 40, 0.04); color: var(--ink-2); font-size: 13px; }
 .rd-origin .code { font-family: var(--mono); font-size: 12.5px; font-weight: 600; }
 html[data-theme="dark"] .rd-origin { background: rgba(255, 255, 255, 0.05); }
+
+/* MR commits */
+.commit-list { list-style: none; margin: 0; padding: 0 16px 12px 40px; display: grid; gap: 6px; }
+.commit-list li { display: flex; align-items: baseline; gap: 10px; min-width: 0; font-size: 13px; }
+.commit-list .code { flex: none; }
+.commit-list .commit-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.commit-list small { flex: none; }
+
+/* All MRs */
+.mr-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+.mr-filters .input { flex: 1 1 100%; }
+.mr-skipped { margin: 0 0 8px; padding: 8px 10px; border-radius: 10px; background: #fef3f2; color: #b42318; font-size: 12.5px; }
+.mergebox.done { grid-template-columns: 1fr; }
+img.avatar { object-fit: cover; background: #e4e9f2; }

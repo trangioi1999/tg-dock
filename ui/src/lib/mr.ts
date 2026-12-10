@@ -4,7 +4,18 @@ import type { MergeRequestItem } from "../bindings/MergeRequestItem";
 import type { MrFile } from "../bindings/MrFile";
 import { parseUnifiedDiff, type DiffFile } from "./diff";
 
-export type MrTab = "review" | "assigned" | "created";
+export type MrTab = "review" | "assigned" | "created" | "all";
+
+/** An MR's GitLab state as a pill: "Merged", "Open", "Closed". */
+export function stateOf(mr: Pick<MergeRequestItem, "state" | "draft">): { text: string; pill: "green" | "blue" | "grey" | "red" } {
+  if (mr.state === "merged") return { text: "Merged", pill: "green" };
+  if (mr.state === "closed") return { text: "Closed", pill: "red" };
+  if (mr.state === "locked") return { text: "Locked", pill: "grey" };
+  return { text: mr.draft ? "Draft" : "Open", pill: mr.draft ? "grey" : "blue" };
+}
+
+/** An MR that can still be approved or merged (the four lists only hold open ones). */
+export const isOpen = (mr: Pick<MergeRequestItem, "state">) => !mr.state || mr.state === "opened";
 
 const JIRA_KEY = /\b([A-Z][A-Z0-9]{1,9}-\d+)\b/;
 
