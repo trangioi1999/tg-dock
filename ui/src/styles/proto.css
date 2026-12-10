@@ -119,9 +119,20 @@ button { font: inherit; color: inherit; }
 /* sidebar: a round fold button on its right edge, and the icons-only width */
 .side { position: relative; z-index: 3; }
 .brand-t { flex: 1; min-width: 0; }
-/* Collapse / expand: a quiet row at the bottom of the menu. */
-.nav.side-fold { color: var(--muted); font-weight: 500; margin-bottom: 6px; }
-.nav.side-fold .ico { color: currentColor; }
+/* Collapse / expand: a round handle centred on the sidebar's right edge, shown on hover. */
+.side-fold {
+  position: absolute; z-index: 5; top: 50%; left: 236px;
+  width: 24px; height: 24px; margin-top: -12px; padding: 0;
+  display: grid; place-items: center; border-radius: 50%;
+  border: 1px solid var(--line); background: #fff; color: var(--ink-2);
+  box-shadow: 0 2px 8px rgba(16, 24, 40, 0.12); cursor: pointer;
+  opacity: 0; pointer-events: none;
+  transition: left .28s var(--ease), opacity .16s var(--ease), background-color .16s var(--ease), transform .16s var(--ease);
+}
+.side:hover + .side-fold, .side-fold:hover, .side-fold:focus-visible { opacity: 1; pointer-events: auto; }
+.side-fold:hover { background: var(--blue-soft); color: var(--blue-2); transform: scale(1.08); }
+.side-mini .side-fold { left: 62px; }
+html[data-theme="dark"] .side-fold { background: #1d2433; color: #cfd6e4; }
 /* Collapse / expand. Nothing jumps: the icons, logo and avatar keep their place (the 74px rail
    is exactly their centre line), labels fade and get clipped instead of vanishing on frame one,
    and only the width moves. */

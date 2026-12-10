@@ -73,6 +73,7 @@ export function Side({ onMenu }: { onMenu: () => void }) {
   const connected = [s?.hasToken.jira && "Jira", s?.hasToken.gitlab && "GitLab"].filter(Boolean).join(" · ");
   const mini = sideCollapsed.value;
   return (
+    <>
     <aside class="side" data-tauri-drag-region>
       <div class="brand" data-tauri-drag-region>
         <img src="/logo.svg" alt="" />
@@ -101,20 +102,6 @@ export function Side({ onMenu }: { onMenu: () => void }) {
         );
       })}
       <div class="grow" />
-      <button
-        class="nav side-fold"
-        aria-label={mini ? "Expand sidebar" : "Collapse sidebar"}
-        title={mini ? "Expand sidebar (Ctrl+B)" : "Collapse sidebar to icons (Ctrl+B)"}
-        aria-expanded={!mini}
-        onClick={() => setSideCollapsed(!mini)}
-      >
-        <span class="ico">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d={mini ? "M6 7l5 5-5 5M13 7l5 5-5 5" : "M18 7l-5 5 5 5M11 7l-5 5 5 5"} />
-          </svg>
-        </span>
-        <span class="lb">Collapse</span>
-      </button>
       <button class="me" onClick={onMenu} aria-haspopup="menu" title={mini ? (who.name ?? who.username ?? "Account") : undefined}>
         <MeAvatar name={who.name ?? who.username ?? "?"} url={who.avatarUrl} />
         <div class="me-t" style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
@@ -138,6 +125,19 @@ export function Side({ onMenu }: { onMenu: () => void }) {
         </span>
       </div>
     </aside>
+    {/* A round handle in the middle of the sidebar's edge; it shows while the pointer is over the sidebar. */}
+    <button
+      class="side-fold"
+      aria-label={mini ? "Expand sidebar" : "Collapse sidebar"}
+      title={mini ? "Expand sidebar (Ctrl+B)" : "Collapse sidebar (Ctrl+B)"}
+      aria-expanded={!mini}
+      onClick={() => setSideCollapsed(!mini)}
+    >
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d={mini ? "M9 6l6 6-6 6" : "M15 6l-6 6 6 6"} />
+      </svg>
+    </button>
+    </>
   );
 }
 

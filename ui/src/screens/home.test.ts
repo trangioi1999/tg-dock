@@ -15,9 +15,9 @@ describe("home", () => {
     expect(greeting(20)).toBe("Good evening");
   });
 
-  it("greets me by my full name from an MR I appear in, else by my GitLab username", () => {
+  it("greets me by my GitLab account, not my full name", () => {
     const b = { mr: { data: { me: "tgioi", review: [{ author: { username: "lan", name: "Phạm Lan" }, reviewers: [{ username: "tgioi", name: "Trần  Giỏi" }] }], assigned: [], created: [] } } } as unknown as BoardState;
-    expect(myDisplayName(b)).toBe("Trần Giỏi");
+    expect(myDisplayName(b)).toBe("tgioi");
     const none = { mr: { data: { me: "gioitv", review: [], assigned: [], created: [] } } } as unknown as BoardState;
     expect(myDisplayName(none)).toBe("gioitv");
     expect(myDisplayName(null)).toBeUndefined();
