@@ -338,6 +338,13 @@ pub struct MergeRequestItem {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub merged_by: Option<UserRef>,
+    /// The MR is set to squash on merge (GitLab's "Squash commits" on the MR, or the
+    /// project's enforced setting).
+    #[serde(default)]
+    pub squash: bool,
+    /// The MR is set to delete its source branch on merge.
+    #[serde(default)]
+    pub remove_source_branch: bool,
 }
 
 /// What the "All MRs" tab asks GitLab for.

@@ -270,6 +270,10 @@ fn detail_routes(diffs_404: bool) -> FakeTransport {
             v["description"] = json!("Fix BB-1");
             v["assignees"] = json!([{"username": "me"}]);
             v["head_pipeline"] = json!({"id": 1, "status": "success"});
+            v["squash"] = json!(true);
+            v["squash_on_merge"] = json!(false);
+            v["force_remove_source_branch"] = json!(false);
+            v["should_remove_source_branch"] = json!(true);
             v
         })
         .on(Method::Get, "/api/v4/projects/1/merge_requests/7/approvals", |_, _| approvals(&[]))
@@ -317,6 +321,9 @@ async fn check_detail(t: FakeTransport) {
         Some(PipelineStatus::Success)
     );
     assert_eq!(d.mr.head_sha, "sha7");
+    // The MR's own merge options: squash_on_merge wins over squash (a project that never squashes).
+    assert!(!d.mr.squash);
+    assert!(d.mr.remove_source_branch);
     assert_eq!(
         d.mr.changes,
         Some(DiffStat {
@@ -581,4 +588,18 @@ async fn my_mrs_and_an_iid_go_to_the_global_list() {
     )
     .await
     .is_err());
+}
+
+#[test]
+fn reads_the_mrs_own_merge_options() {
+    let mut raw = mr(1, 3, "2026-10-01T00:00:00Z");
+    assert!(!map_mr(&raw).squash && !map_mr(&raw).remove_source_branch);
+    raw["squash"] = json!(true);
+    raw["force_remove_source_branch"] = json!(true);
+    let m = map_mr(&raw);
+    assert!(m.squash && m.remove_source_branch);
+}
+
+fn map_mr(raw: &Value) -> MergeRequestItem {
+    tg_dock_core::gitlab::mapper::map_merge_request(raw, vec![])
 }

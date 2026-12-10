@@ -40,4 +40,13 @@ recentComments: Array<NoteRef>,
 /**
  * "opened", "merged", "closed" or "locked".
  */
-state: string, mergedAt?: string, mergedBy?: UserRef, };
+state: string, mergedAt?: string, mergedBy?: UserRef, 
+/**
+ * The MR is set to squash on merge (GitLab's "Squash commits" on the MR, or the
+ * project's enforced setting).
+ */
+squash: boolean, 
+/**
+ * The MR is set to delete its source branch on merge.
+ */
+removeSourceBranch: boolean, };
