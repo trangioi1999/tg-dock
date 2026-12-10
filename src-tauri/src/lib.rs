@@ -86,7 +86,6 @@ pub fn run() {
             commands::jira::jira_transitions,
             commands::jira::jira_transition,
             commands::jira::jira_log_work,
-            commands::settings::import_taskpilot,
             commands::settings::config_import_file,
             commands::settings::config_export_file,
             commands::mr::mr_detail,

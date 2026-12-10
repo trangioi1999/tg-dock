@@ -462,6 +462,14 @@ function MrDetailPane({ mr: listed, tab, me }: { mr: MergeRequestItem; tab: MrTa
                 <span style={{ color: "#027a48" }}>+{mr.changes.additions}</span> <span style={{ color: "#b42318" }}>−{mr.changes.deletions}</span>
               </>
             )}
+            {detail && detail.commits.length > 0 && (
+              <>
+                {mr.changes ? " · " : ""}
+                <button class="link-btn" title="Show the commits" onClick={() => document.getElementById(`commits-${mr.projectId}-${mr.iid}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+                  {commitCount(detail)}
+                </button>
+              </>
+            )}
           </small>
         </div>
         <div class="tile">
@@ -570,7 +578,7 @@ function commitCount(d: MrDetail): string {
 
 function Commits({ mr, detail }: { mr: MergeRequestItem; detail: MrDetail }) {
   return (
-    <details class="desc commits" open={detail.commits.length <= 5}>
+    <details id={`commits-${mr.projectId}-${mr.iid}`} class="desc commits" open={detail.commits.length <= 5}>
       <summary>
         <svg class="chev-i" width="16" height="16" aria-hidden="true">
           <use href="#i-chev" />

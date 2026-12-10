@@ -27,12 +27,6 @@ const Tick = ({ size = 10, color = "#fff", width = 4 }: { size?: number; color?:
     <path d="M5 12.5l4.5 4.5L19 7.5" />
   </svg>
 );
-const Scan = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-    <circle cx="11" cy="11" r="7" />
-    <path d="M20 20l-3.5-3.5" />
-  </svg>
-);
 
 const STEPS: { label: string; icon: (s: number) => ComponentChildren }[] = [
   { label: "Local repos", icon: (s) => <Folder size={s - 2} /> },
@@ -163,21 +157,6 @@ export function Onboarding() {
     } catch (e) {
       return (fail(asUiError(e).message), null);
     }
-  };
-
-  const importTaskPilot = async () => {
-    setBusy(true);
-    try {
-      const r = await api.importTaskpilot();
-      await loadSettings();
-      setSeeded(false);
-      if (r.imported.length) setImported(`Found TaskPilot settings${r.files[0] ? ` in ${r.files[0]}` : ""}: filled ${r.imported.length} fields. Tokens still need to be added.`);
-      else if (!r.errors.length) toast("No TaskPilot settings found on this machine", "info");
-      if (r.errors.length) toast(r.errors.join(" "), "error", 8000);
-    } catch (e) {
-      toast(asUiError(e).message, "error");
-    }
-    setBusy(false);
   };
 
   // A teammate's exported config fills everything but the tokens: go straight to GitLab for them.
@@ -388,10 +367,6 @@ export function Onboarding() {
                   <Glyph name="lab" size={28} />
                   Connect GitLab
                 </h1>
-                <button class="btn ghost sm" disabled={busy} onClick={importTaskPilot}>
-                  <Scan />
-                  Scan this machine
-                </button>
               </div>
               <p>
                 For merge requests, pipelines, LinearB comments and deploy tags. The token needs the <span class="code">api</span> scope to create tags and run jobs.
@@ -474,10 +449,6 @@ export function Onboarding() {
                   <Glyph name="jira" size={28} />
                   Connect Jira
                 </h1>
-                <button class="btn ghost sm" disabled={busy} onClick={importTaskPilot}>
-                  <Scan />
-                  Scan this machine
-                </button>
               </div>
               <p>Pulls your tasks, the hours you logged and the active sprint. Nothing is written back unless you click.</p>
               {imported && (

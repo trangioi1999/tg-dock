@@ -543,7 +543,7 @@ textarea.input { height: 76px; padding: 10px 12px; font-family: var(--mono); fon
 .svc h2 { margin: 0; font-size: 17px; }
 .svc small { color: var(--muted); }
 .ok-badge { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: #027a48; font-weight: 500; }
-.quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .quick .act { height: 84px; }
 .screen { padding-bottom: 128px; }
 

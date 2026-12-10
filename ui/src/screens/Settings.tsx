@@ -1661,11 +1661,7 @@ function QuickPanel() {
   };
   return (
     <div class="quick">
-      <button class="act" disabled={busy} onClick={() => run(async () => afterImport(await api.importTaskpilot(), "TaskPilot"))}>
-        <Glyph name="jira" size={26} />
-        Import from TaskPilot
-      </button>
-      <button class="act" disabled={busy} title="TG Dock's config.json (a backup, another machine) or VS Code / Kiro settings.json" onClick={() => run(async () => afterImport(await api.configImportFile(), "the file"))}>
+      <button class="act" disabled={busy} title="A TG Dock config: your backup, or one a teammate exported" onClick={() => run(async () => afterImport(await api.configImportFile(), "the file"))}>
         <FolderIcon size={26} color="#f79009" />
         Import from file…
       </button>

@@ -85,7 +85,6 @@ export interface Commands {
   review_resume: [{ runId: string }, null];
   review_cancel: [{ runId: string }, null];
   review_dismiss: [{ runId: string }, null];
-  import_taskpilot: [{}, ImportResult];
   config_import_file: [{}, ImportResult | null];
   config_export_file: [{}, string | null];
   pick_folder: [{}, string | null];
@@ -174,7 +173,6 @@ export const api = {
   reviewResume: (runId: string) => call("review_resume", { runId }),
   reviewCancel: (runId: string) => call("review_cancel", { runId }),
   reviewDismiss: (runId: string) => call("review_dismiss", { runId }),
-  importTaskpilot: () => call("import_taskpilot", {}),
   configImportFile: () => call("config_import_file", {}),
   configExportFile: () => call("config_export_file", {}),
   pickFolder: () => call("pick_folder", {}),

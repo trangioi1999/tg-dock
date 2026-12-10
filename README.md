@@ -19,7 +19,8 @@ Chưa có bản phát hành chính thức. Bản cài được tạo khi push ta
    - GitLab: URL, token scope `api`.
    - Repo trên máy.
    - LinearB và agent (`claude` hoặc `kiro-cli` phải có trong PATH).
-   Nếu từng dùng TaskPilot, có nút nhập lại cấu hình cũ.
+   Nếu đồng đội đã export cấu hình (Cài đặt → Quick setup → Export for teammates…), bấm
+   "Import a teammate's config…" để điền sẵn mọi thứ, chỉ còn nhập token của mình.
 3. Token chỉ được lưu trong Keychain (macOS) hoặc Credential Manager (Windows), không nằm trong file cấu hình.
    File cấu hình ở `~/Library/Application Support/dev.tgdock.app/config.json` (macOS) hoặc `%APPDATA%\dev.tgdock.app\config.json` (Windows).
 4. Cài đặt > Hệ thống: bật/tắt icon trên menu bar / khay, mở khi đăng nhập máy, chu kỳ làm mới và từng loại thông báo.
