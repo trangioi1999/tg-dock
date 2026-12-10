@@ -313,6 +313,7 @@ function Detail(props: { v: ReleaseVersion; data: ReleaseList; load?: Load<Relea
   const [query, setQuery] = useState("");
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  const issuesRef = useRef<HTMLDivElement>(null);
   const all = load?.status === "ok" ? load.data.issues : undefined;
   const rows = useMemo(() => {
     const code = ctx.code(v);
@@ -332,18 +333,44 @@ function Detail(props: { v: ReleaseVersion; data: ReleaseList; load?: Load<Relea
   const late = v.releaseDate ? -daysUntil(v.releaseDate, today) : 0;
   const pick = (id: string | null) => setGroup(g === id ? null : id);
 
+  // The table header sticks right under the filter bar, whose height changes when the chips wrap.
+  useEffect(() => {
+    const card = issuesRef.current;
+    const bar = card?.querySelector<HTMLElement>(".rel-tk-bar");
+    if (!card || !bar) return;
+    const ro = new ResizeObserver(() => card.style.setProperty("--tkb", `${bar.offsetHeight}px`));
+    ro.observe(bar);
+    return () => ro.disconnect();
+  }, [pool.length > 0]);
+  // "Show N" in a banner filters the table and brings it into view.
+  const show = (id: string) => {
+    setGroup(id);
+    requestAnimationFrame(() => issuesRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+  const dateText = v.released
+    ? `Released ${dmy(v.releaseDate)}`
+    : v.releaseDate
+      ? `Release ${dmy(v.releaseDate)}`
+      : "No release date";
+  const daysText = v.released || !v.releaseDate ? "" : late > 0 ? "" : late === 0 ? "today" : `${-late} ${-late === 1 ? "day" : "days"} left`;
+
   return (
     <>
-      <div class="card">
+      <div class="card rel-sum">
         <div class="rel-head">
           <div class="grow">
-            <span class="code">
-              {data.project} · fixVersion {v.id}
-            </span>
-            <h2 class="detail-title">{v.name}</h2>
-            <div class="tags" style={{ margin: "0 0 10px" }}>
+            <div class="rel-title">
+              <h2 class="detail-title">{v.name}</h2>
               {badges(v, today)}
-              {who === "mine" && <span class="pill blue">Showing: my CRs</span>}
+              {who === "mine" && <span class="pill blue">My CRs</span>}
+            </div>
+            <div class="rel-meta">
+              <span>{dateText}</span>
+              {daysText && <span>{daysText}</span>}
+              {v.startDate && v.startDate !== v.releaseDate && <span>from {dmy(v.startDate)}</span>}
+              <span class="code">
+                {data.project} · fixVersion {v.id}
+              </span>
             </div>
             {v.description && <p class="rel-desc">{v.description}</p>}
           </div>
@@ -358,11 +385,11 @@ function Detail(props: { v: ReleaseVersion; data: ReleaseList; load?: Load<Relea
             </span>
             <span>
               <b>
-                Release is {late > 0 ? `${late} ${late === 1 ? "day" : "days"} ` : ""}overdue
+                {late > 0 ? `${late} ${late === 1 ? "day" : "days"} ` : ""}overdue
               </b>
-              {v.releaseDate ? ` (due ${dmy(v.releaseDate)})` : ""}: <b>{notDone.length}</b> {notDone.length === 1 ? "issue has" : "issues have"} not reached UAT yet.
+              : <b>{notDone.length}</b> {notDone.length === 1 ? "issue has" : "issues have"} not reached UAT yet.
             </span>
-            <button class="btn sm red" onClick={() => pick(TODO)}>
+            <button class="btn sm red" onClick={() => show(TODO)}>
               Show {notDone.length}
             </button>
           </div>
@@ -373,9 +400,9 @@ function Detail(props: { v: ReleaseVersion; data: ReleaseList; load?: Load<Relea
               <Icon name="branch" size={16} />
             </span>
             <span>
-              <b>{mismatch.length}</b> {mismatch.length === 1 ? "issue is" : "issues are"} UAT / Pilot / Production Ready on Jira but <b>the code is not merged into a release branch</b>.
+              <b>{mismatch.length}</b> {mismatch.length === 1 ? "issue is" : "issues are"} UAT or later on Jira but <b>the code is not merged into a release branch</b>.
             </span>
-            <button class="btn sm amber" onClick={() => pick("mismatch")}>
+            <button class="btn sm amber" onClick={() => show("mismatch")}>
               Show {mismatch.length}
             </button>
           </div>
@@ -390,15 +417,7 @@ function Detail(props: { v: ReleaseVersion; data: ReleaseList; load?: Load<Relea
             </span>
           </div>
         )}
-        <div class="tiles four">
-          <div class="tile">
-            <span>Release date</span>
-            <strong>{v.releaseDate ? dmy(v.releaseDate).slice(0, 5) : "—"}</strong>
-            <small>
-              {v.released ? "released" : v.releaseDate ? (late > 0 ? <b class="t-bad">{late} {late === 1 ? "day" : "days"} overdue</b> : late === 0 ? "today" : `${-late} ${-late === 1 ? "day" : "days"} left`) : "not set"}
-              {v.startDate && v.startDate !== v.releaseDate ? ` · from ${dmy(v.startDate).slice(0, 5)}` : ""}
-            </small>
-          </div>
+        <div class="tiles rel-tiles">
           <Tile label={who === "mine" ? "My CRs" : "Issues"} load={load} value={pool.length} sub={types(pool.map((r) => r.i))} />
           <Tile label="Not done (Jira)" load={load} value={notDone.length} bad sub={pool.length ? (notDone.length ? `${Math.round((notDone.length / pool.length) * 100)}% · before UAT` : "all at UAT or later") : "—"} />
           <Tile
@@ -420,35 +439,9 @@ function Detail(props: { v: ReleaseVersion; data: ReleaseList; load?: Load<Relea
             }
           />
         </div>
-        {all && pool.length > 0 && (
-          <div class="rel-dist">
-            <div class={`dist-bar ${g && g !== "mismatch" ? "has-sel" : ""}`}>
-              {groups.map((x) => (
-                <i key={x.id} class={`g-${groupTone(x.id)} ${g === x.id ? "on" : ""}`} style={{ flexGrow: x.issues.length }} title={`${groupLabel(x.id)}: ${x.issues.length}`} />
-              ))}
-            </div>
-            <div class="gchips">
-              <button class={`chip-btn ${!g ? "on" : ""}`} onClick={() => setGroup(null)}>
-                All <span class="c">{pool.length}</span>
-              </button>
-              {groups.map((x) => (
-                <button key={x.id} class={`chip-btn g-${groupTone(x.id)} ${g === x.id ? "on" : ""}`} onClick={() => pick(x.id)}>
-                  <span class="gdot" />
-                  {groupLabel(x.id)} <span class="c">{x.issues.length}</span>
-                </button>
-              ))}
-              {mismatch.length > 0 && (
-                <button class={`chip-btn warn ${g === "mismatch" ? "on" : ""}`} onClick={() => pick("mismatch")}>
-                  <span class="gdot" />
-                  Jira ↔ code mismatch <span class="c">{mismatch.length}</span>
-                </button>
-              )}
-            </div>
-          </div>
-        )}
       </div>
 
-      <div class="card">
+      <div class="card rel-issues" ref={issuesRef}>
         {(!load || load.status === "loading") && <Skeleton rows={6} label="Loading issues" />}
         {load?.status === "error" && <ErrorBox error={load.error} onRetry={props.onRetry} tokenTab="jira" />}
         {all && pool.length === 0 && (
@@ -470,20 +463,57 @@ function Detail(props: { v: ReleaseVersion; data: ReleaseList; load?: Load<Relea
         )}
         {all && pool.length > 0 && (
           <>
-            <div class="rel-tk-tools">
-              <h2>Issues</h2>
-              <span class="pill grey">{pool.length}</span>
-              {load?.status === "ok" && load.data.truncated && <span class="pill amber">first 500 only</span>}
-              <span class="grow" />
-              <label class="search">
-                <Icon name="search" size={14} />
-                <input placeholder="Search key, title, status, assignee, branch" aria-label="Search issues" value={query} onInput={(e) => setQuery(e.currentTarget.value)} />
-              </label>
-              {load?.status === "ok" && (
-                <button class="link-btn" onClick={() => openExternal(`${data.url.split("/projects/")[0]}/issues/?jql=${encodeURIComponent(load.data.jql)}`)}>
-                  Open JQL in Jira
+            <div class="rel-tk-bar">
+              <div class="rel-tk-tools">
+                <h2>Issues</h2>
+                <span class="pill grey">{pool.length}</span>
+                {load?.status === "ok" && load.data.truncated && <span class="pill amber">first 500 only</span>}
+                <span class="grow" />
+                <label class="search">
+                  <Icon name="search" size={14} />
+                  <input placeholder="Search key, title, status, assignee, branch" aria-label="Search issues" value={query} onInput={(e) => setQuery(e.currentTarget.value)} />
+                </label>
+                {load?.status === "ok" && (
+                  <button class="link-btn" onClick={() => openExternal(`${data.url.split("/projects/")[0]}/issues/?jql=${encodeURIComponent(load.data.jql)}`)}>
+                    Open JQL in Jira
+                  </button>
+                )}
+              </div>
+              <div class="gchips" role="radiogroup" aria-label="Filter issues by group">
+                <button role="radio" aria-checked={!g} class={`chip-btn ${!g ? "on" : ""}`} onClick={() => setGroup(null)}>
+                  All <span class="c">{pool.length}</span>
                 </button>
-              )}
+                {groups.map((x) => (
+                  <button
+                    key={x.id}
+                    role="radio"
+                    aria-checked={g === x.id}
+                    class={`chip-btn g-${groupTone(x.id)} ${g === x.id ? "on" : ""}`}
+                    onClick={() => pick(x.id)}
+                    title={x.id === TODO ? "Status category To Do or In Progress" : undefined}
+                  >
+                    <span class="gdot" />
+                    {groupLabel(x.id)} <span class="c">{x.issues.length}</span>
+                  </button>
+                ))}
+                {mismatch.length > 0 && (
+                  <button
+                    role="radio"
+                    aria-checked={g === "mismatch"}
+                    class={`chip-btn warn ${g === "mismatch" ? "on" : ""}`}
+                    onClick={() => pick("mismatch")}
+                    title="UAT or later on Jira, code not merged into a release branch"
+                  >
+                    <span class="gdot" />
+                    Jira ↔ code mismatch <span class="c">{mismatch.length}</span>
+                  </button>
+                )}
+              </div>
+              <div class={`dist-bar ${g && g !== "mismatch" ? "has-sel" : ""}`} aria-hidden="true">
+                {groups.map((x) => (
+                  <i key={x.id} class={`g-${groupTone(x.id)} ${g === x.id ? "on" : ""}`} style={{ flexGrow: x.issues.length }} title={`${groupLabel(x.id)}: ${x.issues.length}`} />
+                ))}
+              </div>
             </div>
             <table class="t rel-t">
               <thead>
@@ -610,10 +640,6 @@ function Detail(props: { v: ReleaseVersion; data: ReleaseList; load?: Load<Relea
                 <Icon name="warning" size={12} /> Mismatch: UAT+ on Jira, code not in release
               </span>
             </div>
-            <p class="rel-foot">
-              <b>Not done</b> = status category To Do or In Progress. UAT testing, Pilot Testing and Production Ready are category Done in Jira but <b>not necessarily live</b>, so each has its own group. Code comes from the
-              CRs screen (cr/&lt;EPIC&gt; branches, matched by epic key, last {board.value?.cr.data?.historyDays ?? 90} days).
-            </p>
           </>
         )}
       </div>

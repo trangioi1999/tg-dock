@@ -126,7 +126,8 @@ export function mrLists(): MergeRequestLists {
       mr(470, "PAY-400 Gộp nhánh CR hoàn tiền", { roles: ["reviewer"], author: user("quanghuy", "Quang Huy"), reviewers: [user("tgioi", "Trần Giỏi")], approvedByMe: true, approvals: { approvedBy: [user("tgioi", "Trần Giỏi")], required: 2, left: 1 }, pipeline: { status: "failed", rawStatus: "failed" }, sourceBranch: "cr/PAY-400", updatedAt: iso(DAY) }),
     ],
     assigned: [mr(479, "PAY-414 Kiểm tra số tiền hoàn tối đa", { roles: ["assignee"], pipeline: { status: "running", rawStatus: "running" }, sourceBranch: "feature/PAY-414-max-refund", targetBranch: "cr/PAY-400" })],
-    created: [
+    // ?nomr in the mock URL shows Home with no MRs of your own.
+    created: typeof location !== "undefined" && location.search.includes("nomr") ? [] : [
       mr(482, "PAY-415 API hoàn tiền một phần", { pipeline: { status: "success", rawStatus: "success" }, linearbOpen: 3, sourceBranch: "feature/PAY-415-partial-refund", targetBranch: "cr/PAY-400", approvals: { approvedBy: [user("quanghuy", "Quang Huy")], required: 2, left: 1 } }),
       mr(476, "BB-131 Job đối soát tồn kho", { draft: true, projectId: 14, reference: "bb/inventory!476", pipeline: { status: "manual", rawStatus: "manual" }, updatedAt: iso(3 * DAY) }),
     ],
