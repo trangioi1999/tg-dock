@@ -5,6 +5,7 @@ pub mod deploy;
 pub mod jira;
 pub mod local;
 pub mod mr;
+pub mod release;
 pub mod review;
 pub mod settings;
 pub mod system;

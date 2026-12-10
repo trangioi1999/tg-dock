@@ -21,6 +21,7 @@ use crate::models::{
 use crate::text::mentions_key;
 
 use super::adf::adf_to_text;
+use super::burndown::{map_burndown, points_field, BURNDOWN_FIELDS};
 use super::mapper::{issue_url, parse_jira_time, s, to_iso_date};
 use super::JiraClient;
 
@@ -299,6 +300,8 @@ pub fn build_sprint_report<Tz: TimeZone>(input: SprintReportInput<'_, Tz>) -> Sp
         fte_formula: FTE_FORMULA_DESCRIPTION.to_string(),
         fte_available,
         fte_note: input.fte_note,
+        burndown: Vec::new(),
+        points_field: None,
     }
 }
 
@@ -325,9 +328,23 @@ where
     Tz::Offset: Send + Sync,
 {
     let cancel = options.cancel;
-    let (sprints, me) = futures::try_join!(
+    // The story point field is a nice-to-have: without it the burndown counts issues and hours.
+    let board_points = async {
+        match client.board_configuration(options.board_id, cancel).await {
+            Ok(cfg) => Ok(points_field(&cfg)),
+            Err(e) if e.is_cancelled() => Err(e),
+            Err(e) => {
+                if let Some(log) = options.log {
+                    log(&format!("Could not read the board's estimation field: {e}"));
+                }
+                Ok(None)
+            }
+        }
+    };
+    let (sprints, me, points) = futures::try_join!(
         client.active_sprints(options.board_id, cancel),
-        client.myself(cancel)
+        client.myself(cancel),
+        board_points
     )?;
     let Some(sprint) = sprints.into_iter().next() else {
         return Ok(None);
@@ -341,6 +358,7 @@ where
     let mut issues: Vec<IssueWorklogs> = Vec::new();
     let mut sprint_keys: HashSet<String> = HashSet::new();
     let mut fte_note: Option<String> = None;
+    let mut burndown = Vec::new();
     let pushes: Option<Vec<PushInfo>>;
 
     if start <= until {
@@ -349,6 +367,10 @@ where
         );
         let sprint_id = sprint.get("id").and_then(Value::as_u64).unwrap_or(0);
         let sprint_jql = format!("sprint = {sprint_id}");
+        let mut fields: Vec<&str> = BURNDOWN_FIELDS.to_vec();
+        if let Some((id, _)) = &points {
+            fields.push(id);
+        }
         let load_pushes = async {
             let Some(load) = options.load_pushes else {
                 return Ok((
@@ -375,9 +397,17 @@ where
         };
         let (found, in_sprint, (my_pushes, note)) = futures::try_join!(
             client.search_issues(&jql, MAX_WORKLOG_ISSUES, &["summary", "parent"], cancel),
-            client.search_issues(&sprint_jql, MAX_SPRINT_ISSUES, &["parent"], cancel),
+            client.search_issues(&sprint_jql, MAX_SPRINT_ISSUES, &fields, cancel),
             load_pushes
         )?;
+        burndown = map_burndown(
+            &in_sprint,
+            start,
+            &me,
+            &tz,
+            client.base_url(),
+            points.as_ref().map(|(id, _)| id.as_str()),
+        );
         sprint_keys.extend(
             in_sprint
                 .iter()
@@ -413,7 +443,7 @@ where
         pushes = Some(Vec::new());
     }
 
-    Ok(Some(build_sprint_report(SprintReportInput {
+    let mut report = build_sprint_report(SprintReportInput {
         sprint: &sprint,
         board_id: options.board_id,
         issues: &issues,
@@ -425,5 +455,8 @@ where
         work_days: options.work_days,
         now: options.now,
         base_url: client.base_url(),
-    })))
+    });
+    report.burndown = burndown;
+    report.points_field = points.map(|(_, name)| name);
+    Ok(Some(report))
 }

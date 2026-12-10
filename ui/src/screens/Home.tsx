@@ -1,5 +1,5 @@
-// Home: a greeting with what today asks of me, today's numbers, my work, quick actions, what is
-// waiting on me, the running agent, this week's hours, recent deploys and my own MRs.
+// Home: a greeting with what today asks of me, today's numbers, the active sprint's burndown,
+// what is waiting on me, my work, recent deploys, the running agent and my own MRs.
 // Every row opens the screen that owns it.
 
 import type { ComponentChildren } from "preact";
@@ -7,16 +7,17 @@ import type { BoardState } from "../bindings/BoardState";
 import type { DeployComponent } from "../bindings/DeployComponent";
 import type { MergeRequestItem } from "../bindings/MergeRequestItem";
 import type { TaskItem } from "../bindings/TaskItem";
-import { openExternal, useTick } from "../components/common";
+import { useTick } from "../components/common";
 import { focusItem } from "../components/Palette";
 import { age, attention, AttentionLogo, notifOpen, openAttention } from "../components/Notifications";
+import { BurndownCard } from "../components/Burndown";
 import { Glyph } from "../components/sprite";
 import { nextAction } from "../lib/deploy";
 import { dueInfo, dueLabel, todayKey } from "../lib/due";
 import { formatFte, formatHours, relativeTime, shortDate, weekdayShort } from "../lib/format";
 import { STATUS_LABEL } from "../lib/review";
 import { dayNumber } from "../lib/sprint";
-import { board, navigate, reviewRuns, settings, type Screen } from "../store";
+import { board, navigate, reviewRuns, type Screen } from "../store";
 
 export function greeting(hour: number): string {
   if (hour < 12) return "Good morning";
@@ -115,7 +116,7 @@ export function Home() {
   const sprintLine = report ? `${report.sprint.name}, day ${dayNumber(report)} of ${report.totals.totalWorkDays}` : undefined;
 
   return (
-    <div class="scroll screen">
+    <div class="scroll screen home">
       <div class="grid-top">
         <div class="card hero enter">
           <div class="hero-copy">
@@ -206,79 +207,7 @@ export function Home() {
       </div>
 
       <div class="grid-mid">
-        <div class="card enter">
-          <div class="card-h">
-            <Glyph name="jira" size={20} />
-            <h2>Today's work</h2>
-            <More to="tasks" />
-          </div>
-          {tasks.length ? (
-            tasks.slice(0, 4).map((t) => {
-              const d = dueInfo(t, today);
-              const tone = d?.state === "overdue" ? "red" : d ? "amber" : "blue";
-              return (
-                <button key={t.key} class="row" onClick={() => openTask(t.key)}>
-                  <span class="logo" style={{ background: `var(--${tone === "amber" ? "amber" : tone}-soft)` }}>
-                    <Glyph name="jira" size={20} />
-                  </span>
-                  <div class="txt">
-                    <b>{t.title}</b>
-                    <small>
-                      <span class="code">{t.key}</span> · {t.status}
-                      {t.originalEstimateSeconds ? ` · ${formatHours((t.timeSpentSeconds ?? 0) / 3600)} / ${formatHours(t.originalEstimateSeconds / 3600)}` : ""}
-                    </small>
-                  </div>
-                  <span class={`pill ${tone}`}>{d && t.dueDate ? dueLabel(d, t.dueDate) : t.status}</span>
-                  <Chevron />
-                </button>
-              );
-            })
-          ) : (
-            <p class="muted">{b?.jira.data ? "Nothing due or in progress today" : "Loading tasks…"}</p>
-          )}
-        </div>
-
-        <div class="card enter">
-          <div class="card-h">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="#f79009" aria-hidden="true">
-              <path d="M13 2L4 14h7l-1 8 9-12h-7z" />
-            </svg>
-            <h2>Quick actions</h2>
-          </div>
-          <div class="actions">
-            <button
-              class="act"
-              onClick={() => {
-                const url = settings.value?.config.jira.baseUrl;
-                if (url) void openExternal(url);
-                else navigate("tasks");
-              }}
-            >
-              <Glyph name="jira" size={26} />
-              Open Jira
-            </button>
-            <button class="act" onClick={() => (tasks[0] ? openTask(tasks[0].key) : navigate("tasks"))}>
-              <Glyph name="branch" size={26} />
-              Open in IDE
-            </button>
-            <button class="act" onClick={() => navigate("deploy")}>
-              <Glyph name="rocket" size={26} />
-              Create deploy tag
-            </button>
-            <button class="act" onClick={() => navigate("mr")}>
-              <Glyph name="lab" size={26} />
-              Review MR
-            </button>
-            <button class="act" onClick={() => navigate("review")}>
-              <Glyph name="bot" size={26} />
-              Fix LinearB with AI
-            </button>
-            <button class="act" onClick={() => navigate("sprint")}>
-              <Glyph name="chart" size={26} />
-              Sprint &amp; FTE
-            </button>
-          </div>
-        </div>
+        <BurndownCard report={report} loading={!b || b.sprint.status === "loading" || b.sprint.status === "idle"} />
 
         <div class="col">
           <div class="card enter">
@@ -312,7 +241,38 @@ export function Home() {
           <AgentCard />
         </div>
 
-        <ThisWeek />
+        <div class="card enter twc">
+          <div class="card-h">
+            <Glyph name="jira" size={20} />
+            <h2>Today's work</h2>
+            <More to="tasks" />
+          </div>
+          {tasks.length ? (
+            tasks.slice(0, 4).map((t) => {
+              const d = dueInfo(t, today);
+              const tone = d?.state === "overdue" ? "red" : d ? "amber" : "blue";
+              return (
+                <button key={t.key} class="row" onClick={() => openTask(t.key)}>
+                  <span class="logo" style={{ background: `var(--${tone === "amber" ? "amber" : tone}-soft)` }}>
+                    <Glyph name="jira" size={20} />
+                  </span>
+                  <div class="txt">
+                    <b>{t.title}</b>
+                    <small>
+                      <span class="code">{t.key}</span> · {t.status}
+                      {t.originalEstimateSeconds ? ` · ${formatHours((t.timeSpentSeconds ?? 0) / 3600)} / ${formatHours(t.originalEstimateSeconds / 3600)}` : ""}
+                    </small>
+                  </div>
+                  <span class={`pill ${tone}`}>{d && t.dueDate ? dueLabel(d, t.dueDate) : t.status}</span>
+                  <Chevron />
+                </button>
+              );
+            })
+          ) : (
+            <p class="muted">{b?.jira.data ? "Nothing due or in progress today" : "Loading tasks…"}</p>
+          )}
+        </div>
+
         <RecentDeploys list={b?.deploy.data?.components ?? []} />
         <MyMrs list={b?.mr.data?.created ?? []} />
       </div>
@@ -428,62 +388,6 @@ function AgentCard() {
 }
 
 /** Hours per work day of the current week, from the sprint report. */
-function ThisWeek() {
-  const report = board.value?.sprint.data;
-  if (!report) return null;
-  const todayIdx = report.days.findIndex((d) => d.isToday);
-  const anchor = todayIdx >= 0 ? report.days[todayIdx] : report.days.filter((d) => !d.isFuture).pop();
-  if (!anchor) return null;
-  const monday = new Date(`${anchor.date}T00:00:00`);
-  monday.setDate(monday.getDate() - (anchor.weekday - 1));
-  const mondayKey = todayKey(monday);
-  const week = report.days.filter((d) => d.date >= mondayKey && d.weekday >= 1 && d.weekday <= 7 && d.isWorkDay).slice(0, 7);
-  const max = Math.max(report.hoursPerDay, ...week.map((d) => d.hours));
-  const logged = week.reduce((n, d) => n + d.hours, 0);
-  const expected = week.length * report.hoursPerDay;
-  const day = dayNumber(report);
-  return (
-    <div class="card enter wkc">
-      <div class="card-h">
-        <Glyph name="chart" size={20} />
-        <h2>This week</h2>
-        <More to="sprint" label="Sprint & FTE" />
-      </div>
-      <div class="wk">
-        <div class="wk-bars" style={{ gridTemplateColumns: `repeat(${Math.max(week.length, 1)}, minmax(0, 1fr))` }}>
-          {week.map((d) => (
-            <div key={d.date} class={`wb ${d.isToday ? "today" : !d.isFuture && d.hours < report.hoursPerDay ? "low" : ""}`}>
-              <span class="v">{d.isFuture ? "" : formatHours(d.hours)}</span>
-              <i style={{ height: `${d.isFuture ? 2 : Math.max(2, (d.hours / max) * 100)}%`, opacity: d.isFuture ? 0.35 : 1 }} />
-              <b>{d.isToday ? "Today" : weekdayShort(d.weekday)}</b>
-            </div>
-          ))}
-          <span class="wk-line" style={{ top: `${20 + (1 - report.hoursPerDay / max) * 124}px` }} aria-hidden="true" />
-        </div>
-        <div class="wk-side">
-          <div>
-            <strong>{formatHours(logged)}</strong>
-            <small>logged of {formatHours(expected)}</small>
-          </div>
-          <div>
-            <strong>{formatFte(report.totals.fteToDate)}</strong>
-            <small>sprint FTE</small>
-          </div>
-          <div>
-            <strong>
-              {day} / {report.totals.totalWorkDays}
-            </strong>
-            <small>sprint days</small>
-            <span class="meter">
-              <i style={{ width: `${(day / Math.max(1, report.totals.totalWorkDays)) * 100}%` }} />
-            </span>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 /** The environment a tag reached: the last stage that passed. */
 const isEnv = (name: string) => /dev|uat|stag|prod/i.test(name);
 

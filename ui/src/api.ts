@@ -34,6 +34,8 @@ import type { RepoLink } from "./bindings/RepoLink";
 import type { RepoStatus } from "./bindings/RepoStatus";
 import type { SettingsView } from "./bindings/SettingsView";
 import type { SourceId } from "./bindings/SourceId";
+import type { ReleaseIssues } from "./bindings/ReleaseIssues";
+import type { ReleaseList } from "./bindings/ReleaseList";
 import type { UiError } from "./bindings/UiError";
 import type { WorklogInput } from "./bindings/WorklogInput";
 import type { WorktreeUsage } from "./bindings/WorktreeUsage";
@@ -52,6 +54,8 @@ export interface Commands {
   connection_test: [{}, ConnectionCheck[]];
   jira_boards: [{}, BoardOption[]];
   jira_transitions: [{ key: string }, JiraTransition[]];
+  jira_releases: [{ project: string | null }, ReleaseList];
+  jira_release_issues: [{ project: string; versionId: string }, ReleaseIssues];
   jira_transition: [{ key: string; transitionId: string; worklog: WorklogInput | null }, JiraTransition];
   jira_log_work: [{ key: string; started: string; seconds: number; comment: string | null }, null];
   gitlab_projects: [{ groupIds: string[] }, ProjectOption[]];
@@ -140,6 +144,8 @@ export const api = {
   connectionTest: () => call("connection_test", {}),
   jiraBoards: () => call("jira_boards", {}),
   jiraTransitions: (key: string) => call("jira_transitions", { key }),
+  jiraReleases: (project: string | null) => call("jira_releases", { project }),
+  jiraReleaseIssues: (project: string, versionId: string) => call("jira_release_issues", { project, versionId }),
   jiraTransition: (key: string, transitionId: string, worklog: WorklogInput | null = null) => call("jira_transition", { key, transitionId, worklog }),
   jiraLogWork: (key: string, started: string, seconds: number, comment: string | null) => call("jira_log_work", { key, started, seconds, comment }),
   gitlabProjects: (groupIds: string[]) => call("gitlab_projects", { groupIds }),

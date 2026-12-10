@@ -8,7 +8,7 @@ import { ErrorBox } from "./components/common";
 import { ConfirmDialog, Dock, Side, Toasts, Top, toggleTheme } from "./components/layout";
 import { showDock, sideCollapsed } from "./prefs";
 import { Sprite } from "./components/sprite";
-import { effectiveScale } from "./scale";
+import { effectiveScale, roomy } from "./scale";
 import { on } from "./events";
 import { Placeholder } from "./screens/Placeholder";
 import { installShortcuts } from "./shortcuts";
@@ -93,7 +93,7 @@ export function App() {
   const Onboarding = SCREEN_VIEWS.onboarding;
   const behind = current === "onboarding" ? SCREEN_VIEWS.home : View;
   return (
-    <div class={`window ${sideCollapsed.value ? "side-mini" : ""} ${showDock.value ? "" : "no-dock"}`} style={{ "--ui-scale": String(effectiveScale.value) }}>
+    <div class={`window ${sideCollapsed.value ? "side-mini" : ""} ${showDock.value ? "" : "no-dock"} ${roomy.value ? "fit" : ""}`} style={{ "--ui-scale": String(effectiveScale.value) }}>
       <Sprite />
       <Side onMenu={() => setMenu(!menu)} />
       <section class="main">

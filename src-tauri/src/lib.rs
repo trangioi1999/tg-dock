@@ -90,6 +90,8 @@ pub fn run() {
             commands::settings::config_export_file,
             commands::mr::mr_detail,
             commands::mr::mr_search,
+            commands::release::jira_releases,
+            commands::release::jira_release_issues,
             commands::mr::mr_approve,
             commands::mr::mr_unapprove,
             commands::mr::mr_merge,

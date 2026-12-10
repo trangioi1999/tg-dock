@@ -347,6 +347,48 @@ impl JiraClient {
         Ok(())
     }
 
+    /// Every version of a project. Cloud pages through `/project/{key}/version` (archived ones
+    /// left out); Server returns them all from `/project/{key}/versions`.
+    pub async fn project_versions(
+        &self,
+        project: &str,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<Value>, RequestError> {
+        let key = encode_component(project);
+        match self.deployment {
+            JiraDeployment::Server => {
+                let v = self
+                    .get(&format!("/rest/api/2/project/{key}/versions"), &[], cancel)
+                    .await?;
+                Ok(v.as_array().cloned().unwrap_or_default())
+            }
+            JiraDeployment::Cloud => {
+                let mut out: Vec<Value> = Vec::new();
+                loop {
+                    let page = self
+                        .get(
+                            &format!("/rest/api/3/project/{key}/version"),
+                            &[
+                                ("orderBy", Some("-releaseDate".into())),
+                                ("status", Some("released,unreleased".into())),
+                                ("startAt", Some(out.len().to_string())),
+                                ("maxResults", Some("100".into())),
+                            ],
+                            cancel,
+                        )
+                        .await?;
+                    let values = items(&page, "values");
+                    let last = page.get("isLast").and_then(Value::as_bool).unwrap_or(true);
+                    let n = values.len();
+                    out.extend(values);
+                    if last || n == 0 || out.len() >= 1000 {
+                        return Ok(out);
+                    }
+                }
+            }
+        }
+    }
+
     /// Active sprints of a board (Agile API, same on Cloud and Server).
     pub async fn active_sprints(
         &self,
@@ -399,6 +441,21 @@ impl JiraClient {
     ) -> Result<Value, RequestError> {
         self.get(&format!("/rest/agile/1.0/board/{board_id}"), &[], cancel)
             .await
+    }
+
+    /// Board configuration; `estimation.field` names the field the board estimates with
+    /// (story points, or the original time estimate).
+    pub async fn board_configuration(
+        &self,
+        board_id: u64,
+        cancel: &CancellationToken,
+    ) -> Result<Value, RequestError> {
+        self.get(
+            &format!("/rest/agile/1.0/board/{board_id}/configuration"),
+            &[],
+            cancel,
+        )
+        .await
     }
 
     /// Boards visible to the user (first 200).

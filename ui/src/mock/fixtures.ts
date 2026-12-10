@@ -16,6 +16,10 @@ import type { SprintDay } from "../bindings/SprintDay";
 import type { SprintReport } from "../bindings/SprintReport";
 import type { TaskItem } from "../bindings/TaskItem";
 import type { GitLabData } from "../bindings/GitLabData";
+import type { ReleaseIssue } from "../bindings/ReleaseIssue";
+import type { ReleaseIssues } from "../bindings/ReleaseIssues";
+import type { ReleaseList } from "../bindings/ReleaseList";
+import type { ReleaseVersion } from "../bindings/ReleaseVersion";
 
 const DAY = 86_400_000;
 export const now = () => Date.now();
@@ -212,9 +216,48 @@ export function sprintReport(): SprintReport {
       shortDays: past.filter((d) => d.shortBy > 0).length,
       shortHours: past.reduce((n, d) => n + d.shortBy, 0),
     },
+    burndown: burndownIssues(),
+    pointsField: "Story Points",
     fteFormula: "Day FTE = tasks met ÷ tasks logged that day. A task is met when it is in the sprint and code mentioning its Jira key was pushed the same day. A work day with no logs counts as 0.",
     fteAvailable: true,
   };
+}
+
+/** 18 issues of Sprint 42: done spread over the past days, two added mid-sprint, four of them mine. */
+function burndownIssues(): SprintReport["burndown"] {
+  // [key, summary, done offset (days from today) or null, added offset or null, estimate h, mine]
+  const rows: [string, string, number | null, number | null, number, boolean][] = [
+    ["PAY-401", "Thiết kế API hoàn tiền", -8, null, 6, false],
+    ["PAY-402", "Đổi tên bảng refund_log", -7, null, 2, false],
+    ["PAY-405", "Validate số tiền hoàn", -6, null, 4, false],
+    ["PAY-406", "Màn hình lịch sử hoàn tiền", -6, null, 8, false],
+    ["PAY-408", "Log audit thao tác hoàn", -5, null, 3, false],
+    ["PAY-410", "Chặn hoàn trùng", -2, null, 5, false],
+    ["PAY-411", "Báo cáo hoàn tiền theo ngày", -1, null, 6, false],
+    ["PAY-414", "Kiểm tra số tiền hoàn tối đa", -1, null, 6, true],
+    ["PAY-412", "Webhook kết quả hoàn", 0, null, 4, false],
+    ["PAY-415", "API hoàn tiền một phần", null, null, 8, true],
+    ["PAY-416", "Ghi log giao dịch hoàn tiền", null, null, 4, true],
+    ["PAY-417", "Retry khi cổng thanh toán lỗi", null, null, 6, false],
+    ["PAY-418", "Thông báo email khi hoàn xong", null, null, 3, false],
+    ["BB-131", "Job đối soát tồn kho", null, null, 10, false],
+    ["BB-140", "Đồng bộ tồn kho theo lô", null, null, 8, false],
+    ["BB-142", "Màn hình chênh lệch tồn", null, null, 5, false],
+    ["PAY-420", "Hotfix làm tròn số tiền", -3, -4, 2, true],
+    ["BB-145", "Cảnh báo lệch tồn > 5%", null, -2, 4, false],
+  ];
+  const SP = [1, 2, 3, 5, 8];
+  return rows.map(([key, summary, done, added, est, mine], n) => ({
+    key,
+    summary,
+    status: done === null ? "In Progress" : "Done",
+    doneOn: done === null ? undefined : dateKey(done),
+    addedOn: added === null ? undefined : dateKey(added),
+    estimateHours: est,
+    points: n === 15 ? undefined : SP[(est + n) % SP.length],
+    mine,
+    url: `${JIRA}/browse/${key}`,
+  }));
 }
 
 type JobSpec = [name: string, raw: string, secs?: number, agoSecs?: number];
@@ -430,6 +473,12 @@ export function agentDiff(): string {
 
 /** CRs over four sprints: one released two sprints after it was built, others still waiting. */
 export function crData(): CrData {
+  const base = baseCrData();
+  return { ...base, items: [...base.items, ...releaseCrItems()] };
+}
+
+/** The CR screen sample, without the extra CRs the Releases sample needs. */
+export function baseCrData(): CrData {
   const sprints = [
     { id: 41, name: "Sprint 41", state: "closed", startAt: iso(42 * DAY), endAt: iso(28 * DAY) },
     { id: 42, name: "Sprint 42", state: "closed", startAt: iso(28 * DAY), endAt: iso(14 * DAY) },
@@ -538,4 +587,100 @@ export function crData(): CrData {
       },
     ],
   };
+}
+
+// ---------- Releases (Jira versions of BB, from the spec of 10/12/2026) ----------
+
+export function releaseList(): ReleaseList {
+  const v = (id: string, name: string, released: boolean, releaseDate: string, startDate?: string, description?: string, overdue = false): ReleaseVersion => ({
+    id, name, released, archived: false, overdue, releaseDate, startDate, description, url: `https://wowocb.atlassian.net/projects/BB/versions/${id}`,
+  });
+  return {
+    project: "BB",
+    projects: ["BB", "PAY"],
+    me: { id: "acc-tgioi", name: "Trần Giỏi" },
+    url: "https://wowocb.atlassian.net/projects/BB?selectedItem=com.atlassian.jira.jira-projects-plugin%3Arelease-page",
+    versions: [
+      v("10238", "Tháng 01/2027", false, "2027-01-08", "2027-01-08"),
+      v("10215", "Tháng 12/2026", false, "2026-12-04", "2026-11-05", "Các Epic golive trong đợt cập nhật ngày 04/12/2026", true),
+      v("10179", "Tháng 11/2026", true, "2026-11-06", "2026-11-06", "Các Epic golive trong đợt cập nhật ngày 06/11/2026"),
+      v("10216", "Tháng 09/2026", true, "2026-09-28", "2026-08-28", "Các Epic đã golive trong kỳ tháng 09"),
+    ],
+  };
+}
+
+const REL_PEOPLE = ["Trần Phong Phú", "Nguyễn Thu Hà", "Lê Minh Quân", "Phạm Anh Tuấn", "Đỗ Thị Lan", "", "Vũ Hoàng Nam", "Bùi Khánh Linh"];
+const REL_TOPICS = ["[Phê duyệt]", "[Hồ sơ]", "[Báo cáo]", "[Hạn mức]", "[Thông báo]", "[Tích hợp]", "[Danh mục]", "[Phân quyền]"];
+const REL_ACTS = ["Bổ sung trường thông tin khi tạo mới", "Tối ưu màn hình tra cứu", "Xuất file theo mẫu mới", "Cập nhật luồng xử lý trả về", "Hiển thị lịch sử thay đổi", "Kiểm tra dữ liệu đầu vào", "Đồng bộ trạng thái với hệ thống lõi", "Cho phép cấu hình theo đơn vị"];
+
+function relIssue(n: number, status: string, cat: ReleaseIssue["statusCategory"], who?: string): ReleaseIssue {
+  const name = who ?? REL_PEOPLE[n % 8];
+  return {
+    key: `BB-${n}`,
+    summary: n === 1202 ? "[Phê duyệt] Phát triển tính năng cho phần nhập điều kiện phê duyệt" : `${REL_TOPICS[n % 8]} ${REL_ACTS[(n >> 3) % 8]}`,
+    issueType: "Epic",
+    status,
+    statusCategory: cat,
+    assignee: name ? { id: name === "Trần Giỏi" ? "acc-tgioi" : `acc-${n % 8}`, name } : undefined,
+    url: `https://wowocb.atlassian.net/browse/BB-${n}`,
+  };
+}
+
+export function releaseIssues(versionId: string): ReleaseIssues {
+  const jql = `project = "BB" AND fixVersion = ${versionId} ORDER BY issuetype ASC, key ASC`;
+  const uat = [801, 945, 956, 990, 1001, 1225, 1236, 1254, 1267, 1422, 1493, 1542, 1588, 1630, 1633, 1639, 1645];
+  const byId: Record<string, ReleaseIssue[]> = {
+    "10215": [
+      relIssue(1604, "New", "todo"),
+      relIssue(1202, "Developing", "inprogress", "Trần Phong Phú"),
+      relIssue(1489, "SIT testing", "inprogress"),
+      relIssue(1445, "Production Ready", "done"),
+      relIssue(1541, "Production Ready", "done"),
+      relIssue(855, "Pilot Testing", "done"),
+      ...uat.map((n) => relIssue(n, "UAT testing", "done", n === 801 || n === 1254 ? "Trần Giỏi" : undefined)),
+    ],
+    "10179": [702, 731, 744, 768, 790, 812, 833, 860, 871].map((n, i) => relIssue(n, i === 4 ? "Pilot Testing" : "Production Ready", "done", i === 2 ? "Trần Giỏi" : undefined)),
+    "10216": [601, 615, 640, 652, 677, 689].map((n) => relIssue(n, "Production Ready", "done")),
+    "10238": [],
+  };
+  return { issues: byId[versionId] ?? [], truncated: false, jql };
+}
+
+/** CRs for the BB release issues above, so the Code column has every stage. */
+function releaseCrItems(): CrData["items"] {
+  const at = (d: string) => new Date(`2026-${d}T09:00:00Z`).toISOString();
+  const mr = (project: string, key: string, dst: string, state: CrMr["state"], merged?: string, iid = 500): CrMr => ({
+    reference: `${project}!${iid}`, title: `cr/${key} → ${dst}`, url: `${GITLAB}/${project}/-/merge_requests/${iid}`, sourceBranch: `cr/${key}`, targetBranch: dst, state, createdAt: at("11-20"), mergedAt: merged ? at(merged) : undefined,
+  });
+  const PROJ = ["bb/bpa-web", "bb/bpa-api", "bb/approval-service"];
+  const item = (n: number, stage: CrData["items"][number]["stage"], repos = 1, behind = 0, authors: string[] = ["phu"], date = "12-02", branch = "release/1.24"): CrData["items"][number] => {
+    const key = `BB-${n}`;
+    const rs = Array.from({ length: repos }, (_, i) => {
+      const st = i < repos - behind ? stage : stage === "released" ? "releaseOpen" : "inDevelop";
+      const p = PROJ[(n + i) % 3];
+      return {
+        project: p, crBranch: `cr/${key}`, stage: st, mergedFeatures: 3, openFeatures: st === "inProgress" ? 2 : 0,
+        develop: st === "inProgress" ? undefined : mr(p, key, "develop", st === "developOpen" ? "opened" : "merged", st === "developOpen" ? undefined : "11-28", 400 + n % 300 + i),
+        release: st === "released" || st === "releaseOpen" ? mr(p, key, branch, st === "released" ? "merged" : "opened", st === "released" ? date : undefined, 700 + n % 300 + i) : undefined,
+      };
+    });
+    return {
+      key, summary: undefined, stage, repos: rs, workSprints: [], updatedAt: at(date), authors,
+      releasedAt: stage === "released" ? at(date) : undefined, releaseBranch: stage === "released" ? branch : undefined,
+    };
+  };
+  const days = ["11-26", "11-28", "12-01", "12-02", "12-03"];
+  return [
+    item(1202, "inProgress", 2, 0, ["tgioi", "phu"]),
+    item(1489, "inDevelop"),
+    item(1445, "released", 2, 0, ["lan"], "12-03"),
+    item(1541, "releaseOpen"),
+    item(855, "released", 1, 0, ["lan"], "11-28"),
+    ...[801, 956, 990, 1001, 1225, 1236, 1267, 1422, 1493, 1542, 1630, 1639, 1645].map((n) => item(n, "released", 1 + (n % 2), 0, ["ha"], days[n % 5])),
+    item(945, "releaseOpen", 3, 1),
+    item(1254, "inDevelop", 1, 0, ["tgioi"]),
+    item(1588, "inDevelop", 2),
+    // 11/2026: all merged into release/1.23 except BB-871, which never had a cr/ branch.
+    ...[702, 731, 744, 768, 790, 812, 833, 860].map((n) => item(n, "released", 1 + (n % 2), 0, n === 744 ? ["tgioi"] : ["ha"], "11-04", "release/1.23")),
+  ];
 }

@@ -27,3 +27,6 @@ registerScreen("review", Review);
 import { Crs } from "./Crs";
 
 registerScreen("crs", Crs);
+import { Releases } from "./Releases";
+
+registerScreen("releases", Releases);

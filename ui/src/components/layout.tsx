@@ -20,6 +20,7 @@ export const NAV: { id: Exclude<Screen, "onboarding">; label: string; glyph: Gly
   { id: "sprint", label: "Sprint", glyph: "chart" },
   { id: "deploy", label: "Deploy", glyph: "rocket" },
   { id: "crs", label: "CRs", glyph: "cr" },
+  { id: "releases", label: "Releases", glyph: "release" },
   { id: "review", label: "Review LinearB", glyph: "bot" },
   { id: "settings", label: "Settings", glyph: "gear" },
 ];

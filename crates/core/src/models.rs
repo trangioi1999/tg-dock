@@ -660,6 +660,43 @@ pub struct SprintReport {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub fte_note: Option<String>,
+    /// Issues of the whole sprint (not only mine), for the burndown. Sub-tasks are left out.
+    #[serde(default)]
+    pub burndown: Vec<BurndownIssue>,
+    /// Name of the board's story point field ("Story Points"); `None` when the board does not
+    /// estimate in points.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub points_field: Option<String>,
+}
+
+/// One sprint issue as the burndown needs it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct BurndownIssue {
+    pub key: String,
+    pub summary: String,
+    pub status: String,
+    /// Local date the issue reached a done-category status; `None` while it is open.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub done_on: Option<NaiveDate>,
+    /// Created after the sprint started: the day it joined the scope. `None` means "from the start".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub added_on: Option<NaiveDate>,
+    /// Original estimate including sub-tasks, in hours.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub estimate_hours: Option<f64>,
+    /// Story points, from the board's estimation field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub points: Option<f64>,
+    /// Assigned to me.
+    pub mine: bool,
+    pub url: String,
 }
 
 // ---------------------------------------------------------------------------
