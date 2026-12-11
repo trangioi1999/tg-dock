@@ -17,7 +17,7 @@ import { PickTools, RepoComponentTable, useRepoComponents } from "../components/
 import { Glyph } from "../components/sprite";
 import { only } from "../lib/access";
 import { splitItems, splitPhrases } from "../lib/settingsDraft";
-import { afterImport, defaultPicks, flowFor, mergeFound, suggestGitlab, uniqueProjects, type StepId, type Uses } from "../lib/setup";
+import { afterImport, defaultPicks, importLanding, flowFor, mergeFound, suggestGitlab, uniqueProjects, type StepId, type Uses } from "../lib/setup";
 import { loadSettings, navigate, patchSettings, settings, setup, toast } from "../store";
 
 const Folder = ({ size = 22 }: { size?: number }) => (
@@ -66,7 +66,11 @@ export function Onboarding() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
-  const [imported, setImported] = useState<string | null>(null);
+  // A teammate's config was imported: the file it came from ("" when unknown). The note names the
+  // tokens still to add, which depend on the tools picked, so it is worded at render time.
+  const [importedFrom, setImportedFrom] = useState<string | null>(null);
+  const tokensToAdd = uses === "jira" ? "Jira token" : uses === "gitlab" ? "GitLab token" : "GitLab and Jira tokens";
+  const imported = importedFrom === null ? null : `Imported the team config${importedFrom ? ` from ${importedFrom}` : ""}. Add your own ${tokensToAdd} to finish.`;
   const c = view?.config;
 
   // Step fields, seeded from the config so reopening the guide shows what is set.
@@ -178,7 +182,8 @@ export function Onboarding() {
     }
   };
 
-  // A teammate's exported config fills everything but the tokens: go straight to GitLab for them.
+  // A teammate's exported config fills everything but the tokens: go straight to the first token
+  // step of the tools picked (on "which tools", once they've picked).
   const importShared = async () => {
     setBusy(true);
     try {
@@ -187,10 +192,12 @@ export function Onboarding() {
         const fresh = await loadSettings();
         setSeeded(false);
         if (r.imported.length) {
-          const tokens = uses === "jira" ? "Jira token" : uses === "gitlab" ? "GitLab token" : "GitLab and Jira tokens";
-          setImported(`Imported the team config${r.files[0] ? ` from ${r.files[0]}` : ""}. Add your own ${tokens} to finish.`);
-          setDone(new Set([USES, REPOS]));
-          setStep(afterImport(uses, fresh.hasToken));
+          setImportedFrom(r.files[0] ?? "");
+          const landing = importLanding(step, uses, fresh.hasToken);
+          if (landing !== USES) {
+            setDone(new Set([USES, REPOS]));
+            setStep(landing);
+          }
         }
         if (r.errors.length) toast(r.errors.join(" "), "info", 9000);
       }
@@ -260,7 +267,11 @@ export function Onboarding() {
   };
 
   const next = async () => {
-    if (step === USES) go(nextOf(USES));
+    if (step === USES) {
+      if (importedFrom === null) return go(nextOf(USES));
+      setDone(new Set([USES, REPOS]));
+      return go(afterImport(uses, settings.value?.hasToken ?? { jira: false, gitlab: false }));
+    }
     else if (step === JIRA) {
       // First connect, then pick the board and the statuses on the same step.
       if (boards === null) {
@@ -338,6 +349,12 @@ export function Onboarding() {
                 Which tools do you use?
               </h1>
               <p>TG Dock only shows what your tools can fill. You can connect the other one later in Settings.</p>
+              {imported && (
+                <div class="ob-found">
+                  <Tick size={14} color="#12b76a" width={3} />
+                  {imported} Pick your tools, then continue.
+                </div>
+              )}
               <div class="repo-pick uses" role="radiogroup" aria-label="Your tools">
                 {USES_OPTIONS.map((o) => (
                   <label key={o.id}>

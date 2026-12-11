@@ -207,3 +207,9 @@ export function afterImport(uses: Uses, hasToken: { jira: boolean; gitlab: boole
   if (missing) return missing;
   return flow[flow.indexOf(tokenSteps[tokenSteps.length - 1]) + 1] ?? "ready";
 }
+
+/** Where importing a team config lands. On "which tools" it stays: the tools aren't chosen yet, and
+ * Continue then goes to `afterImport` for the choice made. Elsewhere, straight to `afterImport`. */
+export function importLanding(from: StepId, uses: Uses, hasToken: { jira: boolean; gitlab: boolean }): StepId {
+  return from === "uses" ? "uses" : afterImport(uses, hasToken);
+}

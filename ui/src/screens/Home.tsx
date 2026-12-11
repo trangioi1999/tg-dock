@@ -10,7 +10,7 @@ import type { MergeRequestLists } from "../bindings/MergeRequestLists";
 import type { SourceState } from "../bindings/SourceState";
 import type { MergeRequestItem } from "../bindings/MergeRequestItem";
 import type { TaskItem } from "../bindings/TaskItem";
-import { useTick } from "../components/common";
+import { goSettings, openExternal, useTick } from "../components/common";
 import { focusItem } from "../components/Palette";
 import { age, attention, AttentionLogo, notifOpen, openAttention } from "../components/Notifications";
 import { BurndownCard } from "../components/Burndown";
@@ -70,6 +70,12 @@ const Chevron = () => (
     </svg>
   </span>
 );
+
+/** The card under "Today" on the right: with Jira only nothing can wait on you (that list is GitLab
+ * work), so it lists what is ready for test instead. */
+export function homeSideCard(mode: "jira" | "gitlab" | null): "ready" | "waiting" {
+  return mode === "jira" ? "ready" : "waiting";
+}
 
 export type StatId = "due" | "logged" | "reviews" | "fte" | "ready" | "sprintHours" | "deploys" | "linearb" | "myMrs";
 
@@ -305,6 +311,8 @@ export function Home() {
         {hasJira && <BurndownCard report={report} loading={!b || b.sprint.status === "loading" || b.sprint.status === "idle"} />}
 
         <div class="col">
+          {homeSideCard(mode) === "ready" && <ReadyCard ready={ready} chosen={(settings.value?.config.jira.readyForTestStatuses.length ?? 0) > 0} />}
+          {homeSideCard(mode) === "waiting" && (
           <div class="card enter">
             <div class="card-h">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="#1f6bff" aria-hidden="true">
@@ -333,6 +341,7 @@ export function Home() {
               <p class="muted">Nothing is waiting on you</p>
             )}
           </div>
+          )}
           {hasGit && <AgentCard />}
         </div>
 
@@ -633,6 +642,50 @@ function MyMrs({ src, reviews }: { src: SourceState<MergeRequestLists> | undefin
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/** Jira only: the first sprint tasks ready for test, whoever has them; "View all" opens the Tasks tab. */
+function ReadyCard({ ready, chosen }: { ready: ReturnType<typeof readyForTest> | undefined; chosen: boolean }) {
+  const list = ready ?? [];
+  return (
+    <div class="card enter">
+      <div class="card-h">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#12b76a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 12.5l4.5 4.5L19 7.5" />
+        </svg>
+        <h2>Ready for test</h2>
+        {list.length > 0 && (
+          <button class="more" onClick={openReadyForTest}>
+            View all <SmallArrow />
+          </button>
+        )}
+      </div>
+      {!chosen ? (
+        <div>
+          <p class="muted">Choose which Jira statuses mean ready for test.</p>
+          <button class="btn ghost sm" onClick={() => goSettings("jira")}>
+            Open Settings
+          </button>
+        </div>
+      ) : list.length ? (
+        list.slice(0, 5).map((i) => (
+          <button key={i.key} class="row" onClick={() => openExternal(i.url)} title={`Open ${i.key} in Jira`}>
+            <span class="logo" style={{ background: "var(--blue-soft)" }}>
+              <Glyph name="jira" size={20} />
+            </span>
+            <div class="txt">
+              <b>{i.summary}</b>
+              <small>
+                {i.key} · {i.status} · {i.assignee ?? "Unassigned"}
+              </small>
+            </div>
+          </button>
+        ))
+      ) : (
+        <p class="muted">{ready ? "Nothing is ready for test in this sprint" : "No active sprint"}</p>
+      )}
     </div>
   );
 }

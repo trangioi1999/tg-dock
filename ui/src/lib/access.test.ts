@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Screen } from "../store";
-import { only, screenAllowed, sourceAllowed } from "./access";
+import { notificationsShown, only, screenAllowed, sourceAllowed } from "./access";
 
 const J = { jira: true, gitlab: false };
 const G = { jira: false, gitlab: true };
@@ -30,5 +30,9 @@ describe("access", () => {
     expect(only(G)).toBe("gitlab");
     expect(only(B)).toBe(null);
     expect(only(N)).toBe(null);
+  });
+  it("notifications (MRs, deploys, LinearB, agent) need GitLab: no bell with Jira only", () => {
+    expect(notificationsShown(J)).toBe(false);
+    expect(notificationsShown(G) && notificationsShown(B) && notificationsShown(N)).toBe(true);
   });
 });

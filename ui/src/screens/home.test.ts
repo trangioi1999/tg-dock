@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { BoardState } from "../bindings/BoardState";
 import type { TaskItem } from "../bindings/TaskItem";
 import type { DeployComponent } from "../bindings/DeployComponent";
-import { greeting, homeStats, myDisplayName, reached, todayTasks } from "./Home";
+import { greeting, homeSideCard, homeStats, myDisplayName, reached, todayTasks } from "./Home";
 
 const task = (key: string, extra: Partial<TaskItem>): TaskItem =>
   ({ key, title: key, status: "To Do", statusCategory: "todo", level: "subtask", updatedAt: "", url: "", source: "cloud", ...extra }) as TaskItem;
@@ -33,6 +33,14 @@ describe("home", () => {
     };
     const b = { jira: { data: { issues, mine: ["A", "B", "C", "D", "E"], tree: [] } } } as unknown as BoardState;
     expect(todayTasks(b, "2026-12-07").map((t) => t.key)).toEqual(["C", "B", "A"]);
+  });
+});
+
+describe("home side card", () => {
+  it("Jira only lists what is ready for test; otherwise what is waiting on you", () => {
+    expect(homeSideCard("jira")).toBe("ready");
+    expect(homeSideCard("gitlab")).toBe("waiting");
+    expect(homeSideCard(null)).toBe("waiting");
   });
 });
 

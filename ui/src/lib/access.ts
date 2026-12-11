@@ -44,3 +44,8 @@ export function sourceAllowed(source: SourceId, setup: Setup): boolean {
 export function only(setup: Setup): Tool | null {
   return setup.jira === setup.gitlab ? null : setup.jira ? "jira" : "gitlab";
 }
+
+/** The bell and its list: every item there (MRs, deploys, LinearB, agent runs) comes from GitLab work. */
+export function notificationsShown(setup: Setup): boolean {
+  return only(setup) !== "jira";
+}

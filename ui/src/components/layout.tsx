@@ -8,7 +8,7 @@ import type { SourceState } from "../bindings/SourceState";
 import { formatFte, relativeTime } from "../lib/format";
 import { shortcut } from "../lib/keys";
 import { board, navigate, paletteOpen, railCounts, refresh, resolvedTheme, screen, settings, setup, sourcesOf, toasts, patchSettings, visibleScreens, type Screen } from "../store";
-import { sourceAllowed } from "../lib/access";
+import { notificationsShown, sourceAllowed } from "../lib/access";
 import { useTick } from "./common";
 import { BellButton } from "./Notifications";
 import { Glyph, type GlyphName } from "./sprite";
@@ -202,7 +202,7 @@ export function Top() {
             <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
           </svg>
         </button>
-        <BellButton />
+        {notificationsShown(setup.value) && <BellButton />}
       </div>
     </div>
   );

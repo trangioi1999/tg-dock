@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RepoCandidate } from "../bindings/RepoCandidate";
-import { afterImport, componentRows, flowFor, defaultComponentPicks, defaultPicks, mergeFound, nameFromPrefix, prefixLabel, remoteHost, sharedPrefix, suggestGitlab, uniqueProjects } from "./setup";
+import { afterImport, importLanding, componentRows, flowFor, defaultComponentPicks, defaultPicks, mergeFound, nameFromPrefix, prefixLabel, remoteHost, sharedPrefix, suggestGitlab, uniqueProjects } from "./setup";
 
 const repo = (path: string, remote: string | undefined, project: string | undefined, known = false): RepoCandidate => ({ path, remote, project, known });
 
@@ -132,5 +132,11 @@ describe("first-run flow by the tools you use", () => {
     expect(afterImport("both", { jira: false, gitlab: true })).toBe("jira");
     expect(afterImport("gitlab", { jira: false, gitlab: true })).toBe("deploy");
     expect(afterImport("jira", { jira: true, gitlab: false })).toBe("ready");
+  });
+  it("importing on the 'which tools' step stays there: the tools are not chosen yet", () => {
+    const none = { jira: false, gitlab: false };
+    expect(importLanding("uses", "both", none)).toBe("uses");
+    expect(importLanding("repos", "both", none)).toBe("gitlab");
+    expect(importLanding("jira", "jira", { jira: true, gitlab: false })).toBe("ready");
   });
 });
