@@ -85,11 +85,22 @@ export function Releases() {
       .catch((e) => toast(asUiError(e).message, "error"));
   };
 
+  const git = only(setup.value) !== "jira";
   return (
     <Page
       title="Releases"
       pane
-      sub={data ? <>Jira versions of <b class="mono">{data.project}</b> by month. Pick one to see its issues and where their code is.</> : "Jira versions by month: their issues, status and code"}
+      sub={
+        data ? (
+          <>
+            Jira versions of <b class="mono">{data.project}</b> by month. Pick one to see its issues{git ? " and where their code is" : ""}.
+          </>
+        ) : git ? (
+          "Jira versions by month: their issues, status and code"
+        ) : (
+          "Jira versions by month: their issues and status"
+        )
+      }
       right={
         <>
           <Segmented<Who>
@@ -98,7 +109,7 @@ export function Releases() {
             onChange={setWho}
             options={[
               { id: "all", label: "All" },
-              { id: "mine", label: "My CRs" },
+              { id: "mine", label: git ? "My CRs" : "Mine" },
             ]}
           />
           {data && data.projects.length > 1 && (
@@ -367,7 +378,7 @@ function Detail(props: { v: ReleaseVersion; data: ReleaseList; load?: Load<Relea
             <div class="rel-title">
               <h2 class="detail-title">{v.name}</h2>
               {badges(v, today)}
-              {who === "mine" && <span class="pill blue">My CRs</span>}
+              {who === "mine" && <span class="pill blue">{ctx.git ? "My CRs" : "Mine"}</span>}
             </div>
             <div class="rel-meta">
               <span>{dateText}</span>
@@ -422,8 +433,8 @@ function Detail(props: { v: ReleaseVersion; data: ReleaseList; load?: Load<Relea
             </span>
           </div>
         )}
-        <div class="tiles rel-tiles">
-          <Tile label={who === "mine" ? "My CRs" : "Issues"} load={load} value={pool.length} sub={types(pool.map((r) => r.i))} />
+        <div class="tiles rel-tiles" style={ctx.git ? undefined : { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}>
+          <Tile label={who === "mine" ? (ctx.git ? "My CRs" : "Mine") : "Issues"} load={load} value={pool.length} sub={types(pool.map((r) => r.i))} />
           <Tile label="Not done (Jira)" load={load} value={notDone.length} bad sub={pool.length ? (notDone.length ? `${Math.round((notDone.length / pool.length) * 100)}% · before UAT` : "all at UAT or later") : "—"} />
           {ctx.git && (
             <Tile
@@ -478,7 +489,7 @@ function Detail(props: { v: ReleaseVersion; data: ReleaseList; load?: Load<Relea
                 <span class="grow" />
                 <label class="search">
                   <Icon name="search" size={14} />
-                  <input placeholder="Search key, title, status, assignee, branch" aria-label="Search issues" value={query} onInput={(e) => setQuery(e.currentTarget.value)} />
+                  <input placeholder={ctx.git ? "Search key, title, status, assignee, branch" : "Search key, title, status, assignee"} aria-label="Search issues" value={query} onInput={(e) => setQuery(e.currentTarget.value)} />
                 </label>
                 {load?.status === "ok" && (
                   <button class="link-btn" onClick={() => openExternal(`${data.url.split("/projects/")[0]}/issues/?jql=${encodeURIComponent(load.data.jql)}`)}>

@@ -949,6 +949,8 @@ html[data-theme="dark"] .ob-node .ok { border-color: #1a1e28; }
 .repo-pick label:hover { background: #fff; }
 .repo-pick input { accent-color: var(--blue); width: 16px; height: 16px; }
 .repo-pick .p { flex: 1; font-family: var(--mono); font-size: 12.5px; }
+.repo-pick.uses .p { font-family: inherit; font-size: 14px; }
+.repo-pick.uses .p small { font-size: 12.5px; }
 .pick-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .pick-tools .grow { flex: 1; }
 .pick-tools .input.sm { height: 32px; width: 180px; padding: 0 10px; font-size: 13px; }

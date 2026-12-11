@@ -338,7 +338,7 @@ export function Onboarding() {
                 Which tools do you use?
               </h1>
               <p>TG Dock only shows what your tools can fill. You can connect the other one later in Settings.</p>
-              <div class="repo-pick" role="radiogroup" aria-label="Your tools">
+              <div class="repo-pick uses" role="radiogroup" aria-label="Your tools">
                 {USES_OPTIONS.map((o) => (
                   <label key={o.id}>
                     <input type="radio" name="ob-uses" checked={uses === o.id} onChange={() => setUses(o.id)} />

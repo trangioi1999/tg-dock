@@ -114,7 +114,8 @@ export function Side({ onMenu }: { onMenu: () => void }) {
         <MeAvatar name={who.name ?? who.username ?? "?"} url={who.avatarUrl} />
         <div class="me-t" style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
           <b class="ellipsis">{who.name ?? who.username ?? "TG Dock"}</b>
-          <small>{who.username ? `@${who.username}` : "Not signed in"}</small>
+          {/* The name comes from GitLab: with Jira only there is none, but Jira is signed in. */}
+          <small>{who.username ? `@${who.username}` : setup.value.jira ? "Jira" : "Not signed in"}</small>
         </div>
         <svg class="me-c" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#667085" stroke-width="2" aria-hidden="true">
           <path d="M6 9l6 6 6-6" />
