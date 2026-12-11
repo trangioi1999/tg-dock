@@ -9,6 +9,7 @@ export const DRAFT_KEYS = [
   "jira.email",
   "jira.jql",
   "jira.maxResults",
+  "jira.readyForTestStatuses",
   "gitlab.baseUrl",
   "gitlab.groupIds",
   "gitlab.projectIds",
@@ -82,6 +83,16 @@ export function patchOf(config: Config, draft: Draft): Record<string, unknown> {
 /** "bb, bb/platform\n12" → ["bb", "bb/platform", "12"] (no blanks, no repeats). */
 export function splitItems(text: string): string[] {
   return [...new Set(text.split(/[\s,;]+/).map((s) => s.trim()).filter(Boolean))];
+}
+
+/** Phrases that may hold spaces ("Ready for test"): split on commas and semicolons only; duplicates
+ * ignoring case are dropped, the first spelling stays. */
+export function splitPhrases(text: string): string[] {
+  const out: string[] = [];
+  for (const p of text.split(/[,;]+/).map((s) => s.trim()).filter(Boolean)) {
+    if (!out.some((x) => x.toLowerCase() === p.toLowerCase())) out.push(p);
+  }
+  return out;
 }
 
 /** Bytes as "412 MB". */

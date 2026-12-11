@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { config } from "../mock/fixtures";
-import { changedKeys, formatBytes, patchOf, splitItems, tabOf, toDraft } from "./settingsDraft";
+import { DRAFT_KEYS, changedKeys, formatBytes, patchOf, splitItems, splitPhrases, tabOf, toDraft } from "./settingsDraft";
 
 describe("settings draft", () => {
   it("sends only changed keys", () => {
@@ -29,5 +29,18 @@ describe("settings draft", () => {
     expect(splitItems(" bb, bb/platform\n12 ,bb")).toEqual(["bb", "bb/platform", "12"]);
     expect(formatBytes(412_000_000)).toBe("412 MB");
     expect(formatBytes(512)).toBe("512 B");
+  });
+});
+
+describe("splitPhrases", () => {
+  it("keeps spaces inside a phrase and splits on commas and semicolons", () => {
+    expect(splitPhrases(" Ready for test, UAT testing;ready for test ,, ")).toEqual(["Ready for test", "UAT testing"]);
+  });
+});
+
+describe("ready for test statuses in the draft", () => {
+  it("is a draft key under the Jira tab", () => {
+    expect(DRAFT_KEYS).toContain("jira.readyForTestStatuses");
+    expect(tabOf("jira.readyForTestStatuses")).toBe("jira");
   });
 });

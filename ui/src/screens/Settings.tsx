@@ -28,9 +28,10 @@ import { PickTools, RepoComponentTable, useRepoComponents } from "../components/
 import { Glyph } from "../components/sprite";
 import { clockTime } from "../lib/format";
 import { componentFor, prefixLabel, sharedPrefix, SWATCHES, uniqueProjects } from "../lib/setup";
-import { changedKeys, formatBytes, patchOf, splitItems, tabOf, toDraft, type Draft, type DraftKey, type SettingsTab } from "../lib/settingsDraft";
+import { changedKeys, formatBytes, patchOf, splitItems, splitPhrases, tabOf, toDraft, type Draft, type DraftKey, type SettingsTab } from "../lib/settingsDraft";
 import { setShowDock, setSideCollapsed, showDock, sideCollapsed } from "../prefs";
 import { setUiScale, uiScale, UI_SCALES, type UiScale } from "../scale";
+import { seenStatuses } from "../lib/readyForTest";
 import { board, loadSettings, navigate, patchSettings, settings, toast } from "../store";
 
 /** Old section names used by `goSettings` callers. */
@@ -401,11 +402,13 @@ function Toggle(props: { k: DraftKey; d: Draft; label: string; hint?: string }) 
 
 /** Removable chips with an inline input; Enter or comma adds. */
 /** `bad`: items GitLab could not read, by item, with the reason: shown in red. */
-function Chips(props: { k: DraftKey; d: Draft; placeholder: string; label: string; bad?: Record<string, string> }) {
+function Chips(props: { k: DraftKey; d: Draft; placeholder: string; label: string; bad?: Record<string, string>; phrases?: boolean }) {
   const items = (props.d[props.k] as string[] | undefined) ?? [];
   const [text, setText] = useState("");
   const commit = () => {
-    const extra = splitItems(text).filter((x) => !items.includes(x));
+    // Phrases ("Ready for test") keep their spaces and compare ignoring case.
+    const has = (x: string) => (props.phrases ? items.some((i) => i.toLowerCase() === x.toLowerCase()) : items.includes(x));
+    const extra = (props.phrases ? splitPhrases(text) : splitItems(text)).filter((x) => !has(x));
     if (extra.length) set(props.k, [...items, ...extra]);
     setText("");
   };
@@ -490,7 +493,32 @@ function JiraPanel({ view, d }: { view: SettingsView; d: Draft }) {
           <NumberInput k="jira.maxResults" d={d} id="f-max" min={1} max={1000} width="160px" />
         </Field>
       </div>
+      <ReadyStatuses d={d} />
     </>
+  );
+}
+
+/** Which Jira statuses mean "ready for test"; the sprint's own statuses are offered as suggestions. */
+function ReadyStatuses({ d }: { d: Draft }) {
+  const chosen = (d["jira.readyForTestStatuses"] as string[] | undefined) ?? [];
+  const suggestions = seenStatuses(board.value?.sprint.data?.issues ?? []).filter((s) => !chosen.some((c) => c.toLowerCase() === s.toLowerCase()));
+  return (
+    <div class="card">
+      <h3 style={{ margin: "0 0 14px", fontSize: "15px", fontWeight: 600 }}>Ready for test</h3>
+      <Field label="Statuses" k="jira.readyForTestStatuses" hint="Tasks of the active sprint in these statuses show in Tasks › Ready for test. Separate with commas.">
+        <Chips k="jira.readyForTestStatuses" d={d} placeholder="Add status…" label="Add status" phrases />
+      </Field>
+      {suggestions.length > 0 && (
+        <div class="tags" style={{ marginTop: "10px" }} aria-label="Statuses in this sprint">
+          <span class="time">In this sprint:</span>
+          {suggestions.map((s) => (
+            <button key={s} class="pill grey" title={`Add “${s}”`} onClick={() => set("jira.readyForTestStatuses", [...chosen, s])}>
+              + {s}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
