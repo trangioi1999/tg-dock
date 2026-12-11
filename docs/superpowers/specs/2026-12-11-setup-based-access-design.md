@@ -100,7 +100,8 @@ Báo cáo sprint đã tìm `sprint = {id}` với `status`, `summary`, `assignee`
 
 - Tab thứ tư trong Tasks: **"Ready for test"**, có số đếm. Mỗi dòng: key, tiêu đề, loại, trạng thái,
   người được giao, mở Jira khi bấm. Có ở cả bản dev và bản chỉ Jira.
-- Home (khi có Jira): một ô đếm "N task ready for test", bấm vào mở tab trên.
+- Home bản chỉ Jira: một ô đếm "N ready for test", bấm vào mở tab trên. Bản dev giữ nguyên 4 ô cũ
+  (task đến hạn, giờ log, review, FTE) để không đẩy mất ô nào; dev mở danh sách từ tab trong Tasks.
 - Chưa chọn trạng thái nào: tab vẫn hiện, nội dung là lời nhắc và nút mở Settings → Jira.
 - Chưa có board: lời nhắc chọn board, giống Sprint đang làm.
 

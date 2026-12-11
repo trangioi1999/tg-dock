@@ -14,11 +14,13 @@ Chưa có bản phát hành chính thức. Bản cài được tạo khi push ta
      Nếu bản cài chưa ký, lần đầu mở bấm chuột phải vào app → Open.
    - **Windows:** `TG Dock_<version>_x64_en-US.msi` hoặc `TG Dock_<version>_x64-setup.exe`.
      Nếu SmartScreen cảnh báo, bấm "More info" → "Run anyway".
-2. Mở TG Dock. Lần đầu mở, app đưa bạn qua 4 bước:
-   - Jira: URL, email, token.
-   - GitLab: URL, token scope `api`.
-   - Repo trên máy.
-   - LinearB và agent (`claude` hoặc `kiro-cli` phải có trong PATH).
+2. Mở TG Dock. Lần đầu mở, app hỏi bạn dùng công cụ nào rồi chỉ đi qua các bước cần thiết:
+   - **Jira và GitLab** (dev): repo trên máy, GitLab (URL, token scope `api`), Jira (URL, email, token), deploy, LinearB và agent
+     (`claude` hoặc `kiro-cli` phải có trong PATH).
+   - **Chỉ Jira** (BA, BU, PM): Jira, chọn board và các trạng thái "Ready for test". App chỉ hiện Home, Tasks, Sprint và Releases;
+     tab **Ready for test** trong Tasks liệt kê các task trong sprint đang ở những trạng thái đó.
+   - **Chỉ GitLab**: GitLab, repo, deploy, LinearB và agent.
+   App tự hiện các màn hình theo những gì đã setup (URL + token). Thêm kết nối còn lại trong Cài đặt là các màn hình kia hiện ra.
    Nếu đồng đội đã export cấu hình (Cài đặt → Quick setup → Export for teammates…), bấm
    "Import a teammate's config…" để điền sẵn mọi thứ, chỉ còn nhập token của mình.
 3. Token chỉ được lưu trong Keychain (macOS) hoặc Credential Manager (Windows), không nằm trong file cấu hình.
@@ -35,7 +37,7 @@ npm install && npm --prefix ui install
 npx tauri dev
 ```
 
-- Xem UI không cần Rust: chạy `cd ui && npx vite --port 1420` rồi mở `http://localhost:1420/?mock=1`.
+- Xem UI không cần Rust: chạy `cd ui && npx vite --port 1420` rồi mở `http://localhost:1420/?mock=1` (thêm `&setup=jira` hoặc `&setup=gitlab` để xem bản chỉ Jira / chỉ GitLab).
 - Kiểm tra trước khi commit: xem [`docs/HANDOFF.md`](docs/HANDOFF.md) §3.
 - Phát hành: chạy `node scripts/set-version.mjs <x.y.z>`, push tag `v<x.y.z>`, rồi làm theo [`docs/release-checklist.md`](docs/release-checklist.md).
 
