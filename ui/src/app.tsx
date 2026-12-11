@@ -12,7 +12,9 @@ import { effectiveScale, roomy } from "./scale";
 import { on } from "./events";
 import { Placeholder } from "./screens/Placeholder";
 import { installShortcuts } from "./shortcuts";
-import { applySourceChange, board, ensure, loadBoard, loadSettings, navigate, paletteOpen, refresh, resolvedTheme, reviewRuns, screen, settings, sourcesOf, toast, type Screen } from "./store";
+import { installSmoothWheel } from "./lib/smoothScroll";
+import { applySourceChange, board, ensure, loadBoard, loadSettings, navigate, paletteOpen, refresh, resolvedTheme, reviewRuns, screen, settings, setup, sourcesOf, toast, type Screen } from "./store";
+import { screenAllowed } from "./lib/access";
 import { signal } from "@preact/signals";
 import { useState } from "preact/hooks";
 
@@ -44,10 +46,11 @@ async function start() {
 export function App() {
   useEffect(() => {
     const off = installShortcuts();
+    const offWheel = installSmoothWheel();
     let unlisten: (() => void) | undefined;
     void on("board://state", applySourceChange).then((u) => (unlisten = u));
     void on("app://navigate", (p) => {
-      const target = resolveNavigate(p);
+      const target = resolveNavigate(p, setup.value);
       if (!target) return;
       navigate(target.screen);
       if (target.focus) focusItem(target.focus.kind, target.focus.id);
@@ -65,7 +68,7 @@ export function App() {
       .catch(() => undefined);
     void start();
     document.documentElement.classList.toggle("platform-macos", /Mac/.test(navigator.platform) && isTauri());
-    return () => (off(), unlisten?.());
+    return () => (off(), offWheel(), unlisten?.());
   }, []);
 
   // Theme on <html>.
@@ -75,6 +78,10 @@ export function App() {
 
   // Load what the current screen needs (cache permitting).
   const current = screen.value;
+  // A screen hidden by the setup (a token was removed while on it): go Home.
+  useEffect(() => {
+    if (settings.value && !screenAllowed(current, setup.value)) navigate("home");
+  }, [current, setup.value.jira, setup.value.gitlab, !!settings.value]);
   useEffect(() => {
     if (!board.value) return;
     ensure(sourcesOf(current)).catch((e) => toast(asUiError(e).message, "error"));

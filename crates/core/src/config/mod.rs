@@ -18,9 +18,9 @@ pub use store::ConfigStore;
 pub use validate::{validate_patch, ValidatedPatch};
 
 use validate::{
-    clean_components, clean_list, clean_presets, clean_repos, deploy_branches, is_valid_base_url,
-    is_valid_model, is_valid_username, normalize_base_url, num, str_of, string_list, trim_slashes,
-    unique,
+    clean_components, clean_list, clean_presets, clean_repos, clean_statuses, deploy_branches,
+    is_valid_base_url, is_valid_model, is_valid_username, normalize_base_url, num, str_of,
+    string_list, trim_slashes, unique,
 };
 
 pub const CONFIG_VERSION: u32 = 1;
@@ -111,6 +111,9 @@ pub struct JiraConfig {
     pub email: String,
     pub jql: String,
     pub max_results: u32,
+    /// Jira statuses that mean a task can be tested ("Ready for test", "UAT testing").
+    #[serde(default)]
+    pub ready_for_test_statuses: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -375,6 +378,7 @@ impl Config {
                     .filter(|s| !s.is_empty() && s.trim() != OLD_DEFAULT_JQL)
                     .unwrap_or_else(|| DEFAULT_JQL.to_string()),
                 max_results: num(get("jira.maxResults"), 50.0, 1.0, 1000.0).round() as u32,
+                ready_for_test_statuses: clean_statuses(get("jira.readyForTestStatuses")),
             },
             gitlab: GitLabConfig {
                 base_url: Some(normalize_base_url(get("gitlab.baseUrl")))
@@ -493,6 +497,23 @@ fn item(id: MissingItemId, label: &str, action: MissingAction) -> MissingItem {
         id,
         label: label.to_string(),
         action,
+    }
+}
+
+/// Which tools are set up: a valid base URL and a token. Decides which screens show; a failed
+/// connection does not change it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct SetupFlags {
+    pub jira: bool,
+    pub gitlab: bool,
+}
+
+pub fn setup_flags(config: &Config, has_jira_token: bool, has_gitlab_token: bool) -> SetupFlags {
+    SetupFlags {
+        jira: has_jira_token && is_valid_base_url(&config.jira.base_url),
+        gitlab: has_gitlab_token && is_valid_base_url(&config.gitlab.base_url),
     }
 }
 

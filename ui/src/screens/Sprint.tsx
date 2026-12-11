@@ -8,7 +8,8 @@ import { EmptyBox, SourceView, goSettings, openExternal, usePersistentState } fr
 import { Page } from "../components/layout";
 import { formatFte, formatHours, formatNumber, shortDate, weekdayShort } from "../lib/format";
 import { LOW_FTE, barTone, countedOf, dayNumber, defaultDay, lowestFteDay, tableDays, taskReason, workDays } from "../lib/sprint";
-import { board, refresh, toast } from "../store";
+import { only } from "../lib/access";
+import { board, refresh, setup, toast } from "../store";
 
 const fteText = formatFte;
 const dayLabel = (d: SprintDay) => `${weekdayShort(d.weekday)} ${shortDate(d.date)}`;
@@ -25,7 +26,9 @@ export function Sprint() {
   const n = report ? dayNumber(report) : 0;
   const sub = report
     ? `${shortDate(report.sprint.startDate)} – ${shortDate(report.sprint.endDate)} · day ${n} of ${t!.totalWorkDays}${report.sprint.goal ? ` · Goal: ${report.sprint.goal}` : ""}`
-    : "Your FTE and logged hours in the running sprint";
+    : only(setup.value) === "jira"
+      ? "Your logged hours in the running sprint"
+      : "Your FTE and logged hours in the running sprint";
   return (
     <Page
       title={report?.sprint.name ?? "Sprint"}
@@ -74,10 +77,12 @@ function SprintBody({ report }: { report: SprintReport }) {
   const days = workDays(report);
   const max = Math.max(hoursPerDay * 1.25, ...days.map((d) => d.hours));
   const cols = { gridTemplateColumns: `repeat(${Math.max(days.length, 1)}, minmax(0, 1fr))` };
+  // FTE needs GitLab pushes: with Jira only (BA/BU) the screen is about hours.
+  const fte = only(setup.value) !== "jira";
 
   return (
     <>
-      {!report.fteAvailable && (
+      {fte && !report.fteAvailable && (
         <div class="state-box" role="note" style={{ marginBottom: "16px", flexDirection: "row", alignItems: "center", background: "var(--amber-soft)" }}>
           <span style={{ flex: 1 }}>{report.fteNote ?? "FTE needs your GitLab pushes, which are missing."}</span>
           <button class="btn ghost sm" onClick={() => goSettings("gitlab")}>
@@ -85,30 +90,60 @@ function SprintBody({ report }: { report: SprintReport }) {
           </button>
         </div>
       )}
-      <div class="tiles four enter" style={{ marginTop: 0 }}>
-        <div class="tile" title={report.fteFormula}>
-          <span>Sprint FTE (to yesterday)</span>
-          <strong>{fteText(totals.fteToDate)}</strong>
-          <small>{totals.pastWorkDays}-day average</small>
+      {!fte && (
+        <div class="tiles four enter" style={{ marginTop: 0 }}>
+          <div class="tile">
+            <span>Hours logged</span>
+            <strong>
+              {formatHours(totals.loggedHours)} <small style={{ fontSize: "14px" }}>/ {formatHours(expected)}</small>
+            </strong>
+            <small>{missing > 0 ? `${formatHours(missing)} short of the ${formatHours(hoursPerDay)}/day standard` : `On the ${formatHours(hoursPerDay)}/day standard`}</small>
+          </div>
+          <div class="tile">
+            <span>Logged today</span>
+            <strong>
+              {formatHours(totals.todayHours)} <small style={{ fontSize: "14px" }}>/ {formatHours(hoursPerDay)}</small>
+            </strong>
+            <small>{today ? `${today.tasks.length} ${today.tasks.length === 1 ? "task" : "tasks"}` : "Not a working day"}</small>
+          </div>
+          <div class="tile">
+            <span>Working days left</span>
+            <strong>{totals.remainingWorkDays}</strong>
+            <small>of {totals.totalWorkDays} in this sprint</small>
+          </div>
+          <div class="tile">
+            <span>Short days</span>
+            <strong style={{ color: totals.shortDays ? "#c27803" : undefined }}>{totals.shortDays}</strong>
+            <small>{totals.shortDays ? `${formatHours(totals.shortHours)} below the standard` : "Every past day is full"}</small>
+          </div>
         </div>
-        <div class="tile">
-          <span>FTE today (so far)</span>
-          <strong>{fteText(totals.fteToday)}</strong>
-          <small>{today ? `${countedOf(today)} of ${today.tasks.length} tasks met` : "Not a working day"}</small>
+      )}
+      {fte && (
+        <div class="tiles four enter" style={{ marginTop: 0 }}>
+          <div class="tile" title={report.fteFormula}>
+            <span>Sprint FTE (to yesterday)</span>
+            <strong>{fteText(totals.fteToDate)}</strong>
+            <small>{totals.pastWorkDays}-day average</small>
+          </div>
+          <div class="tile">
+            <span>FTE today (so far)</span>
+            <strong>{fteText(totals.fteToday)}</strong>
+            <small>{today ? `${countedOf(today)} of ${today.tasks.length} tasks met` : "Not a working day"}</small>
+          </div>
+          <div class="tile">
+            <span>Hours logged</span>
+            <strong>
+              {formatHours(totals.loggedHours)} <small style={{ fontSize: "14px" }}>/ {formatHours(expected)}</small>
+            </strong>
+            <small>{missing > 0 ? `${formatHours(missing)} short of the ${formatHours(hoursPerDay)}/day standard` : `On the ${formatHours(hoursPerDay)}/day standard`}</small>
+          </div>
+          <div class="tile">
+            <span>Lowest FTE day</span>
+            <strong style={{ color: low && low.fte !== null && low.fte < LOW_FTE ? "#c27803" : undefined }}>{low ? fteText(low.fte) : "—"}</strong>
+            <small>{low ? `${dayLabel(low)} · ${low.tasks.length - countedOf(low)} ${low.tasks.length - countedOf(low) === 1 ? "task" : "tasks"} not met` : "No past days yet"}</small>
+          </div>
         </div>
-        <div class="tile">
-          <span>Hours logged</span>
-          <strong>
-            {formatHours(totals.loggedHours)} <small style={{ fontSize: "14px" }}>/ {formatHours(expected)}</small>
-          </strong>
-          <small>{missing > 0 ? `${formatHours(missing)} short of the ${formatHours(hoursPerDay)}/day standard` : `On the ${formatHours(hoursPerDay)}/day standard`}</small>
-        </div>
-        <div class="tile">
-          <span>Lowest FTE day</span>
-          <strong style={{ color: low && low.fte !== null && low.fte < LOW_FTE ? "#c27803" : undefined }}>{low ? fteText(low.fte) : "—"}</strong>
-          <small>{low ? `${dayLabel(low)} · ${low.tasks.length - countedOf(low)} ${low.tasks.length - countedOf(low) === 1 ? "task" : "tasks"} not met` : "No past days yet"}</small>
-        </div>
-      </div>
+      )}
 
       <div class="card enter">
         <div class="card-h">
@@ -118,10 +153,12 @@ function SprintBody({ report }: { report: SprintReport }) {
               <i style={{ background: "var(--blue)" }} />
               full day
             </span>
-            <span>
-              <i style={{ background: "#dc6803" }} />
-              FTE below {formatNumber(LOW_FTE)}
-            </span>
+            {fte && (
+              <span>
+                <i style={{ background: "#dc6803" }} />
+                FTE below {formatNumber(LOW_FTE)}
+              </span>
+            )}
             <span>
               <i style={{ background: "#84adff" }} />
               today
@@ -141,7 +178,7 @@ function SprintBody({ report }: { report: SprintReport }) {
                 class={`col-bar ${selected?.date === d.date ? "sel" : ""}`}
                 style={{ border: 0, background: selected?.date === d.date ? undefined : "transparent", font: "inherit" }}
                 aria-pressed={selected?.date === d.date}
-                aria-label={`${dayLabel(d)}: ${d.isFuture ? "not yet" : `${formatHours(d.hours)}, FTE ${fteText(d.fte)}`}`}
+                aria-label={`${dayLabel(d)}: ${d.isFuture ? "not yet" : `${formatHours(d.hours)}${fte ? `, FTE ${fteText(d.fte)}` : ""}`}`}
                 disabled={d.isFuture}
                 onClick={() => setPicked(d.date)}
               >
@@ -155,7 +192,7 @@ function SprintBody({ report }: { report: SprintReport }) {
           {days.map((d) => (
             <span key={d.date}>
               {dayLabel(d)}
-              {!d.isFuture && <b style={{ color: lowColor(d) }}>{fteText(d.fte)}</b>}
+              {fte && !d.isFuture && <b style={{ color: lowColor(d) }}>{fteText(d.fte)}</b>}
             </span>
           ))}
         </div>
@@ -172,8 +209,8 @@ function SprintBody({ report }: { report: SprintReport }) {
                 <th>Day</th>
                 <th class="r">Logged</th>
                 <th class="r">Tasks logged</th>
-                <th class="r">Met</th>
-                <th class="r">FTE</th>
+                {fte && <th class="r">Met</th>}
+                {fte && <th class="r">FTE</th>}
               </tr>
             </thead>
             <tbody>
@@ -186,46 +223,49 @@ function SprintBody({ report }: { report: SprintReport }) {
                   </td>
                   <td class="r">{formatHours(d.hours)}</td>
                   <td class="r">{d.tasks.length}</td>
-                  <td class="r">{countedOf(d)}</td>
-                  <td class="r">
-                    <b style={{ color: lowColor(d) }}>{fteText(d.fte)}</b>
-                  </td>
+                  {fte && <td class="r">{countedOf(d)}</td>}
+                  {fte && (
+                    <td class="r">
+                      <b style={{ color: lowColor(d) }}>{fteText(d.fte)}</b>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        {selected && <DayDetail day={selected} report={report} />}
+        {selected && <DayDetail day={selected} report={report} fte={fte} />}
       </div>
     </>
   );
 }
 
-function DayDetail({ day, report }: { day: SprintDay; report: SprintReport }) {
+function DayDetail({ day, report, fte }: { day: SprintDay; report: SprintReport; fte: boolean }) {
   const counted = countedOf(day);
   return (
     <div class="card enter" style={{ gridColumn: "auto", gridRow: "auto" }}>
       <div class="card-h">
         <h2>
-          {dayLabel(day)} · FTE {fteText(day.fte)}
+          {dayLabel(day)}
+          {fte ? ` · FTE ${fteText(day.fte)}` : ` · ${formatHours(day.hours)}`}
           {day.isToday ? " (so far)" : ""}
         </h2>
         <span class="time" style={{ marginLeft: "auto" }}>
-          {counted} of {day.tasks.length} tasks met
+          {fte ? `${counted} of ${day.tasks.length} tasks met` : `${day.tasks.length} ${day.tasks.length === 1 ? "task" : "tasks"}`}
         </span>
       </div>
       {day.tasks.length === 0 ? (
-        <p class="muted">No hours logged this day{report.fteAvailable && day.isWorkDay ? ", so FTE is 0" : ""}</p>
+        <p class="muted">No hours logged this day{fte && report.fteAvailable && day.isWorkDay ? ", so FTE is 0" : ""}</p>
       ) : (
         day.tasks.map((t) => (
           <button
             key={t.issueKey}
             class="reason"
-            style={{ background: t.counted ? "var(--green-soft)" : "var(--amber-soft)", border: 0, width: "100%", textAlign: "left", font: "inherit", color: "inherit", cursor: "pointer" }}
+            style={{ background: !fte ? "var(--blue-soft)" : t.counted ? "var(--green-soft)" : "var(--amber-soft)", border: 0, width: "100%", textAlign: "left", font: "inherit", color: "inherit", cursor: "pointer" }}
             title={`Open ${t.issueKey} in Jira`}
             onClick={() => openExternal(t.url)}
           >
-            {t.counted ? (
+            {!fte ? null : t.counted ? (
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#12b76a" stroke-width="2.4" aria-hidden="true">
                 <path d="M5 12.5l4.5 4.5L19 7.5" />
               </svg>
@@ -241,8 +281,12 @@ function DayDetail({ day, report }: { day: SprintDay; report: SprintReport }) {
                 </span>{" "}
                 {t.issueTitle} · {formatHours(t.hours)}
               </b>
-              <br />
-              <small style={{ color: t.counted ? "#05603a" : "#93370d" }}>{taskReason(t)}</small>
+              {fte && (
+                <>
+                  <br />
+                  <small style={{ color: t.counted ? "#05603a" : "#93370d" }}>{taskReason(t)}</small>
+                </>
+              )}
             </div>
           </button>
         ))

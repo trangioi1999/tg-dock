@@ -7,7 +7,8 @@ import type { SourceId } from "../bindings/SourceId";
 import type { SourceState } from "../bindings/SourceState";
 import { formatFte, relativeTime } from "../lib/format";
 import { shortcut } from "../lib/keys";
-import { board, navigate, paletteOpen, railCounts, refresh, resolvedTheme, screen, settings, sourcesOf, toasts, patchSettings, type Screen } from "../store";
+import { board, navigate, paletteOpen, railCounts, refresh, resolvedTheme, screen, settings, setup, sourcesOf, toasts, patchSettings, visibleScreens, type Screen } from "../store";
+import { notificationsShown, sourceAllowed } from "../lib/access";
 import { useTick } from "./common";
 import { BellButton } from "./Notifications";
 import { Glyph, type GlyphName } from "./sprite";
@@ -28,6 +29,12 @@ export const NAV: { id: Exclude<Screen, "onboarding">; label: string; glyph: Gly
 /** Counts that ask for attention get the blue badge. */
 const HOT: Partial<Record<Screen, boolean>> = { mr: true, deploy: true };
 
+/** The sidebar and dock entries that show with the current setup. */
+export function visibleNav(): typeof NAV {
+  const shown = visibleScreens.value;
+  return NAV.filter((n) => shown.includes(n.id));
+}
+
 export function toggleTheme(): void {
   void patchSettings({ "ui.theme": resolvedTheme.value === "dark" ? "light" : "dark" });
 }
@@ -36,7 +43,7 @@ export function toggleTheme(): void {
 function syncState(): { latest?: string; error: boolean; loading: boolean } {
   const b = board.value;
   if (!b) return { error: false, loading: true };
-  const states = (["jira", "gitlab", "mr", "sprint", "deploy", "linearb"] as SourceId[]).map((s) => b[s] as SourceState<unknown>);
+  const states = (["jira", "gitlab", "mr", "sprint", "deploy", "linearb"] as SourceId[]).filter((s) => sourceAllowed(s, setup.value)).map((s) => b[s] as SourceState<unknown>);
   const latest = states
     .map((s) => s.updatedAt)
     .filter((x): x is string => !!x)
@@ -83,7 +90,7 @@ export function Side({ onMenu }: { onMenu: () => void }) {
           <small>Developer Workflow Hub</small>
         </div>
       </div>
-      {NAV.map((n) => {
+      {visibleNav().map((n) => {
         const c = counts[n.id];
         return (
           <button
@@ -107,7 +114,8 @@ export function Side({ onMenu }: { onMenu: () => void }) {
         <MeAvatar name={who.name ?? who.username ?? "?"} url={who.avatarUrl} />
         <div class="me-t" style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
           <b class="ellipsis">{who.name ?? who.username ?? "TG Dock"}</b>
-          <small>{who.username ? `@${who.username}` : "Not signed in"}</small>
+          {/* The name comes from GitLab: with Jira only there is none, but Jira is signed in. */}
+          <small>{who.username ? `@${who.username}` : setup.value.jira ? "Jira" : "Not signed in"}</small>
         </div>
         <svg class="me-c" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#667085" stroke-width="2" aria-hidden="true">
           <path d="M6 9l6 6 6-6" />
@@ -194,7 +202,7 @@ export function Top() {
             <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
           </svg>
         </button>
-        <BellButton />
+        {notificationsShown(setup.value) && <BellButton />}
       </div>
     </div>
   );
@@ -213,7 +221,7 @@ export function Dock() {
   };
   return (
     <nav class="dock" aria-label="Dock">
-      {NAV.map((n) => (
+      {visibleNav().map((n) => (
         <Fragment key={n.id}>
           {n.id === "settings" && <span class="sep" />}
           <button class={`dk ${current === n.id ? "on" : ""}`} aria-label={n.label} onClick={() => navigate(n.id)}>

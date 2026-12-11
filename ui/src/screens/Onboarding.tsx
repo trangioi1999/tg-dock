@@ -1,4 +1,5 @@
-// First-run guide, a popup over Home: local repos → GitLab → Jira → deploy → LinearB & agent → ready.
+// First-run guide, a popup over Home: your tools → local repos → GitLab → Jira → deploy → LinearB &
+// agent → ready. "Your tools" trims the walk: Jira only (BA/BU) is just Jira → ready.
 // Repos come first: their origins fill in GitLab (host, groups, projects to watch) and the deploy
 // components, so a team with a hundred repos does not type each one. Each step saves its settings,
 // sends a typed token once and checks the connection before moving on.
@@ -7,15 +8,17 @@ import { Fragment, type ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { api, asUiError, type TokenSource } from "../api";
 import type { AgentDetect } from "../bindings/AgentDetect";
+import type { BoardOption } from "../bindings/BoardOption";
 import type { ConnectionCheck } from "../bindings/ConnectionCheck";
 import type { RepoCandidate } from "../bindings/RepoCandidate";
 import { openExternal } from "../components/common";
 import { Segmented } from "../components/layout";
 import { PickTools, RepoComponentTable, useRepoComponents } from "../components/RepoComponents";
 import { Glyph } from "../components/sprite";
-import { splitItems } from "../lib/settingsDraft";
-import { defaultPicks, mergeFound, suggestGitlab, uniqueProjects } from "../lib/setup";
-import { loadSettings, navigate, patchSettings, settings, toast } from "../store";
+import { only } from "../lib/access";
+import { splitItems, splitPhrases } from "../lib/settingsDraft";
+import { afterImport, defaultPicks, importLanding, flowFor, mergeFound, suggestGitlab, uniqueProjects, type StepId, type Uses } from "../lib/setup";
+import { loadSettings, navigate, patchSettings, settings, setup, toast } from "../store";
 
 const Folder = ({ size = 22 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="#5b8cff" aria-hidden="true">
@@ -28,26 +31,46 @@ const Tick = ({ size = 10, color = "#fff", width = 4 }: { size?: number; color?:
   </svg>
 );
 
-const STEPS: { label: string; icon: (s: number) => ComponentChildren }[] = [
-  { label: "Local repos", icon: (s) => <Folder size={s - 2} /> },
-  { label: "GitLab", icon: (s) => <Glyph name="lab" size={s} /> },
-  { label: "Jira", icon: (s) => <Glyph name="jira" size={s} /> },
-  { label: "Deploy", icon: (s) => <Glyph name="rocket" size={s} /> },
-  { label: "LinearB & agent", icon: (s) => <Glyph name="bot" size={s} /> },
-  { label: "Ready", icon: (s) => <Tick size={s - 4} color="#12b76a" width={2.6} /> },
+const STEPS: Record<StepId, { label: string; icon: (s: number) => ComponentChildren }> = {
+  uses: { label: "Your tools", icon: (s) => <Glyph name="gear" size={s} /> },
+  repos: { label: "Local repos", icon: (s) => <Folder size={s - 2} /> },
+  gitlab: { label: "GitLab", icon: (s) => <Glyph name="lab" size={s} /> },
+  jira: { label: "Jira", icon: (s) => <Glyph name="jira" size={s} /> },
+  deploy: { label: "Deploy", icon: (s) => <Glyph name="rocket" size={s} /> },
+  agent: { label: "LinearB & agent", icon: (s) => <Glyph name="bot" size={s} /> },
+  ready: { label: "Ready", icon: (s) => <Tick size={s - 4} color="#12b76a" width={2.6} /> },
+};
+const [USES, REPOS, GITLAB, JIRA, DEPLOY, AGENT, READY] = ["uses", "repos", "gitlab", "jira", "deploy", "agent", "ready"] as const;
+const USES_OPTIONS: { id: Uses; title: string; sub: string }[] = [
+  { id: "both", title: "Jira and GitLab", sub: "Developers: tasks, MRs, deploys and LinearB" },
+  { id: "jira", title: "Jira only", sub: "BA, BU, PM: tasks, sprint, log work, releases and what is ready for test" },
+  { id: "gitlab", title: "GitLab only", sub: "MRs, deploys and LinearB, without Jira" },
 ];
-const [REPOS, GITLAB, JIRA, DEPLOY, AGENT, READY] = [0, 1, 2, 3, 4, 5];
 /** Above this many projects, watching every pipeline is opt-in: each one is a request on every refresh. */
 const WATCH_DEFAULT_MAX = 15;
 
 export function Onboarding() {
   const view = settings.value;
-  const [step, setStep] = useState(0);
-  const [done, setDone] = useState<Set<number>>(new Set());
+  const [step, setStep] = useState<StepId>(USES);
+  const [done, setDone] = useState<Set<StepId>>(new Set());
+  // Reopening the guide picks the tools already set up.
+  const [uses, setUses] = useState<Uses>(() => only(setup.value) ?? "both");
+  const flow = flowFor(uses);
+  const at = Math.max(0, flow.indexOf(step));
+  const nextOf = (s: StepId): StepId => flow[flow.indexOf(s) + 1] ?? READY;
+  const prevOf = (s: StepId): StepId => flow[Math.max(0, flow.indexOf(s) - 1)];
+  // Jira step, once connected: the board (for Sprint) and the "Ready for test" statuses.
+  const [boards, setBoards] = useState<BoardOption[] | null>(null);
+  const [boardId, setBoardId] = useState<number | null>(null);
+  const [statusText, setStatusText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
-  const [imported, setImported] = useState<string | null>(null);
+  // A teammate's config was imported: the file it came from ("" when unknown). The note names the
+  // tokens still to add, which depend on the tools picked, so it is worded at render time.
+  const [importedFrom, setImportedFrom] = useState<string | null>(null);
+  const tokensToAdd = uses === "jira" ? "Jira token" : uses === "gitlab" ? "GitLab token" : "GitLab and Jira tokens";
+  const imported = importedFrom === null ? null : `Imported the team config${importedFrom ? ` from ${importedFrom}` : ""}. Add your own ${tokensToAdd} to finish.`;
   const c = view?.config;
 
   // Step fields, seeded from the config so reopening the guide shows what is set.
@@ -113,7 +136,7 @@ export function Onboarding() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const go = (next: number) => {
+  const go = (next: StepId) => {
     setDone((d) => new Set(d).add(step));
     setStep(next);
   };
@@ -159,18 +182,22 @@ export function Onboarding() {
     }
   };
 
-  // A teammate's exported config fills everything but the tokens: go straight to GitLab for them.
+  // A teammate's exported config fills everything but the tokens: go straight to the first token
+  // step of the tools picked (on "which tools", once they've picked).
   const importShared = async () => {
     setBusy(true);
     try {
       const r = await api.configImportFile();
       if (r) {
-        await loadSettings();
+        const fresh = await loadSettings();
         setSeeded(false);
         if (r.imported.length) {
-          setImported(`Imported the team config${r.files[0] ? ` from ${r.files[0]}` : ""}. Add your own GitLab and Jira tokens to finish.`);
-          setDone(new Set([REPOS]));
-          setStep(GITLAB);
+          setImportedFrom(r.files[0] ?? "");
+          const landing = importLanding(step, uses, fresh.hasToken);
+          if (landing !== USES) {
+            setDone(new Set([USES, REPOS]));
+            setStep(landing);
+          }
         }
         if (r.errors.length) toast(r.errors.join(" "), "info", 9000);
       }
@@ -231,9 +258,32 @@ export function Onboarding() {
     go(READY);
   };
 
+  const saveJiraExtras = async () => {
+    setBusy(true);
+    const r = await patchSettings({ ...(boardId !== null ? { "sprint.boardId": boardId } : {}), "jira.readyForTestStatuses": splitPhrases(statusText) });
+    setBusy(false);
+    if (r.errors.length) return setError(r.errors.join(" "));
+    go(nextOf(JIRA));
+  };
+
   const next = async () => {
-    if (step === GITLAB || step === JIRA) {
-      if (await saveAndCheck()) go(step + 1);
+    if (step === USES) {
+      if (importedFrom === null) return go(nextOf(USES));
+      setDone(new Set([USES, REPOS]));
+      return go(afterImport(uses, settings.value?.hasToken ?? { jira: false, gitlab: false }));
+    }
+    else if (step === JIRA) {
+      // First connect, then pick the board and the statuses on the same step.
+      if (boards === null) {
+        if (await saveAndCheck()) {
+          const list = await api.jiraBoards().catch(() => [] as BoardOption[]);
+          setBoards(list);
+          setBoardId(c?.sprint.boardId ?? list.find((x) => x.type === "scrum")?.id ?? list[0]?.id ?? null);
+          setStatusText((c?.jira.readyForTestStatuses ?? []).join(", "));
+        }
+      } else await saveJiraExtras();
+    } else if (step === GITLAB) {
+      if (await saveAndCheck()) go(nextOf(step));
     } else if (step === REPOS) await saveRepos();
     else if (step === DEPLOY) await saveDeploy();
     else if (step === AGENT) await saveAgent();
@@ -267,12 +317,13 @@ export function Onboarding() {
         </div>
 
         <div class="ob-flow">
-          {STEPS.map((s, i) => {
-            const isDone = done.has(i) && i !== step;
+          {flow.map((id, i) => {
+            const s = STEPS[id];
+            const isDone = done.has(id) && id !== step;
             return (
-              <Fragment key={s.label}>
-                {i > 0 && <i class={`ob-edge ${i - 1 === step ? "cur" : i - 1 < step && done.has(i - 1) ? "done" : ""}`} />}
-                <button class={`ob-step ${i === step ? "on" : isDone ? "done" : ""}`} aria-current={i === step ? "step" : undefined} disabled={busy} onClick={() => setStep(i)}>
+              <Fragment key={id}>
+                {i > 0 && <i class={`ob-edge ${i - 1 === at ? "cur" : i - 1 < at && done.has(flow[i - 1]) ? "done" : ""}`} />}
+                <button class={`ob-step ${id === step ? "on" : isDone ? "done" : ""}`} aria-current={id === step ? "step" : undefined} disabled={busy} onClick={() => setStep(id)}>
                   <span class="ob-node">
                     <svg class="ants" aria-hidden="true">
                       <rect />
@@ -283,7 +334,7 @@ export function Onboarding() {
                     </span>
                   </span>
                   <span class="lb">{s.label}</span>
-                  <span class="st">{i === step ? "Now" : isDone ? "Done" : "Next"}</span>
+                  <span class="st">{id === step ? "Now" : isDone ? "Done" : "Next"}</span>
                 </button>
               </Fragment>
             );
@@ -291,6 +342,34 @@ export function Onboarding() {
         </div>
 
         <div class="ob-body">
+          {step === USES && (
+            <section class="ob-page">
+              <h1>
+                <Glyph name="gear" size={28} />
+                Which tools do you use?
+              </h1>
+              <p>TG Dock only shows what your tools can fill. You can connect the other one later in Settings.</p>
+              {imported && (
+                <div class="ob-found">
+                  <Tick size={14} color="#12b76a" width={3} />
+                  {imported} Pick your tools, then continue.
+                </div>
+              )}
+              <div class="repo-pick uses" role="radiogroup" aria-label="Your tools">
+                {USES_OPTIONS.map((o) => (
+                  <label key={o.id}>
+                    <input type="radio" name="ob-uses" checked={uses === o.id} onChange={() => setUses(o.id)} />
+                    <span class="p">
+                      <b>{o.title}</b>
+                      <br />
+                      <small class="time">{o.sub}</small>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </section>
+          )}
+
           {step === REPOS && (
             <section class="ob-page">
               <h1>
@@ -506,6 +585,31 @@ export function Onboarding() {
                   </small>
                 </div>
               </div>
+              {boards !== null && (
+                <div class="two">
+                  <div class="field">
+                    <label for="o-board">Board (for Sprint)</label>
+                    {boards.length ? (
+                      <select id="o-board" class="input" value={boardId ?? ""} onChange={(e) => setBoardId(e.currentTarget.value ? Number(e.currentTarget.value) : null)}>
+                        <option value="">Pick later</option>
+                        {boards.map((x) => (
+                          <option key={x.id} value={x.id}>
+                            {x.name}
+                            {x.type ? ` (${x.type})` : ""}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <small>No board found. Pick one later in Settings › Sprint.</small>
+                    )}
+                  </div>
+                  <div class="field">
+                    <label for="o-ready">Ready for test statuses</label>
+                    <input id="o-ready" class="input" value={statusText} placeholder="Ready for test, UAT testing" onInput={(e) => setStatusText(e.currentTarget.value)} />
+                    <small>Separate with commas. Can stay empty.</small>
+                  </div>
+                </div>
+              )}
             </section>
           )}
 
@@ -582,15 +686,22 @@ export function Onboarding() {
               </h1>
               <p>Here's what TG Dock will keep an eye on for you.</p>
               <ul class="ob-check">
-                <ReadyRow ok={!!c?.jira.baseUrl && !!view?.hasToken.jira} name="Jira" detail={host(c?.jira.baseUrl) || "not set"} />
-                <ReadyRow
-                  ok={!!c?.gitlab.baseUrl && !!view?.hasToken.gitlab}
-                  name="GitLab"
-                  detail={c?.gitlab.baseUrl ? `${host(c.gitlab.baseUrl)}${c.gitlab.groupIds.length ? `, ${c.gitlab.groupIds.length} ${c.gitlab.groupIds.length === 1 ? "group" : "groups"}` : ""}` : "not set"}
-                />
-                <ReadyRow ok={repos.length > 0} name="Local repos" detail={repos.length ? `${repos.length} linked` : "none yet"} />
-                <ReadyRow ok={(c?.deploy.components.length ?? 0) > 0} name="Deploy" detail={c?.deploy.components.length ? `${c.deploy.components.length} components` : "none yet"} />
-                <ReadyRow ok={!!agents && (agents[c?.agent.default ?? "claude"].path ?? "") !== ""} name="Agent" detail={c ? `${c.agent.default === "claude" ? `Claude Code, ${c.agent.claude.model}` : "Kiro"}` : ""} />
+                {flow.includes(JIRA) && <ReadyRow ok={!!c?.jira.baseUrl && !!view?.hasToken.jira} name="Jira" detail={host(c?.jira.baseUrl) || "not set"} />}
+                {flow.includes(JIRA) && <ReadyRow ok={c?.sprint.boardId != null} name="Sprint board" detail={c?.sprint.boardId != null ? `board ${c.sprint.boardId}` : "pick one in Settings › Sprint"} />}
+                {flow.includes(GITLAB) && (
+                  <ReadyRow
+                    ok={!!c?.gitlab.baseUrl && !!view?.hasToken.gitlab}
+                    name="GitLab"
+                    detail={c?.gitlab.baseUrl ? `${host(c.gitlab.baseUrl)}${c.gitlab.groupIds.length ? `, ${c.gitlab.groupIds.length} ${c.gitlab.groupIds.length === 1 ? "group" : "groups"}` : ""}` : "not set"}
+                  />
+                )}
+                {flow.includes(GITLAB) && (
+                  <>
+                    <ReadyRow ok={repos.length > 0} name="Local repos" detail={repos.length ? `${repos.length} linked` : "none yet"} />
+                    <ReadyRow ok={(c?.deploy.components.length ?? 0) > 0} name="Deploy" detail={c?.deploy.components.length ? `${c.deploy.components.length} components` : "none yet"} />
+                    <ReadyRow ok={!!agents && (agents[c?.agent.default ?? "claude"].path ?? "") !== ""} name="Agent" detail={c ? `${c.agent.default === "claude" ? `Claude Code, ${c.agent.claude.model}` : "Kiro"}` : ""} />
+                  </>
+                )}
               </ul>
             </section>
           )}
@@ -601,8 +712,8 @@ export function Onboarding() {
         </div>
 
         <div class="ob-foot">
-          {step > 0 && (
-            <button class="btn ghost sm" disabled={busy} onClick={() => setStep(step - 1)}>
+          {step !== USES && (
+            <button class="btn ghost sm" disabled={busy} onClick={() => setStep(prevOf(step))}>
               Back
             </button>
           )}
@@ -621,26 +732,30 @@ export function Onboarding() {
           )}
           <span class="grow" />
           <span class="time">
-            Step {step + 1} of {STEPS.length}
+            Step {at + 1} of {flow.length}
           </span>
           {(step === GITLAB || step === JIRA) && (
             <button class="btn ghost sm" disabled={busy || !canNext} onClick={() => void saveAndCheck()}>
               {busy ? "Testing…" : "Test connection"}
             </button>
           )}
-          {step < READY && (
-            <button class="btn ghost sm" disabled={busy} onClick={() => go(step + 1)}>
+          {step !== READY && step !== USES && (
+            <button class="btn ghost sm" disabled={busy} onClick={() => go(nextOf(step))}>
               Skip
             </button>
           )}
           <button class="btn sm" disabled={busy || !canNext} onClick={next}>
             {step === READY
               ? "Open TG Dock"
-              : step === REPOS && pickedRepos.length
-                ? `Add ${pickedRepos.length} and continue`
-                : step === DEPLOY && comps.chosen.length
-                  ? `Add ${comps.chosen.length} and continue`
-                  : "Save and continue"}
+              : step === USES
+                ? "Continue"
+                : step === JIRA && boards === null
+                  ? "Connect and continue"
+                  : step === REPOS && pickedRepos.length
+                    ? `Add ${pickedRepos.length} and continue`
+                    : step === DEPLOY && comps.chosen.length
+                      ? `Add ${comps.chosen.length} and continue`
+                      : "Save and continue"}
           </button>
         </div>
       </div>

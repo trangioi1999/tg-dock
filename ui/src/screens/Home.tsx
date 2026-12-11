@@ -10,7 +10,7 @@ import type { MergeRequestLists } from "../bindings/MergeRequestLists";
 import type { SourceState } from "../bindings/SourceState";
 import type { MergeRequestItem } from "../bindings/MergeRequestItem";
 import type { TaskItem } from "../bindings/TaskItem";
-import { useTick } from "../components/common";
+import { goSettings, openExternal, useTick } from "../components/common";
 import { focusItem } from "../components/Palette";
 import { age, attention, AttentionLogo, notifOpen, openAttention } from "../components/Notifications";
 import { BurndownCard } from "../components/Burndown";
@@ -20,7 +20,10 @@ import { dueInfo, dueLabel, todayKey } from "../lib/due";
 import { formatFte, formatHours, relativeTime, shortDate, weekdayShort } from "../lib/format";
 import { STATUS_LABEL } from "../lib/review";
 import { dayNumber } from "../lib/sprint";
-import { board, navigate, reviewRuns, type Screen } from "../store";
+import { only } from "../lib/access";
+import { readyForTest } from "../lib/readyForTest";
+import { board, navigate, reviewRuns, settings, setup, type Screen } from "../store";
+import { openReadyForTest } from "./Tasks";
 
 export function greeting(hour: number): string {
   if (hour < 12) return "Good morning";
@@ -68,6 +71,21 @@ const Chevron = () => (
   </span>
 );
 
+/** The card under "Today" on the right: with Jira only nothing can wait on you (that list is GitLab
+ * work), so it lists what is ready for test instead. */
+export function homeSideCard(mode: "jira" | "gitlab" | null): "ready" | "waiting" {
+  return mode === "jira" ? "ready" : "waiting";
+}
+
+export type StatId = "due" | "logged" | "reviews" | "fte" | "ready" | "sprintHours" | "deploys" | "linearb" | "myMrs";
+
+/** The four numbers under "Today", by what is set up (`null`: both, or nothing yet). */
+export function homeStats(mode: "jira" | "gitlab" | null): StatId[] {
+  if (mode === "jira") return ["due", "logged", "ready", "sprintHours"];
+  if (mode === "gitlab") return ["reviews", "deploys", "linearb", "myMrs"];
+  return ["due", "logged", "reviews", "fte"];
+}
+
 function More({ to, label = "View all" }: { to: Screen; label?: string }) {
   return (
     <button class="more" onClick={() => navigate(to)}>
@@ -109,17 +127,134 @@ export function Home() {
   const perDay = report?.hoursPerDay ?? 8;
   const todayFte = report?.days.find((d) => d.isToday)?.fte ?? null;
 
+  const mode = only(setup.value);
+  const hasJira = mode !== "gitlab";
+  const hasGit = mode !== "jira";
   const facts: ComponentChildren[] = [];
-  if (b?.jira.data) facts.push(<b key="t">{plural(due.length, "task")} due</b>);
-  if (b?.mr.data) facts.push(facts.length ? ", " : "", <b key="m">{plural(reviews.length, "MR")}</b>, " waiting for your review");
+  if (hasJira && b?.jira.data) facts.push(<b key="t">{plural(due.length, "task")} due</b>);
+  if (hasGit && b?.mr.data) facts.push(facts.length ? ", " : "", <b key="m">{plural(reviews.length, "MR")}</b>, " waiting for your review");
   const playable = manual.filter((x) => x.next.job.action === "play");
-  if (b?.deploy.data) facts.push(" and ", <b key="d">{plural(playable.length, "deploy")}</b>, " waiting for you");
+  if (hasGit && b?.deploy.data) facts.push(facts.length ? " and " : "", <b key="d">{plural(playable.length, "deploy")}</b>, " waiting for you");
+
+  const ready = report ? readyForTest(report.issues, settings.value?.config.jira.readyForTestStatuses ?? []) : undefined;
+  const linearbOpen = b?.linearb.data?.items.reduce((n, i) => n + i.threads.length, 0);
+  const myOpen = b?.mr.data?.created.filter((m) => m.state === "opened");
+  const stats: Record<StatId, () => ComponentChildren> = {
+    due: () => (
+      <button key="due" class="stat" onClick={() => navigate("tasks")}>
+        <span class="si" style={{ background: "var(--red-soft)" }}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#e5372b" stroke-width="2.2" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7v5l3 2" />
+          </svg>
+        </span>
+        <strong>{b?.jira.data ? due.length : "—"}</strong>
+        <span>Tasks due</span>
+        <em style={{ color: overdue.length ? "#b42318" : "#027a48" }}>{overdue.length ? `${overdue.length} overdue` : "nothing overdue"}</em>
+      </button>
+    ),
+    logged: () => (
+      <button key="logged" class="stat" onClick={() => navigate("sprint")}>
+        <span class="si" style={{ background: "var(--blue-soft)" }}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1f6bff" stroke-width="2.2" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7v5h4" />
+          </svg>
+        </span>
+        <strong>
+          {hours === undefined ? "—" : formatHours(hours)} <small>/ {formatHours(perDay)}</small>
+        </strong>
+        <span>Logged today</span>
+        <div class="meter">
+          <i style={{ width: `${Math.min(100, ((hours ?? 0) / perDay) * 100)}%` }} />
+        </div>
+      </button>
+    ),
+    reviews: () => (
+      <button key="reviews" class="stat" onClick={() => navigate("mr")}>
+        <span class="si" style={{ background: "var(--orange-soft)" }}>
+          <Glyph name="lab" size={18} />
+        </span>
+        <strong>{b?.mr.data ? reviews.length : "—"}</strong>
+        <span>MRs to review</span>
+        <em style={{ color: "#b54708" }}>{oldestReview ? `oldest ${relativeTime(oldestReview.updatedAt).replace(" ago", "")}` : "none waiting"}</em>
+      </button>
+    ),
+    fte: () => (
+      <button key="fte" class="stat" onClick={() => navigate("sprint")}>
+        <span class="si" style={{ background: "var(--green-soft)" }}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#12b76a" stroke-width="2.4" aria-hidden="true">
+            <path d="M5 12.5l4.5 4.5L19 7.5" />
+          </svg>
+        </span>
+        <strong>{formatFte(report?.totals.fteToDate)}</strong>
+        <span>FTE sprint</span>
+        <em style={{ color: "#027a48" }}>today {formatFte(todayFte)}</em>
+      </button>
+    ),
+    ready: () => (
+      <button key="ready" class="stat" onClick={openReadyForTest}>
+        <span class="si" style={{ background: "var(--green-soft)" }}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#12b76a" stroke-width="2.4" aria-hidden="true">
+            <path d="M5 12.5l4.5 4.5L19 7.5" />
+          </svg>
+        </span>
+        <strong>{ready ? ready.length : "—"}</strong>
+        <span>Ready for test</span>
+        <em style={{ color: "#027a48" }}>{settings.value?.config.jira.readyForTestStatuses.length ? "in this sprint" : "choose statuses"}</em>
+      </button>
+    ),
+    sprintHours: () => (
+      <button key="sprintHours" class="stat" onClick={() => navigate("sprint")}>
+        <span class="si" style={{ background: "var(--blue-soft)" }}>
+          <Glyph name="chart" size={18} />
+        </span>
+        <strong>
+          {report ? formatHours(report.totals.loggedHours) : "—"} <small>/ {report ? formatHours(report.totals.expectedHoursToDate) : "—"}</small>
+        </strong>
+        <span>Logged this sprint</span>
+        <em style={{ color: report && report.totals.shortHours > 0 ? "#b54708" : "#027a48" }}>
+          {report ? (report.totals.shortHours > 0 ? `${formatHours(report.totals.shortHours)} short` : "on track") : "no active sprint"}
+        </em>
+      </button>
+    ),
+    deploys: () => (
+      <button key="deploys" class="stat" onClick={() => navigate("deploy")}>
+        <span class="si" style={{ background: "var(--blue-soft)" }}>
+          <Glyph name="rocket" size={18} />
+        </span>
+        <strong>{b?.deploy.data ? playable.length : "—"}</strong>
+        <span>Deploys waiting</span>
+        <em style={{ color: "#1f6bff" }}>{manual.length ? `${manual.length} with a next step` : "nothing to run"}</em>
+      </button>
+    ),
+    linearb: () => (
+      <button key="linearb" class="stat" onClick={() => navigate("review")}>
+        <span class="si" style={{ background: "var(--green-soft)" }}>
+          <Glyph name="bot" size={18} />
+        </span>
+        <strong>{linearbOpen ?? "—"}</strong>
+        <span>LinearB comments</span>
+        <em style={{ color: "#027a48" }}>{linearbOpen ? "waiting for a fix" : "none open"}</em>
+      </button>
+    ),
+    myMrs: () => (
+      <button key="myMrs" class="stat" onClick={() => navigate("mr")}>
+        <span class="si" style={{ background: "var(--orange-soft)" }}>
+          <Glyph name="branch" size={18} />
+        </span>
+        <strong>{myOpen ? myOpen.length : "—"}</strong>
+        <span>My open MRs</span>
+        <em style={{ color: "#b54708" }}>{myOpen?.length ? `${myOpen.filter((m) => m.unresolvedThreads).length} with open threads` : "none open"}</em>
+      </button>
+    ),
+  };
 
   const weekday = ((now.getDay() + 6) % 7) + 1;
   const sprintLine = report ? `${report.sprint.name}, day ${dayNumber(report)} of ${report.totals.totalWorkDays}` : undefined;
 
   return (
-    <div class="scroll screen home">
+    <div class={`scroll screen home ${mode ? `${mode === "jira" ? "jira" : "git"}-only` : ""}`}>
       <div class="grid-top">
         <div class="card hero enter">
           <div class="hero-copy">
@@ -135,18 +270,26 @@ export function Home() {
               )}
             </p>
             <div class="hero-actions">
-              {overdue[0] ? (
-                <button class="btn" onClick={() => openTask(overdue[0].key)}>
-                  Open overdue task <Arrow />
-                </button>
-              ) : (
-                <button class="btn" onClick={() => navigate("tasks")}>
-                  Open my tasks <Arrow />
+              {hasJira &&
+                (overdue[0] ? (
+                  <button class="btn" onClick={() => openTask(overdue[0].key)}>
+                    Open overdue task <Arrow />
+                  </button>
+                ) : (
+                  <button class="btn" onClick={() => navigate("tasks")}>
+                    Open my tasks <Arrow />
+                  </button>
+                ))}
+              {hasJira && !hasGit && (
+                <button class="btn ghost" onClick={openReadyForTest}>
+                  Ready for test
                 </button>
               )}
-              <button class="btn ghost" onClick={() => (reviews[0] ? openMr(reviews[0]) : navigate("mr"))}>
-                Review MR
-              </button>
+              {hasGit && (
+                <button class={`btn ${hasJira ? "ghost" : ""}`} onClick={() => (reviews[0] ? openMr(reviews[0]) : navigate("mr"))}>
+                  Review MR {!hasJira && <Arrow />}
+                </button>
+              )}
             </div>
           </div>
           <HeroArt dow={now.toLocaleDateString("en-US", { weekday: "short" }).toUpperCase()} day={String(now.getDate()).padStart(2, "0")} />
@@ -160,59 +303,16 @@ export function Home() {
               {sprintLine ? ` · ${sprintLine}` : ""}
             </span>
           </div>
-          <div class="stats">
-            <button class="stat" onClick={() => navigate("tasks")}>
-              <span class="si" style={{ background: "var(--red-soft)" }}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#e5372b" stroke-width="2.2" aria-hidden="true">
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M12 7v5l3 2" />
-                </svg>
-              </span>
-              <strong>{b?.jira.data ? due.length : "—"}</strong>
-              <span>Tasks due</span>
-              <em style={{ color: overdue.length ? "#b42318" : "#027a48" }}>{overdue.length ? `${overdue.length} overdue` : "nothing overdue"}</em>
-            </button>
-            <button class="stat" onClick={() => navigate("sprint")}>
-              <span class="si" style={{ background: "var(--blue-soft)" }}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1f6bff" stroke-width="2.2" aria-hidden="true">
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M12 7v5h4" />
-                </svg>
-              </span>
-              <strong>
-                {hours === undefined ? "—" : formatHours(hours)} <small>/ {formatHours(perDay)}</small>
-              </strong>
-              <span>Logged today</span>
-              <div class="meter">
-                <i style={{ width: `${Math.min(100, ((hours ?? 0) / perDay) * 100)}%` }} />
-              </div>
-            </button>
-            <button class="stat" onClick={() => navigate("mr")}>
-              <span class="si" style={{ background: "var(--orange-soft)" }}>
-                <Glyph name="lab" size={18} />
-              </span>
-              <strong>{b?.mr.data ? reviews.length : "—"}</strong>
-              <span>MRs to review</span>
-              <em style={{ color: "#b54708" }}>{oldestReview ? `oldest ${relativeTime(oldestReview.updatedAt).replace(" ago", "")}` : "none waiting"}</em>
-            </button>
-            <button class="stat" onClick={() => navigate("sprint")}>
-              <span class="si" style={{ background: "var(--green-soft)" }}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#12b76a" stroke-width="2.4" aria-hidden="true">
-                  <path d="M5 12.5l4.5 4.5L19 7.5" />
-                </svg>
-              </span>
-              <strong>{formatFte(report?.totals.fteToDate)}</strong>
-              <span>FTE sprint</span>
-              <em style={{ color: "#027a48" }}>today {formatFte(todayFte)}</em>
-            </button>
-          </div>
+          <div class="stats">{homeStats(mode).map((id) => stats[id]())}</div>
         </div>
       </div>
 
       <div class="grid-mid">
-        <BurndownCard report={report} loading={!b || b.sprint.status === "loading" || b.sprint.status === "idle"} />
+        {hasJira && <BurndownCard report={report} loading={!b || b.sprint.status === "loading" || b.sprint.status === "idle"} />}
 
         <div class="col">
+          {homeSideCard(mode) === "ready" && <ReadyCard ready={ready} chosen={(settings.value?.config.jira.readyForTestStatuses.length ?? 0) > 0} />}
+          {homeSideCard(mode) === "waiting" && (
           <div class="card enter">
             <div class="card-h">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="#1f6bff" aria-hidden="true">
@@ -241,43 +341,47 @@ export function Home() {
               <p class="muted">Nothing is waiting on you</p>
             )}
           </div>
-          <AgentCard />
-        </div>
-
-        <div class="card enter twc">
-          <div class="card-h">
-            <Glyph name="jira" size={20} />
-            <h2>Today's work</h2>
-            <More to="tasks" />
-          </div>
-          {tasks.length ? (
-            tasks.slice(0, 4).map((t) => {
-              const d = dueInfo(t, today);
-              const tone = d?.state === "overdue" ? "red" : d ? "amber" : "blue";
-              return (
-                <button key={t.key} class="row" onClick={() => openTask(t.key)}>
-                  <span class="logo" style={{ background: `var(--${tone === "amber" ? "amber" : tone}-soft)` }}>
-                    <Glyph name="jira" size={20} />
-                  </span>
-                  <div class="txt">
-                    <b>{t.title}</b>
-                    <small>
-                      <span class="code">{t.key}</span> · {t.status}
-                      {t.originalEstimateSeconds ? ` · ${formatHours((t.timeSpentSeconds ?? 0) / 3600)} / ${formatHours(t.originalEstimateSeconds / 3600)}` : ""}
-                    </small>
-                  </div>
-                  <span class={`pill ${tone}`}>{d && t.dueDate ? dueLabel(d, t.dueDate) : t.status}</span>
-                  <Chevron />
-                </button>
-              );
-            })
-          ) : (
-            <p class="muted">{b?.jira.data ? "Nothing due or in progress today" : "Loading tasks…"}</p>
           )}
+          {hasGit && <AgentCard />}
         </div>
 
-        <RecentDeploys src={b?.deploy} />
-        <MyMrs src={b?.mr} reviews={reviews.length} />
+        {hasJira && (
+          <div class="card enter twc">
+            <div class="card-h">
+              <Glyph name="jira" size={20} />
+              <h2>Today's work</h2>
+              <More to="tasks" />
+            </div>
+            {tasks.length ? (
+              tasks.slice(0, 4).map((t) => {
+                const d = dueInfo(t, today);
+                const tone = d?.state === "overdue" ? "red" : d ? "amber" : "blue";
+                return (
+                  <button key={t.key} class="row" onClick={() => openTask(t.key)}>
+                    <span class="logo" style={{ background: `var(--${tone === "amber" ? "amber" : tone}-soft)` }}>
+                      <Glyph name="jira" size={20} />
+                    </span>
+                    <div class="txt">
+                      <b>{t.title}</b>
+                      <small>
+                        <span class="code">{t.key}</span> · {t.status}
+                        {t.originalEstimateSeconds ? ` · ${formatHours((t.timeSpentSeconds ?? 0) / 3600)} / ${formatHours(t.originalEstimateSeconds / 3600)}` : ""}
+                      </small>
+                    </div>
+                    <span class={`pill ${tone}`}>{d && t.dueDate ? dueLabel(d, t.dueDate) : t.status}</span>
+                    <Chevron />
+                  </button>
+                );
+              })
+            ) : (
+              <p class="muted">{b?.jira.data ? "Nothing due or in progress today" : "Loading tasks…"}</p>
+            )}
+          </div>
+
+        )}
+
+        {hasGit && <RecentDeploys src={b?.deploy} />}
+        {hasGit && <MyMrs src={b?.mr} reviews={reviews.length} />}
       </div>
     </div>
   );
@@ -538,6 +642,50 @@ function MyMrs({ src, reviews }: { src: SourceState<MergeRequestLists> | undefin
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/** Jira only: the first sprint tasks ready for test, whoever has them; "View all" opens the Tasks tab. */
+function ReadyCard({ ready, chosen }: { ready: ReturnType<typeof readyForTest> | undefined; chosen: boolean }) {
+  const list = ready ?? [];
+  return (
+    <div class="card enter">
+      <div class="card-h">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#12b76a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 12.5l4.5 4.5L19 7.5" />
+        </svg>
+        <h2>Ready for test</h2>
+        {list.length > 0 && (
+          <button class="more" onClick={openReadyForTest}>
+            View all <SmallArrow />
+          </button>
+        )}
+      </div>
+      {!chosen ? (
+        <div>
+          <p class="muted">Choose which Jira statuses mean ready for test.</p>
+          <button class="btn ghost sm" onClick={() => goSettings("jira")}>
+            Open Settings
+          </button>
+        </div>
+      ) : list.length ? (
+        list.slice(0, 5).map((i) => (
+          <button key={i.key} class="row" onClick={() => openExternal(i.url)} title={`Open ${i.key} in Jira`}>
+            <span class="logo" style={{ background: "var(--blue-soft)" }}>
+              <Glyph name="jira" size={20} />
+            </span>
+            <div class="txt">
+              <b>{i.summary}</b>
+              <small>
+                {i.key} · {i.status} · {i.assignee ?? "Unassigned"}
+              </small>
+            </div>
+          </button>
+        ))
+      ) : (
+        <p class="muted">{ready ? "Nothing is ready for test in this sprint" : "No active sprint"}</p>
+      )}
     </div>
   );
 }

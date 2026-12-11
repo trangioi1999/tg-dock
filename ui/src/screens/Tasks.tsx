@@ -10,7 +10,7 @@ import type { SprintReport } from "../bindings/SprintReport";
 import type { TaskItem } from "../bindings/TaskItem";
 import { Fragment } from "preact";
 import { api, asUiError } from "../api";
-import { EmptyBox, SourceView, copyText, openExternal, useFocusRequest, usePersistentState } from "../components/common";
+import { EmptyBox, SourceView, copyText, goSettings, openExternal, useFocusRequest, usePersistentState } from "../components/common";
 import { Dialog, Page, Segmented, Tabs } from "../components/layout";
 import { focusItem } from "../components/Palette";
 import { Glyph } from "../components/sprite";
@@ -21,14 +21,16 @@ import { rowGitChip, taskGitView, type TaskGitView } from "../lib/taskGit";
 import { childrenOf, statusHint, transitionFor, type StatusHint } from "../lib/taskStatus";
 import { asksForTimeSpent, between, breaksAcross, endTime, formatDuration, jiraStarted, nextStart, parseDuration, restOfDay, workStart, worklogNotOnScreen } from "../lib/worklog";
 import { ancestorsOf, buildRows, myLogs, progressOf, tabCounts, timeOf, typeLabel, type Row, type TaskTab, type TaskView } from "../lib/taskTree";
-import { board, navigate, refresh, settings, toast } from "../store";
+import { readyForTest } from "../lib/readyForTest";
+import { only, sourceAllowed } from "../lib/access";
+import { board, navigate, refresh, settings, setup, toast } from "../store";
 
 const SOURCES: SourceId[] = ["jira", "gitlab", "sprint"];
 const TONE_PILL: Record<GitTone, string> = { ok: "green", run: "blue", warn: "amber", err: "red", none: "grey" };
 const CAT_PILL = { todo: "grey", inprogress: "blue", done: "green", unknown: "grey" } as const;
 
 function reload(sources: SourceId[] = SOURCES) {
-  refresh(sources).catch((e) => toast(asUiError(e).message, "error"));
+  refresh(sources.filter((x) => sourceAllowed(x, setup.value))).catch((e) => toast(asUiError(e).message, "error"));
 }
 
 const Chev = ({ size = 14, class: cls }: { size?: number; class?: string }) => (
@@ -37,10 +39,24 @@ const Chev = ({ size = 14, class: cls }: { size?: number; class?: string }) => (
   </svg>
 );
 
+/** The task tree's tabs plus "Ready for test", a flat list of the sprint's issues. */
+type Tab = TaskTab | "ready";
+
+/** A tab to open Tasks on, set by `openReadyForTest` (Home's count). */
+let nextTab: Tab | null = null;
+export function openReadyForTest(): void {
+  nextTab = "ready";
+  navigate("tasks");
+}
+
 export function Tasks() {
   const b = board.value;
-  // Opening Tasks always starts on "My tasks".
-  const [tab, setTab] = useState<TaskTab>("mine");
+  // Opening Tasks starts on "My tasks", unless Home asked for "Ready for test".
+  const [tab, setTab] = useState<Tab>(() => {
+    const t = nextTab ?? "mine";
+    nextTab = null;
+    return t;
+  });
   const [selected, setSelected] = usePersistentState<string | null>("tasks.selected", null);
   useFocusRequest("task", (key) => {
     setSelected(key);
@@ -51,6 +67,10 @@ export function Tasks() {
   const today = todayKey();
   const counts = jira ? tabCounts(jira, today) : undefined;
   const report = b?.sprint.data ?? null;
+  const statuses = settings.value?.config.jira.readyForTestStatuses ?? [];
+  const ready = report ? readyForTest(report.issues, statuses) : undefined;
+  // Jira only (BA/BU): no branches, MRs, FTE or IDE.
+  const hasGit = only(setup.value) !== "jira";
 
   const sub = [
     report ? `${report.sprint.name}, ${report.totals.remainingWorkDays} working days left` : undefined,
@@ -63,9 +83,9 @@ export function Tasks() {
     <Page
       pane
       title="Tasks"
-      sub={sub || "Jira tasks with their branches and MRs"}
+      sub={sub || (hasGit ? "Jira tasks with their branches and MRs" : "Jira tasks")}
       right={
-        <Tabs<TaskTab>
+        <Tabs<Tab>
           label="Task groups"
           value={tab}
           onChange={setTab}
@@ -73,13 +93,20 @@ export function Tasks() {
             { id: "mine", label: "My tasks", count: counts?.mine },
             { id: "due", label: "Due", count: counts?.due },
             { id: "sprint", label: "Whole sprint", count: counts?.sprint },
+            { id: "ready", label: "Ready for test", count: ready?.length },
           ]}
         />
       }
     >
-      <SourceView state={b?.jira} title="Jira tasks" tokenTab="jira" onRetry={() => reload(["jira"])}>
-        {(data: JiraData) => <TasksBody data={data} tab={tab} selected={selected} onSelect={setSelected} report={report} gitlab={b?.gitlab.data} gitlabStatus={b?.gitlab.status} />}
-      </SourceView>
+      {tab === "ready" ? (
+        <SourceView state={b?.sprint} title="Sprint" tokenTab="jira" onRetry={() => reload(["sprint"])}>
+          {(data: SprintReport | null) => <ReadyList report={data} statuses={statuses} />}
+        </SourceView>
+      ) : (
+        <SourceView state={b?.jira} title="Jira tasks" tokenTab="jira" onRetry={() => reload(["jira"])}>
+          {(data: JiraData) => <TasksBody data={data} tab={tab} selected={selected} onSelect={setSelected} report={report} hasGit={hasGit} gitlab={hasGit ? b?.gitlab.data : undefined} gitlabStatus={hasGit ? b?.gitlab.status : undefined} />}
+        </SourceView>
+      )}
     </Page>
   );
 }
@@ -90,6 +117,7 @@ function TasksBody(props: {
   selected: string | null;
   onSelect: (key: string | null) => void;
   report: SprintReport | null;
+  hasGit: boolean;
   gitlab?: GitLabData;
   gitlabStatus?: string;
 }) {
@@ -183,7 +211,7 @@ function TasksBody(props: {
         </div>
       </div>
       {selectedTask ? (
-        <TaskDetail key={selectedTask.key} task={selectedTask} data={data} gitlab={gitlab} gitlabStatus={props.gitlabStatus} report={props.report} onSelect={props.onSelect} />
+        <TaskDetail key={selectedTask.key} task={selectedTask} data={data} hasGit={props.hasGit} gitlab={gitlab} gitlabStatus={props.gitlabStatus} report={props.report} onSelect={props.onSelect} />
       ) : (
         <div class="card">
           <EmptyBox icon="list" title="Pick a task to see it here" />
@@ -290,9 +318,62 @@ function Assignee(props: { name?: string | null; me?: boolean }) {
   );
 }
 
+// ---------- ready for test ----------
+
+/** Issues of the active sprint (anyone's) in a "Ready for test" status; a row opens Jira. */
+function ReadyList({ report, statuses }: { report: SprintReport | null; statuses: string[] }) {
+  if (!statuses.length) {
+    return (
+      <EmptyBox icon="check" title="Choose which statuses mean ready for test">
+        <span class="time">Tasks of the active sprint in those statuses show here, whoever they are assigned to.</span>
+        <button class="btn ghost sm" onClick={() => goSettings("jira")}>
+          Open Settings
+        </button>
+      </EmptyBox>
+    );
+  }
+  if (!report) {
+    return (
+      <EmptyBox icon="calendar" title="No active sprint">
+        <span class="time">Pick a Scrum board with a running sprint in Settings › Sprint.</span>
+        <button class="btn ghost sm" onClick={() => goSettings("sprint")}>
+          Open Settings
+        </button>
+      </EmptyBox>
+    );
+  }
+  const list = readyForTest(report.issues, statuses);
+  if (!list.length) {
+    return (
+      <EmptyBox icon="check" title="Nothing is ready for test in this sprint">
+        <span class="time">Looking for: {statuses.join(", ")}</span>
+      </EmptyBox>
+    );
+  }
+  return (
+    <div class="card enter ready-list" style={{ padding: "12px" }}>
+      {list.map((i) => (
+        <button key={i.key} class="row" onClick={() => openExternal(i.url)} title={`Open ${i.key} in Jira`}>
+          <span class="logo" style={{ background: "var(--blue-soft)" }}>
+            <Glyph name="jira" size={20} />
+          </span>
+          <div class="txt">
+            <b>{i.summary}</b>
+            <small>
+              <span class="code">{i.key}</span> · {i.subtask ? "Sub-task" : i.issueType || "Issue"}
+            </small>
+          </div>
+          <span class={`pill ${CAT_PILL[i.statusCategory]}`}>{i.status}</span>
+          <Assignee name={i.assignee} me={i.mine} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
 // ---------- detail ----------
 
-function TaskDetail(props: { task: TaskItem; data: JiraData; gitlab?: GitLabData; gitlabStatus?: string; report: SprintReport | null; onSelect: (k: string) => void }) {
+function TaskDetail(props: { task: TaskItem; data: JiraData; hasGit: boolean; gitlab?: GitLabData; gitlabStatus?: string; report: SprintReport | null; onSelect: (k: string) => void }) {
   const { task, data, gitlab, report } = props;
   const ancestors = ancestorsOf(task, data);
   const due = dueInfo(task, todayKey());
@@ -359,11 +440,11 @@ function TaskDetail(props: { task: TaskItem; data: JiraData; gitlab?: GitLabData
           )}
         </div>
         <MyLogs report={report} taskKey={task.key} />
-        <FteToday report={report} gitlab={gitlab} taskKey={task.key} />
+        {props.hasGit && <FteToday report={report} gitlab={gitlab} taskKey={task.key} />}
       </div>
 
       {logging && <LogWorkDialog key={logging.move ?? ""} task={task} report={report} initialMove={logging.move} needsTime={!!logging.move} onClose={() => setLogging(null)} />}
-      {gitlab && git ? (
+      {!props.hasGit ? null : gitlab && git ? (
         <MergeFlow task={task} git={git} gitlab={gitlab} />
       ) : (
         <p class="muted">{props.gitlabStatus === "unconfigured" ? "Connect GitLab to see the branch, MR and merge flow for this task." : "Waiting for GitLab…"}</p>

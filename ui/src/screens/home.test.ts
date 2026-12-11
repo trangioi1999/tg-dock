@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { BoardState } from "../bindings/BoardState";
 import type { TaskItem } from "../bindings/TaskItem";
 import type { DeployComponent } from "../bindings/DeployComponent";
-import { greeting, myDisplayName, reached, todayTasks } from "./Home";
+import { greeting, homeSideCard, homeStats, myDisplayName, reached, todayTasks } from "./Home";
 
 const task = (key: string, extra: Partial<TaskItem>): TaskItem =>
   ({ key, title: key, status: "To Do", statusCategory: "todo", level: "subtask", updatedAt: "", url: "", source: "cloud", ...extra }) as TaskItem;
@@ -36,6 +36,14 @@ describe("home", () => {
   });
 });
 
+describe("home side card", () => {
+  it("Jira only lists what is ready for test; otherwise what is waiting on you", () => {
+    expect(homeSideCard("jira")).toBe("ready");
+    expect(homeSideCard("gitlab")).toBe("waiting");
+    expect(homeSideCard(null)).toBe("waiting");
+  });
+});
+
 describe("recent deploys", () => {
   const stage = (name: string, status: string) => ({ name, status, jobs: [] });
   it("shows the environment a tag is going to, not the build stage", () => {
@@ -44,5 +52,17 @@ describe("recent deploys", () => {
     expect(reached(c([stage("build", "success"), stage("dev", "success"), stage("uat", "success"), stage("prod", "manual")]))).toEqual({ env: "uat", failed: false, running: false });
     expect(reached(c([stage("build", "success"), stage("dev", "failed")]))).toEqual({ env: "dev", failed: true, running: false });
     expect(reached(c([stage("build", "success"), stage("staging", "success"), stage("production", "success")])).env).toBe("prod");
+  });
+});
+
+describe("homeStats", () => {
+  it("dev: the four stats as before", () => {
+    expect(homeStats(null)).toEqual(["due", "logged", "reviews", "fte"]);
+  });
+  it("jira only: ready for test and sprint hours instead of MRs and FTE", () => {
+    expect(homeStats("jira")).toEqual(["due", "logged", "ready", "sprintHours"]);
+  });
+  it("gitlab only: MR, deploy and LinearB numbers", () => {
+    expect(homeStats("gitlab")).toEqual(["reviews", "deploys", "linearb", "myMrs"]);
   });
 });

@@ -17,6 +17,8 @@ export interface MockOptions {
   /** A big backend (`?mock=big`), to check speed: 100 deploy components, 300 CRs, ~300 Jira issues, 60 MRs, 100 watched projects. */
   big?: boolean;
   delayMs?: number;
+  /** Only one tool set up (`?setup=jira|gitlab`): the other has no token. */
+  setup?: "jira" | "gitlab";
 }
 
 type Impl = { [C in CommandName]?: (args: Args<C>) => Result<C> | Promise<Result<C>> };
@@ -33,7 +35,7 @@ function setDotted(target: Record<string, unknown>, key: string, value: unknown)
 export function createMock(options: MockOptions = {}): Handler {
   const delay = options.delayMs ?? 250;
   let config: Config = fx.config();
-  const tokens = { jira: !options.empty, gitlab: !options.empty };
+  const tokens = { jira: !options.empty && options.setup !== "gitlab", gitlab: !options.empty && options.setup !== "jira" };
   if (options.empty) {
     config = { ...config, jira: { ...config.jira, baseUrl: "", email: "" }, sprint: { ...config.sprint, boardId: null }, deploy: { ...config.deploy, components: [] }, repos: [] };
   }
@@ -151,7 +153,7 @@ export function createMock(options: MockOptions = {}): Handler {
     board_get: () => state,
     board_ensure: async ({ sources }) => (await load(sources, false), state),
     board_refresh: async ({ sources }) => (await load(sources, true), state),
-    settings_get: () => ({ config, hasToken: { ...tokens }, configPath: "~/Library/Application Support/dev.tgdock.app/config.json", logPath: "~/Library/Logs/dev.tgdock.app/tg-dock.log" }),
+    settings_get: () => ({ config, hasToken: { ...tokens }, setup: { jira: tokens.jira && !!config.jira.baseUrl, gitlab: tokens.gitlab }, configPath: "~/Library/Application Support/dev.tgdock.app/config.json", logPath: "~/Library/Logs/dev.tgdock.app/tg-dock.log" }),
     settings_patch: ({ patch }) => {
       const fieldErrors: Record<string, string> = {};
       for (const [k, v] of Object.entries(patch)) {

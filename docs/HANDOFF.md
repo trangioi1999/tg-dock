@@ -54,7 +54,7 @@ cd /home/user/tg-dock/ui && npx tsc --noEmit -p . && npx vitest run && npm run b
 - **Bindings TS:** `cargo test` (crate core) sinh lại các file `ui/src/bindings/*.ts` bằng ts-rs. Nhớ commit các file này.
 - **UI giả lập, không cần Rust:**
   1. Chạy `cd ui && npx vite --port 1420`.
-  2. Mở `http://localhost:1420/?mock=1`. Dùng `?mock=empty` để thấy onboarding.
+  2. Mở `http://localhost:1420/?mock=1`. Dùng `?mock=empty` để thấy onboarding. Thêm `&setup=jira` hoặc `&setup=gitlab` để giả lập người chỉ setup Jira hoặc chỉ GitLab (luật ở `ui/src/lib/access.ts`).
   3. Dữ liệu giả ở `ui/src/mock/fixtures.ts`, các lệnh giả ở `ui/src/api.mock.ts`.
 - **Chụp màn hình:** Playwright có sẵn, `require('playwright')` và `chromium.launch()` là đủ. Chụp cả sáng lẫn tối rồi so với `design/screens`. Muốn ép chế độ tối thì gọi `p.emulateMedia({colorScheme:'dark'})`.
 

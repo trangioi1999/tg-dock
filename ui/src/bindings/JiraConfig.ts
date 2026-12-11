@@ -5,4 +5,8 @@ export type JiraConfig = { deployment: JiraDeployment,
 /**
  * Normalized: no trailing slash. Empty when not set.
  */
-baseUrl: string, email: string, jql: string, maxResults: number, };
+baseUrl: string, email: string, jql: string, maxResults: number, 
+/**
+ * Jira statuses that mean a task can be tested ("Ready for test", "UAT testing").
+ */
+readyForTestStatuses: Array<string>, };
