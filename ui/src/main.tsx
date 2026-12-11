@@ -17,8 +17,10 @@ async function boot() {
   if (!isTauri()) {
     // Mock mode: loaded only outside Tauri, so the fixtures stay out of the app's startup path.
     const { createMock } = await import("./api.mock");
-    const mode = new URLSearchParams(location.search).get("mock");
-    setHandler(createMock({ empty: mode === "empty", big: mode === "big", delayMs: mode === "slow" ? 2000 : 250 }));
+    const query = new URLSearchParams(location.search);
+    const mode = query.get("mock");
+    const only = query.get("setup");
+    setHandler(createMock({ empty: mode === "empty", big: mode === "big", delayMs: mode === "slow" ? 2000 : 250, setup: only === "jira" || only === "gitlab" ? only : undefined }));
   }
   // Windows draws text lighter: styles add weight and contrast under html.win (?win=1 to preview).
   if (/Windows/i.test(navigator.userAgent) || new URLSearchParams(location.search).has("win")) document.documentElement.classList.add("win");

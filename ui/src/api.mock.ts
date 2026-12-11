@@ -17,6 +17,8 @@ export interface MockOptions {
   /** A big backend (`?mock=big`), to check speed: 100 deploy components, 300 CRs, ~300 Jira issues, 60 MRs, 100 watched projects. */
   big?: boolean;
   delayMs?: number;
+  /** Only one tool set up (`?setup=jira|gitlab`): the other has no token. */
+  setup?: "jira" | "gitlab";
 }
 
 type Impl = { [C in CommandName]?: (args: Args<C>) => Result<C> | Promise<Result<C>> };
@@ -33,7 +35,7 @@ function setDotted(target: Record<string, unknown>, key: string, value: unknown)
 export function createMock(options: MockOptions = {}): Handler {
   const delay = options.delayMs ?? 250;
   let config: Config = fx.config();
-  const tokens = { jira: !options.empty, gitlab: !options.empty };
+  const tokens = { jira: !options.empty && options.setup !== "gitlab", gitlab: !options.empty && options.setup !== "jira" };
   if (options.empty) {
     config = { ...config, jira: { ...config.jira, baseUrl: "", email: "" }, sprint: { ...config.sprint, boardId: null }, deploy: { ...config.deploy, components: [] }, repos: [] };
   }

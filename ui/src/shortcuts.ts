@@ -1,7 +1,7 @@
 // ⌘K palette, ⌘R refresh the current screen, ⌘, settings, ⌘B collapse the sidebar, ⌘1…6 switch screens (Ctrl on Windows / Linux).
 
 import { setSideCollapsed, sideCollapsed } from "./prefs";
-import { navigate, paletteOpen, refresh, screen, SCREENS, sourcesOf } from "./store";
+import { navigate, paletteOpen, refresh, screen, sourcesOf, visibleScreens } from "./store";
 
 export function installShortcuts(): () => void {
   const onKey = (e: KeyboardEvent) => {
@@ -21,8 +21,10 @@ export function installShortcuts(): () => void {
       e.preventDefault();
       navigate("settings");
     } else if (/^[1-6]$/.test(key)) {
+      // The n-th screen that shows (Settings has ⌘,).
+      const target = visibleScreens.value.filter((s) => s !== "settings")[Number(key) - 1];
       e.preventDefault();
-      navigate(SCREENS[Number(key) - 1].id);
+      if (target) navigate(target);
     }
   };
   window.addEventListener("keydown", onKey);

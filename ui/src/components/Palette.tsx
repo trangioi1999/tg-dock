@@ -4,9 +4,10 @@ import { Fragment } from "preact";
 import { useMemo, useState } from "preact/hooks";
 import { filterPalette, type PaletteItem } from "../lib/palette";
 import { shortcut } from "../lib/keys";
-import { board, navigate, paletteOpen, refresh, screen, sourcesOf } from "../store";
+import { board, navigate, paletteOpen, refresh, screen, setup, sourcesOf } from "../store";
 import { openExternal, useAutoFocus } from "./common";
-import { NAV, toggleTheme } from "./layout";
+import { toggleTheme, visibleNav } from "./layout";
+import { screenAllowed } from "../lib/access";
 import { Glyph, type GlyphName } from "./sprite";
 
 /** Ask a screen to show one item (task key, MR, component). */
@@ -26,9 +27,9 @@ function buildItems(): { items: PaletteItem[]; run: Map<string, () => void>; gly
     run.set(item.id, action);
     if (g) glyph.set(item.id, g);
   };
-  NAV.forEach((n, i) => add({ id: `screen:${n.id}`, group: "Screens", title: n.label, hint: n.id === "settings" ? shortcut(",") : i < 6 ? shortcut(String(i + 1)) : undefined }, () => navigate(n.id), n.glyph));
-  add({ id: "cmd:tag", group: "Commands", title: "Create deploy tag", keywords: "deploy tag release" }, () => navigate("deploy"), "rocket");
-  add({ id: "cmd:fix", group: "Commands", title: "Fix LinearB comments with AI", keywords: "linearb agent claude kiro" }, () => navigate("review"), "bot");
+  visibleNav().forEach((n, i) => add({ id: `screen:${n.id}`, group: "Screens", title: n.label, hint: n.id === "settings" ? shortcut(",") : i < 6 ? shortcut(String(i + 1)) : undefined }, () => navigate(n.id), n.glyph));
+  if (screenAllowed("deploy", setup.value)) add({ id: "cmd:tag", group: "Commands", title: "Create deploy tag", keywords: "deploy tag release" }, () => navigate("deploy"), "rocket");
+  if (screenAllowed("review", setup.value)) add({ id: "cmd:fix", group: "Commands", title: "Fix LinearB comments with AI", keywords: "linearb agent claude kiro" }, () => navigate("review"), "bot");
   add({ id: "cmd:refresh", group: "Commands", title: "Refresh this screen", hint: shortcut("R"), keywords: "refresh reload sync" }, () => void refresh(sourcesOf(screen.value)));
   add({ id: "cmd:theme", group: "Commands", title: "Switch light or dark", keywords: "theme dark light appearance" }, toggleTheme);
   add({ id: "cmd:guide", group: "Commands", title: "Run first-run guide", keywords: "setup onboarding welcome" }, () => navigate("onboarding"));

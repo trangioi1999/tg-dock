@@ -10,6 +10,7 @@ import type { SourceId } from "./bindings/SourceId";
 import type { Theme } from "./bindings/Theme";
 import { api, asUiError } from "./api";
 import { nextAction } from "./lib/deploy";
+import { screenAllowed, sourceAllowed, type Setup } from "./lib/access";
 
 export type Screen = "home" | "tasks" | "mr" | "sprint" | "deploy" | "crs" | "releases" | "review" | "settings" | "onboarding";
 
@@ -57,9 +58,18 @@ export function navigate(next: Screen): void {
   if (next !== "onboarding") localStorage.setItem(LAST_SCREEN, next);
 }
 
+/** What is set up (URL and token per tool); decides which screens and sources show. */
+export const setup = computed<Setup>(() => settings.value?.setup ?? { jira: false, gitlab: false });
+
+/** The sources a screen loads, without those of a tool that is not set up. */
 export function sourcesOf(s: Screen): SourceId[] {
-  return SCREENS.find((x) => x.id === s)?.sources ?? [];
+  return (SCREENS.find((x) => x.id === s)?.sources ?? []).filter((x) => sourceAllowed(x, setup.value));
 }
+
+/** Screens in the sidebar order that show with the current setup (settings included). */
+export const visibleScreens = computed<Exclude<Screen, "onboarding">[]>(() =>
+  [...SCREENS.map((x) => x.id), "settings" as const].filter((id) => screenAllowed(id, setup.value)),
+);
 
 /** Apply one `board://state` event. */
 export function applySourceChange(change: SourceChange): void {

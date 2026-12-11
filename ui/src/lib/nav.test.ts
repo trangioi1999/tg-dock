@@ -9,4 +9,8 @@ describe("resolveNavigate", () => {
     expect(resolveNavigate({ screen: "mr" })).toEqual({ screen: "mr" });
     expect(resolveNavigate({ screen: "nope" })).toBeNull();
   });
+  it("sends a hidden screen to home", () => {
+    expect(resolveNavigate({ screen: "mr", params: { focus: "!1" } }, { jira: true, gitlab: false })).toEqual({ screen: "home" });
+    expect(resolveNavigate({ screen: "tasks", params: { focus: "PAY-1" } }, { jira: true, gitlab: false })).toEqual({ screen: "tasks", focus: { kind: "task", id: "PAY-1" } });
+  });
 });
