@@ -668,6 +668,31 @@ pub struct SprintReport {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub points_field: Option<String>,
+    /// Every issue of the sprint, sub-tasks included (for "Ready for test").
+    #[serde(default)]
+    pub issues: Vec<SprintIssue>,
+}
+
+/// One issue of the active sprint, whoever it is assigned to.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SprintIssue {
+    pub key: String,
+    pub summary: String,
+    /// "Story", "Bug", "Sub-task"...
+    pub issue_type: String,
+    pub subtask: bool,
+    /// Workflow status name, e.g. "Ready for test".
+    pub status: String,
+    pub status_category: StatusCategory,
+    /// Display name of the assignee.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub assignee: Option<String>,
+    /// Assigned to me.
+    pub mine: bool,
+    pub url: String,
 }
 
 /// One sprint issue as the burndown needs it.

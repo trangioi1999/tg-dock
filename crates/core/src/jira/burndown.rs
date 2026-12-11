@@ -8,9 +8,9 @@
 use chrono::{NaiveDate, TimeZone};
 use serde_json::Value;
 
-use crate::models::BurndownIssue;
+use crate::models::{BurndownIssue, SprintIssue};
 
-use super::mapper::{issue_url, parse_jira_time, s};
+use super::mapper::{issue_url, map_status_category, parse_jira_time, s};
 use super::sprint::is_same_user;
 
 /// Fields the sprint issue search must ask for.
@@ -95,9 +95,32 @@ pub fn map_burndown<Tz: TimeZone>(
         .collect()
 }
 
+/// Every raw sprint issue, sub-tasks included, for lists of the whole sprint.
+pub fn map_sprint_issues(issues: &[Value], me: &Value, base_url: &str) -> Vec<SprintIssue> {
+    issues
+        .iter()
+        .filter_map(|raw| {
+            let key = s(raw, &["key"])?.to_string();
+            let f = raw.get("fields")?;
+            Some(SprintIssue {
+                url: issue_url(base_url, &key),
+                summary: s(f, &["summary"]).unwrap_or("").to_string(),
+                issue_type: s(f, &["issuetype", "name"]).unwrap_or("").to_string(),
+                subtask: f.pointer("/issuetype/subtask").and_then(Value::as_bool) == Some(true),
+                status: s(f, &["status", "name"]).unwrap_or("").to_string(),
+                status_category: map_status_category(s(f, &["status", "statusCategory", "key"])),
+                assignee: s(f, &["assignee", "displayName"]).map(str::to_string),
+                mine: is_same_user(f.get("assignee"), me),
+                key,
+            })
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::models::StatusCategory;
     use chrono::FixedOffset;
     use serde_json::json;
 
@@ -156,6 +179,30 @@ mod tests {
         assert_eq!(out[2].added_on, Some(d("2026-12-03")));
         assert_eq!(out[3].done_on, Some(d("2026-12-01")));
         assert_eq!(out[3].url, "https://j/browse/A-6");
+    }
+
+    #[test]
+    fn maps_every_sprint_issue() {
+        let me = json!({"accountId": "me"});
+        let raw = vec![
+            json!({"key": "A-1", "fields": {"summary": "Pay", "status": {"name": "Ready for Test", "statusCategory": {"key": "indeterminate"}},
+                "issuetype": {"name": "Story", "subtask": false}, "assignee": {"accountId": "me", "displayName": "Giỏi"}}}),
+            json!({"key": "A-2", "fields": {"summary": "Sub", "status": {"name": "UAT testing", "statusCategory": {"key": "indeterminate"}},
+                "issuetype": {"name": "Sub-task", "subtask": true}, "assignee": {"accountId": "x", "displayName": "An"}}}),
+            json!({"key": "A-3", "fields": {"summary": "Nobody", "status": {"name": "To Do", "statusCategory": {"key": "new"}},
+                "issuetype": {"name": "Bug", "subtask": false}}}),
+        ];
+        let out = map_sprint_issues(&raw, &me, "https://j");
+        assert_eq!(out.len(), 3);
+        assert!(out[0].mine && !out[0].subtask);
+        assert_eq!(out[0].status, "Ready for Test");
+        assert_eq!(out[0].status_category, StatusCategory::Inprogress);
+        assert_eq!(out[0].issue_type, "Story");
+        assert!(out[1].subtask && !out[1].mine);
+        assert_eq!(out[1].assignee.as_deref(), Some("An"));
+        assert!(out[2].assignee.is_none());
+        assert_eq!(out[2].status_category, StatusCategory::Todo);
+        assert_eq!(out[2].url, "https://j/browse/A-3");
     }
 
     #[test]

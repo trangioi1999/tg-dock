@@ -2,6 +2,7 @@
 import type { BurndownIssue } from "./BurndownIssue";
 import type { SprintDay } from "./SprintDay";
 import type { SprintInfo } from "./SprintInfo";
+import type { SprintIssue } from "./SprintIssue";
 import type { SprintTotals } from "./SprintTotals";
 
 export type SprintReport = { sprint: SprintInfo, hoursPerDay: number, days: Array<SprintDay>, totals: SprintTotals, 
@@ -21,4 +22,8 @@ burndown: Array<BurndownIssue>,
  * Name of the board's story point field ("Story Points"); `None` when the board does not
  * estimate in points.
  */
-pointsField?: string, };
+pointsField?: string, 
+/**
+ * Every issue of the sprint, sub-tasks included (for "Ready for test").
+ */
+issues: Array<SprintIssue>, };

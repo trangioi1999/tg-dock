@@ -371,6 +371,9 @@ async fn loads_active_sprint_and_worklogs() {
     .unwrap()
     .unwrap();
     assert_eq!(report.totals.logged_hours, 8.0);
+    // Every issue of `sprint = 7` is carried, for "Ready for test".
+    let keys: Vec<_> = report.issues.iter().map(|i| i.key.as_str()).collect();
+    assert_eq!(keys, ["PROJ-1"]);
     assert_eq!(*requests.lock().unwrap(), [d("2026-10-18")]);
     assert_eq!(
         report

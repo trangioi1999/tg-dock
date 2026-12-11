@@ -21,7 +21,7 @@ use crate::models::{
 use crate::text::mentions_key;
 
 use super::adf::adf_to_text;
-use super::burndown::{map_burndown, points_field, BURNDOWN_FIELDS};
+use super::burndown::{map_burndown, map_sprint_issues, points_field, BURNDOWN_FIELDS};
 use super::mapper::{issue_url, parse_jira_time, s, to_iso_date};
 use super::JiraClient;
 
@@ -302,6 +302,7 @@ pub fn build_sprint_report<Tz: TimeZone>(input: SprintReportInput<'_, Tz>) -> Sp
         fte_note: input.fte_note,
         burndown: Vec::new(),
         points_field: None,
+        issues: Vec::new(),
     }
 }
 
@@ -359,6 +360,7 @@ where
     let mut sprint_keys: HashSet<String> = HashSet::new();
     let mut fte_note: Option<String> = None;
     let mut burndown = Vec::new();
+    let mut sprint_issues = Vec::new();
     let pushes: Option<Vec<PushInfo>>;
 
     if start <= until {
@@ -408,6 +410,7 @@ where
             client.base_url(),
             points.as_ref().map(|(id, _)| id.as_str()),
         );
+        sprint_issues = map_sprint_issues(&in_sprint, &me, client.base_url());
         sprint_keys.extend(
             in_sprint
                 .iter()
@@ -458,5 +461,6 @@ where
     });
     report.burndown = burndown;
     report.points_field = points.map(|(_, name)| name);
+    report.issues = sprint_issues;
     Ok(Some(report))
 }

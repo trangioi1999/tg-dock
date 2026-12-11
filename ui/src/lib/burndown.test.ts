@@ -12,6 +12,7 @@ const day = (date: string, i: number): SprintDay => {
 };
 const issue = (key: string, extra: Partial<BurndownIssue> = {}): BurndownIssue => ({ key, summary: key, status: "To Do", mine: false, url: "", ...extra });
 const report = (issues: BurndownIssue[]): SprintReport => ({
+  issues: [],
   sprint: { id: 1, name: "S", startDate: "2026-12-05", endDate: "2026-12-11", boardId: 1 },
   hoursPerDay: 8,
   days: DATES.map(day),

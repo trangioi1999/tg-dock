@@ -2,6 +2,7 @@
 
 import type { BoardState } from "../bindings/BoardState";
 import type { Config } from "../bindings/Config";
+import type { StatusCategory } from "../bindings/StatusCategory";
 import type { CrData } from "../bindings/CrData";
 import type { CrMr } from "../bindings/CrMr";
 import type { DeployComponent } from "../bindings/DeployComponent";
@@ -218,6 +219,7 @@ export function sprintReport(): SprintReport {
       shortHours: past.reduce((n, d) => n + d.shortBy, 0),
     },
     burndown: burndownIssues(),
+    issues: sprintIssues(),
     pointsField: "Story Points",
     fteFormula: "Day FTE = tasks met ÷ tasks logged that day. A task is met when it is in the sprint and code mentioning its Jira key was pushed the same day. A work day with no logs counts as 0.",
     fteAvailable: true,
@@ -225,6 +227,32 @@ export function sprintReport(): SprintReport {
 }
 
 /** 18 issues of Sprint 42: done spread over the past days, two added mid-sprint, four of them mine. */
+/** Every issue of the sprint, for "Ready for test" (statuses match config().jira.readyForTestStatuses). */
+function sprintIssues(): SprintReport["issues"] {
+  // [key, summary, type, status, category, assignee, mine]
+  const rows: [string, string, string, string, StatusCategory, string | undefined, boolean][] = [
+    ["PAY-412", "Webhook kết quả hoàn", "Story", "Ready for test", "inprogress", "Lê Minh", false],
+    ["PAY-414", "Kiểm tra số tiền hoàn tối đa", "Story", "UAT testing", "inprogress", "Trần Giỏi", true],
+    ["PAY-419", "Viết test cho webhook", "Sub-task", "Ready for test", "inprogress", "Phạm An", false],
+    ["BB-131", "Job đối soát tồn kho", "Story", "Ready for Test", "inprogress", "Ngô Hà", false],
+    ["PAY-415", "API hoàn tiền một phần", "Story", "In Progress", "inprogress", "Trần Giỏi", true],
+    ["PAY-417", "Retry khi cổng thanh toán lỗi", "Bug", "In Review", "inprogress", "Lê Minh", false],
+    ["BB-145", "Cảnh báo lệch tồn > 5%", "Task", "To Do", "todo", undefined, false],
+    ["PAY-401", "Thiết kế API hoàn tiền", "Story", "Done", "done", "Phạm An", false],
+  ];
+  return rows.map(([key, summary, issueType, status, statusCategory, assignee, mine]) => ({
+    key,
+    summary,
+    issueType,
+    subtask: issueType === "Sub-task",
+    status,
+    statusCategory,
+    assignee,
+    mine,
+    url: `${JIRA}/browse/${key}`,
+  }));
+}
+
 function burndownIssues(): SprintReport["burndown"] {
   // [key, summary, done offset (days from today) or null, added offset or null, estimate h, mine]
   const rows: [string, string, number | null, number | null, number, boolean][] = [
