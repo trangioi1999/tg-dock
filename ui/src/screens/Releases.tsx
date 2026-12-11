@@ -14,6 +14,7 @@ import { EmptyBox, ErrorBox, Skeleton, openExternal, usePersistentState } from "
 import { Icon } from "../components/icons";
 import { Page, Segmented } from "../components/layout";
 import { myEpicKeys, isMine as isMyCr } from "../lib/cr";
+import { scrollToElement } from "../lib/smoothScroll";
 import {
   TODO,
   codeOf,
@@ -345,7 +346,7 @@ function Detail(props: { v: ReleaseVersion; data: ReleaseList; load?: Load<Relea
   // "Show N" in a banner filters the table and brings it into view.
   const show = (id: string) => {
     setGroup(id);
-    requestAnimationFrame(() => issuesRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    requestAnimationFrame(() => issuesRef.current && scrollToElement(issuesRef.current));
   };
   const dateText = v.released
     ? `Released ${dmy(v.releaseDate)}`

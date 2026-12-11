@@ -23,6 +23,7 @@ import { CompIcon } from "../components/CompIcon";
 import { Glyph } from "../components/sprite";
 import { on } from "../events";
 import { clockTime, relativeTime } from "../lib/format";
+import { scrollToElement } from "../lib/smoothScroll";
 import {
   actionLabel,
   aheadOf,
@@ -121,7 +122,10 @@ function DeployBody({ list, branches, branch, onBranch }: { list: DeployComponen
     setFilter("all");
     setFocus(name);
     setExpanded((x) => ({ ...x, [name]: true }));
-    setTimeout(() => document.getElementById(`dep-${name}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 60);
+    setTimeout(() => {
+      const el = document.getElementById(`dep-${name}`);
+      if (el) scrollToElement(el, { block: "center" });
+    }, 60);
   });
 
   const selected = useMemo(() => keepSelectable(list, picked, branch), [list, picked, branch]);
