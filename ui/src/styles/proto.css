@@ -1571,6 +1571,25 @@ html[data-theme="dark"] .burn-tip code { background: rgba(255, 255, 255, 0.06); 
 .fit .home .grid-mid > .mrc > .row:hover { background: rgba(255, 255, 255, 0.9); }
 html[data-theme="dark"] .fit .home .grid-mid > .mrc > .row { background: transparent; }
 
+/* home with only Jira (BA/BU): burndown and today's work on the left, "Waiting on you" down the
+   right. With only GitLab: deploys and my MRs on the left, waiting and the agent on the right. */
+.home.jira-only .grid-mid > .burn { grid-column: 1 / 3; grid-row: 1; }
+.home.jira-only .grid-mid > .twc { grid-column: 1 / 3; grid-row: 2; }
+.home.jira-only .grid-mid > .col > .card:first-child { grid-column: 3; grid-row: 1 / 3; }
+.home.jira-only .grid-mid { grid-template-rows: auto auto; }
+.home.git-only .grid-mid > .depc { grid-column: 1 / 3; grid-row: 1; }
+.home.git-only .grid-mid > .mrc { grid-column: 1 / 3; grid-row: 2; }
+.home.git-only .grid-mid > .col > .card:first-child { grid-column: 3; grid-row: 1; }
+.home.git-only .grid-mid > .col > .agent { grid-column: 3; grid-row: 2; }
+.home.git-only .grid-mid { grid-template-rows: auto auto; }
+.fit .home.jira-only .grid-mid > .burn { grid-column: 1 / 4; }
+.fit .home.jira-only .grid-mid > .twc { grid-column: 1 / 4; }
+.fit .home.jira-only .grid-mid > .col > .card:first-child { grid-column: 4; grid-row: 1 / 3; }
+.fit .home.git-only .grid-mid > .depc { grid-column: 1 / 3; grid-row: 1; }
+.fit .home.git-only .grid-mid > .mrc { grid-column: 1 / 3; grid-row: 2; }
+.fit .home.git-only .grid-mid > .col > .card:first-child { grid-column: 3 / 5; grid-row: 1; }
+.fit .home.git-only .grid-mid > .col > .agent { grid-column: 3 / 5; grid-row: 2; }
+
 /* scrollbars: thin and quiet. The thumb shows while the pointer is over the area that scrolls and
    darkens under the pointer; the track stays transparent so nothing shifts when it appears.
    (Standard scrollbar-* properties would switch these off in Chromium, so they are only a fallback.) */

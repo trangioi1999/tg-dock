@@ -33,7 +33,8 @@ import {
   type CodeInfo,
   type VersionFilter,
 } from "../lib/release";
-import { board, toast } from "../store";
+import { only } from "../lib/access";
+import { board, setup, toast } from "../store";
 
 type Load<T> = { status: "loading" } | { status: "ok"; data: T } | { status: "error"; error: UiError };
 type Who = "all" | "mine";
@@ -128,6 +129,8 @@ export function Releases() {
 }
 
 interface Ctx {
+  /** GitLab is set up: where each issue's code is shows. Jira only (BA/BU): Jira data alone. */
+  git: boolean;
   crs: Map<string, CrItem> | undefined;
   crError: boolean;
   myCr: (c: CrItem) => boolean;
@@ -141,7 +144,8 @@ interface Ctx {
 
 function useCtx(): Ctx {
   const b = board.value;
-  const crData = b?.cr.data ?? undefined;
+  const git = only(setup.value) !== "jira";
+  const crData = git ? (b?.cr.data ?? undefined) : undefined;
   const crs = useMemo(() => (crData ? new Map(crData.items.map((c) => [c.key, c])) : undefined), [crData]);
   const gitlabMe = b?.mr.data?.me;
   const jira = b?.jira.data ?? undefined;
@@ -151,7 +155,7 @@ function useCtx(): Ctx {
     const old = beyondHistory(v, new Date(), days);
     return (i: ReleaseIssue) => codeOf(i, crs, old);
   };
-  return { crs, crError: b?.cr.status === "error" || b?.cr.status === "unconfigured", myCr: (c) => isMyCr(c, gitlabMe, epics), gitlabMe, epics, days, code };
+  return { git, crs, crError: git && (b?.cr.status === "error" || b?.cr.status === "unconfigured"), myCr: (c) => isMyCr(c, gitlabMe, epics), gitlabMe, epics, days, code };
 }
 
 function Body(props: { data: ReleaseList; issues: Record<string, Load<ReleaseIssues>>; who: Who; setWho: (w: Who) => void; loadIssues: (id: string, force?: boolean) => void }) {
@@ -421,24 +425,26 @@ function Detail(props: { v: ReleaseVersion; data: ReleaseList; load?: Load<Relea
         <div class="tiles rel-tiles">
           <Tile label={who === "mine" ? "My CRs" : "Issues"} load={load} value={pool.length} sub={types(pool.map((r) => r.i))} />
           <Tile label="Not done (Jira)" load={load} value={notDone.length} bad sub={pool.length ? (notDone.length ? `${Math.round((notDone.length / pool.length) * 100)}% · before UAT` : "all at UAT or later") : "—"} />
-          <Tile
-            label="Code in release"
-            load={load}
-            value={ctx.crs && known ? `${released}/${known}` : "—"}
-            sub={
-              !ctx.crs
-                ? ctx.crError
-                  ? "GitLab CRs not loaded"
-                  : "loading GitLab…"
-                : mismatch.length
-                  ? <b class="t-warn">{mismatch.length} behind Jira</b>
-                  : unknown
-                    ? `${unknown} older than the ${ctx.days}-day CR history`
-                    : pool.length
-                      ? "matches Jira"
-                      : "—"
-            }
-          />
+          {ctx.git && (
+            <Tile
+              label="Code in release"
+              load={load}
+              value={ctx.crs && known ? `${released}/${known}` : "—"}
+              sub={
+                !ctx.crs
+                  ? ctx.crError
+                    ? "GitLab CRs not loaded"
+                    : "loading GitLab…"
+                  : mismatch.length
+                    ? <b class="t-warn">{mismatch.length} behind Jira</b>
+                    : unknown
+                      ? `${unknown} older than the ${ctx.days}-day CR history`
+                      : pool.length
+                        ? "matches Jira"
+                        : "—"
+              }
+            />
+          )}
         </div>
       </div>
 
@@ -448,7 +454,7 @@ function Detail(props: { v: ReleaseVersion; data: ReleaseList; load?: Load<Relea
         {all && pool.length === 0 && (
           who === "mine" && all.length ? (
             <EmptyBox icon="user" title="None of your CRs are in this release">
-              <span class="time">Yours: the epic is assigned to you, you opened an MR on its cr/ branch, or one of your tasks is under it.</span>
+              <span class="time">{ctx.git ? "Yours: the epic is assigned to you, you opened an MR on its cr/ branch, or one of your tasks is under it." : "Yours: assigned to you in Jira."}</span>
               <button class="btn ghost sm" onClick={() => props.setWho("all")}>
                 Show all {all.length} issues
               </button>
@@ -521,7 +527,7 @@ function Detail(props: { v: ReleaseVersion; data: ReleaseList; load?: Load<Relea
                 <tr>
                   <th>Issue</th>
                   <th>Jira status</th>
-                  <th>Code (GitLab)</th>
+                  {ctx.git && <th>Code (GitLab)</th>}
                   <th>Assignee</th>
                 </tr>
               </thead>
@@ -540,7 +546,7 @@ function Detail(props: { v: ReleaseVersion; data: ReleaseList; load?: Load<Relea
                   return (
                     <tbody key={x.id} class={`g-${groupTone(x.id)}`}>
                       <tr class={`grp ${shut ? "closed" : ""}`}>
-                        <td colSpan={4}>
+                        <td colSpan={ctx.git ? 4 : 3}>
                           <button onClick={() => setClosed({ ...closed, [x.id]: !shut })} aria-expanded={!shut}>
                             <span class="chev">
                               <Icon name="chevronDown" size={14} />
@@ -592,9 +598,11 @@ function Detail(props: { v: ReleaseVersion; data: ReleaseList; load?: Load<Relea
                                 <td>
                                   <span class={`st ${i.statusCategory === "todo" ? "new" : i.statusCategory === "inprogress" ? "prog" : ""}`}>{i.status}</span>
                                 </td>
-                                <td>
-                                  <CodeChip issue={i} code={c} open={!!open[i.key]} onToggle={() => setOpen({ ...open, [i.key]: !open[i.key] })} />
-                                </td>
+                                {ctx.git && (
+                                  <td>
+                                    <CodeChip issue={i} code={c} open={!!open[i.key]} onToggle={() => setOpen({ ...open, [i.key]: !open[i.key] })} />
+                                  </td>
+                                )}
                                 <td>
                                   {i.assignee ? (
                                     <span class={`who ${isMe ? "me" : ""}`}>
@@ -608,7 +616,7 @@ function Detail(props: { v: ReleaseVersion; data: ReleaseList; load?: Load<Relea
                                   )}
                                 </td>
                               </tr>
-                              {open[i.key] && <RepoRow issue={i} code={c} />}
+                              {ctx.git && open[i.key] && <RepoRow issue={i} code={c} />}
                             </Fragment>
                           );
                         })}
@@ -616,31 +624,33 @@ function Detail(props: { v: ReleaseVersion; data: ReleaseList; load?: Load<Relea
                   );
                 })}
             </table>
-            <div class="rel-legend">
-              <span>
-                <i class="c-released" />
-                Merged into release
-              </span>
-              <span>
-                <i class="c-relopen" />
-                MR into release open
-              </span>
-              <span>
-                <i class="c-develop" />
-                In develop
-              </span>
-              <span>
-                <i class="c-building" />
-                Building on cr/
-              </span>
-              <span>
-                <i class="c-none" />
-                No cr/ branch
-              </span>
-              <span class="t-warn">
-                <Icon name="warning" size={12} /> Mismatch: UAT+ on Jira, code not in release
-              </span>
-            </div>
+            {ctx.git && (
+              <div class="rel-legend">
+                <span>
+                  <i class="c-released" />
+                  Merged into release
+                </span>
+                <span>
+                  <i class="c-relopen" />
+                  MR into release open
+                </span>
+                <span>
+                  <i class="c-develop" />
+                  In develop
+                </span>
+                <span>
+                  <i class="c-building" />
+                  Building on cr/
+                </span>
+                <span>
+                  <i class="c-none" />
+                  No cr/ branch
+                </span>
+                <span class="t-warn">
+                  <Icon name="warning" size={12} /> Mismatch: UAT+ on Jira, code not in release
+                </span>
+              </div>
+            )}
           </>
         )}
       </div>

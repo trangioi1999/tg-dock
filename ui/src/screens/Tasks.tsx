@@ -22,14 +22,15 @@ import { childrenOf, statusHint, transitionFor, type StatusHint } from "../lib/t
 import { asksForTimeSpent, between, breaksAcross, endTime, formatDuration, jiraStarted, nextStart, parseDuration, restOfDay, workStart, worklogNotOnScreen } from "../lib/worklog";
 import { ancestorsOf, buildRows, myLogs, progressOf, tabCounts, timeOf, typeLabel, type Row, type TaskTab, type TaskView } from "../lib/taskTree";
 import { readyForTest } from "../lib/readyForTest";
-import { board, navigate, refresh, settings, toast } from "../store";
+import { only, sourceAllowed } from "../lib/access";
+import { board, navigate, refresh, settings, setup, toast } from "../store";
 
 const SOURCES: SourceId[] = ["jira", "gitlab", "sprint"];
 const TONE_PILL: Record<GitTone, string> = { ok: "green", run: "blue", warn: "amber", err: "red", none: "grey" };
 const CAT_PILL = { todo: "grey", inprogress: "blue", done: "green", unknown: "grey" } as const;
 
 function reload(sources: SourceId[] = SOURCES) {
-  refresh(sources).catch((e) => toast(asUiError(e).message, "error"));
+  refresh(sources.filter((x) => sourceAllowed(x, setup.value))).catch((e) => toast(asUiError(e).message, "error"));
 }
 
 const Chev = ({ size = 14, class: cls }: { size?: number; class?: string }) => (
@@ -68,6 +69,8 @@ export function Tasks() {
   const report = b?.sprint.data ?? null;
   const statuses = settings.value?.config.jira.readyForTestStatuses ?? [];
   const ready = report ? readyForTest(report.issues, statuses) : undefined;
+  // Jira only (BA/BU): no branches, MRs, FTE or IDE.
+  const hasGit = only(setup.value) !== "jira";
 
   const sub = [
     report ? `${report.sprint.name}, ${report.totals.remainingWorkDays} working days left` : undefined,
@@ -80,7 +83,7 @@ export function Tasks() {
     <Page
       pane
       title="Tasks"
-      sub={sub || "Jira tasks with their branches and MRs"}
+      sub={sub || (hasGit ? "Jira tasks with their branches and MRs" : "Jira tasks")}
       right={
         <Tabs<Tab>
           label="Task groups"
@@ -101,7 +104,7 @@ export function Tasks() {
         </SourceView>
       ) : (
         <SourceView state={b?.jira} title="Jira tasks" tokenTab="jira" onRetry={() => reload(["jira"])}>
-          {(data: JiraData) => <TasksBody data={data} tab={tab} selected={selected} onSelect={setSelected} report={report} gitlab={b?.gitlab.data} gitlabStatus={b?.gitlab.status} />}
+          {(data: JiraData) => <TasksBody data={data} tab={tab} selected={selected} onSelect={setSelected} report={report} hasGit={hasGit} gitlab={hasGit ? b?.gitlab.data : undefined} gitlabStatus={hasGit ? b?.gitlab.status : undefined} />}
         </SourceView>
       )}
     </Page>
@@ -114,6 +117,7 @@ function TasksBody(props: {
   selected: string | null;
   onSelect: (key: string | null) => void;
   report: SprintReport | null;
+  hasGit: boolean;
   gitlab?: GitLabData;
   gitlabStatus?: string;
 }) {
@@ -207,7 +211,7 @@ function TasksBody(props: {
         </div>
       </div>
       {selectedTask ? (
-        <TaskDetail key={selectedTask.key} task={selectedTask} data={data} gitlab={gitlab} gitlabStatus={props.gitlabStatus} report={props.report} onSelect={props.onSelect} />
+        <TaskDetail key={selectedTask.key} task={selectedTask} data={data} hasGit={props.hasGit} gitlab={gitlab} gitlabStatus={props.gitlabStatus} report={props.report} onSelect={props.onSelect} />
       ) : (
         <div class="card">
           <EmptyBox icon="list" title="Pick a task to see it here" />
@@ -369,7 +373,7 @@ function ReadyList({ report, statuses }: { report: SprintReport | null; statuses
 
 // ---------- detail ----------
 
-function TaskDetail(props: { task: TaskItem; data: JiraData; gitlab?: GitLabData; gitlabStatus?: string; report: SprintReport | null; onSelect: (k: string) => void }) {
+function TaskDetail(props: { task: TaskItem; data: JiraData; hasGit: boolean; gitlab?: GitLabData; gitlabStatus?: string; report: SprintReport | null; onSelect: (k: string) => void }) {
   const { task, data, gitlab, report } = props;
   const ancestors = ancestorsOf(task, data);
   const due = dueInfo(task, todayKey());
@@ -436,11 +440,11 @@ function TaskDetail(props: { task: TaskItem; data: JiraData; gitlab?: GitLabData
           )}
         </div>
         <MyLogs report={report} taskKey={task.key} />
-        <FteToday report={report} gitlab={gitlab} taskKey={task.key} />
+        {props.hasGit && <FteToday report={report} gitlab={gitlab} taskKey={task.key} />}
       </div>
 
       {logging && <LogWorkDialog key={logging.move ?? ""} task={task} report={report} initialMove={logging.move} needsTime={!!logging.move} onClose={() => setLogging(null)} />}
-      {gitlab && git ? (
+      {!props.hasGit ? null : gitlab && git ? (
         <MergeFlow task={task} git={git} gitlab={gitlab} />
       ) : (
         <p class="muted">{props.gitlabStatus === "unconfigured" ? "Connect GitLab to see the branch, MR and merge flow for this task." : "Waiting for GitLab…"}</p>
