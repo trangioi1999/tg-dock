@@ -7,7 +7,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tg_dock_core::board::{BoardDeps, BoardEvent, BoardService};
-use tg_dock_core::config::{validate_patch, Config, ConfigStore};
+use tg_dock_core::config::{setup_flags, validate_patch, Config, ConfigStore, SetupFlags};
 use tg_dock_core::http::{Log, Transport};
 use tg_dock_core::logfile::LogFile;
 use tg_dock_core::models::{BatchTagPlan, JobPlan, SourceId, TagPlan};
@@ -32,6 +32,8 @@ pub struct TokenFlags {
 pub struct SettingsView {
     pub config: Config,
     pub has_token: TokenFlags,
+    /// Jira / GitLab set up (URL and token): which screens show.
+    pub setup: SetupFlags,
     pub config_path: String,
     pub log_path: String,
 }
@@ -73,6 +75,8 @@ pub struct AppState {
 pub fn sources_for_key(key: &str) -> &'static [SourceId] {
     use SourceId::*;
     match key.split('.').next().unwrap_or("") {
+        // The UI filters the sprint's issues itself: nothing to reload.
+        "jira" if key == "jira.readyForTestStatuses" => &[],
         "jira" => &[Jira, Sprint, Cr],
         "gitlab" if key == "gitlab.crHistoryDays" => &[Cr],
         "gitlab" => &[Gitlab, Mr, Linearb, Deploy, Sprint, Cr],
@@ -141,12 +145,15 @@ impl AppState {
     }
 
     pub fn settings_view(&self) -> SettingsView {
+        let config = self.config();
+        let (jira, gitlab) = (
+            self.has_token(TokenKind::Jira),
+            self.has_token(TokenKind::Gitlab),
+        );
         SettingsView {
-            config: self.config(),
-            has_token: TokenFlags {
-                jira: self.has_token(TokenKind::Jira),
-                gitlab: self.has_token(TokenKind::Gitlab),
-            },
+            setup: setup_flags(&config, jira, gitlab),
+            config,
+            has_token: TokenFlags { jira, gitlab },
             config_path: self.paths.config_file.display().to_string(),
             log_path: self.paths.log_file.display().to_string(),
         }
@@ -225,5 +232,19 @@ impl AppState {
             .into_iter()
             .filter(|u| !u.is_empty())
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ready_for_test_statuses_reload_nothing() {
+        assert!(sources_for_key("jira.readyForTestStatuses").is_empty());
+        assert_eq!(
+            sources_for_key("jira.jql"),
+            &[SourceId::Jira, SourceId::Sprint, SourceId::Cr]
+        );
     }
 }

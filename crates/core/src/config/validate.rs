@@ -32,6 +32,7 @@ pub const PATCH_KEYS: &[&str] = &[
     "jira.email",
     "jira.jql",
     "jira.maxResults",
+    "jira.readyForTestStatuses",
     "gitlab.baseUrl",
     "gitlab.groupIds",
     "gitlab.projectIds",
@@ -121,6 +122,22 @@ pub(crate) fn unique<I: IntoIterator<Item = String>>(items: I) -> Vec<String> {
             out.push(item);
         }
     }
+    out
+}
+
+/// At most this many "Ready for test" statuses.
+pub const MAX_STATUSES: usize = 20;
+
+/// Jira status names: trimmed, no blanks, no duplicates ignoring case (the first spelling stays),
+/// at most [`MAX_STATUSES`]; `[]` when not an array.
+pub(crate) fn clean_statuses(v: &Value) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for s in clean_list(v) {
+        if !out.iter().any(|x| x.to_lowercase() == s.to_lowercase()) {
+            out.push(s);
+        }
+    }
+    out.truncate(MAX_STATUSES);
     out
 }
 
@@ -304,6 +321,10 @@ fn check(key: &str, v: &Value) -> Checked {
             .filter(|n| (1.0..=1000.0).contains(n))
             .map(|n| json!(n as u64))
             .ok_or("Số task tối đa phải từ 1 đến 1000."),
+        "jira.readyForTestStatuses" => match v.as_array() {
+            Some(items) if items.iter().all(Value::is_string) => Ok(json!(clean_statuses(v))),
+            _ => Err("Danh sách trạng thái không hợp lệ."),
+        },
         "gitlab.crHistoryDays" => integer(v)
             .filter(|n| (7.0..=365.0).contains(n))
             .map(|n| json!(n as u64))

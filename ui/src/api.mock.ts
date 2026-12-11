@@ -151,7 +151,7 @@ export function createMock(options: MockOptions = {}): Handler {
     board_get: () => state,
     board_ensure: async ({ sources }) => (await load(sources, false), state),
     board_refresh: async ({ sources }) => (await load(sources, true), state),
-    settings_get: () => ({ config, hasToken: { ...tokens }, configPath: "~/Library/Application Support/dev.tgdock.app/config.json", logPath: "~/Library/Logs/dev.tgdock.app/tg-dock.log" }),
+    settings_get: () => ({ config, hasToken: { ...tokens }, setup: { jira: tokens.jira && !!config.jira.baseUrl, gitlab: tokens.gitlab }, configPath: "~/Library/Application Support/dev.tgdock.app/config.json", logPath: "~/Library/Logs/dev.tgdock.app/tg-dock.log" }),
     settings_patch: ({ patch }) => {
       const fieldErrors: Record<string, string> = {};
       for (const [k, v] of Object.entries(patch)) {

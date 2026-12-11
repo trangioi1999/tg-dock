@@ -588,3 +588,49 @@ fn cr_history_days_defaults_to_three_months_and_is_clamped() {
     let c = Config::from_value(&serde_json::json!({"gitlab": {"crHistoryDays": 30}}));
     assert_eq!(c.gitlab.cr_history_days, 30);
 }
+
+// --- setup flags and Ready for test statuses ---
+
+#[test]
+fn setup_needs_a_valid_url_and_a_token() {
+    let mut c = Config::default();
+    c.jira.base_url = "https://x.atlassian.net".into();
+    assert_eq!(
+        setup_flags(&c, true, false),
+        SetupFlags {
+            jira: true,
+            gitlab: false
+        }
+    );
+    assert!(!setup_flags(&c, false, false).jira);
+    c.jira.base_url = String::new();
+    assert!(!setup_flags(&c, true, false).jira);
+    // The GitLab URL always has a default: only the token decides (a team's file has none).
+    assert!(setup_flags(&c, false, true).gitlab);
+    assert!(!setup_flags(&c, false, false).gitlab);
+}
+
+#[test]
+fn ready_for_test_statuses_are_cleaned() {
+    let r = validate_patch(
+        &json!({"jira.readyForTestStatuses": [" Ready for test ", "UAT testing", "", "ready for test"]}),
+    );
+    assert!(r.errors.is_empty(), "{:?}", r.errors);
+    assert_eq!(
+        r.values["jira.readyForTestStatuses"],
+        json!(["Ready for test", "UAT testing"])
+    );
+    assert!(!validate_patch(&json!({"jira.readyForTestStatuses": "x"}))
+        .errors
+        .is_empty());
+    assert!(Config::from_value(&json!({}))
+        .jira
+        .ready_for_test_statuses
+        .is_empty());
+    assert_eq!(
+        Config::from_value(&json!({"jira": {"readyForTestStatuses": ["QA", " qa ", "UAT"]}}))
+            .jira
+            .ready_for_test_statuses,
+        ["QA", "UAT"]
+    );
+}
