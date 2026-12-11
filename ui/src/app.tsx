@@ -12,6 +12,7 @@ import { effectiveScale, roomy } from "./scale";
 import { on } from "./events";
 import { Placeholder } from "./screens/Placeholder";
 import { installShortcuts } from "./shortcuts";
+import { installSmoothWheel } from "./lib/smoothScroll";
 import { applySourceChange, board, ensure, loadBoard, loadSettings, navigate, paletteOpen, refresh, resolvedTheme, reviewRuns, screen, settings, sourcesOf, toast, type Screen } from "./store";
 import { signal } from "@preact/signals";
 import { useState } from "preact/hooks";
@@ -44,6 +45,7 @@ async function start() {
 export function App() {
   useEffect(() => {
     const off = installShortcuts();
+    const offWheel = installSmoothWheel();
     let unlisten: (() => void) | undefined;
     void on("board://state", applySourceChange).then((u) => (unlisten = u));
     void on("app://navigate", (p) => {
@@ -65,7 +67,7 @@ export function App() {
       .catch(() => undefined);
     void start();
     document.documentElement.classList.toggle("platform-macos", /Mac/.test(navigator.platform) && isTauri());
-    return () => (off(), unlisten?.());
+    return () => (off(), offWheel(), unlisten?.());
   }, []);
 
   // Theme on <html>.

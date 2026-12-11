@@ -20,6 +20,7 @@ import { Glyph } from "../components/sprite";
 import { relativeTime } from "../lib/format";
 import { approvalText, fileDiff, filePath, isOpen, jiraKeyOf, projectOf, stateOf, viewedKey, waitingFor, type MrTab } from "../lib/mr";
 import { threadKind } from "../lib/review";
+import { scrollToElement } from "../lib/smoothScroll";
 import { board, navigate, refresh, toast } from "../store";
 
 const WAIT_PILL = { warn: "amber", ok: "green", "": "grey" } as const;
@@ -471,7 +472,10 @@ function MrDetailPane({ mr: listed, tab, me }: { mr: MergeRequestItem; tab: MrTa
             {detail && detail.commits.length > 0 && (
               <>
                 {mr.changes ? " · " : ""}
-                <button class="link-btn" title="Show the commits" onClick={() => document.getElementById(`commits-${mr.projectId}-${mr.iid}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+                <button class="link-btn" title="Show the commits" onClick={() => {
+                    const el = document.getElementById(`commits-${mr.projectId}-${mr.iid}`);
+                    if (el) scrollToElement(el);
+                  }}>
                   {commitCount(detail)}
                 </button>
               </>

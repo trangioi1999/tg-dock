@@ -6,6 +6,7 @@ import type { ComponentChildren } from "preact";
 import { Fragment } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { DiffFile, DiffLine } from "../lib/diff";
+import { scrollToElement } from "../lib/smoothScroll";
 import { Markdown } from "./Markdown";
 
 export interface TreeFile {
@@ -219,7 +220,7 @@ export function FileTree(props: {
     setTimeout(() => {
       const el = document.querySelector<HTMLElement>(`[data-cid="${CSS.escape(j.id)}"]`) ?? document.querySelector<HTMLElement>(`[data-fpath="${CSS.escape(j.path)}"]`);
       if (!el) return;
-      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      scrollToElement(el, { block: "center" });
       el.classList.add("flash");
       setTimeout(() => el.classList.remove("flash"), 1400);
     }, 60);
