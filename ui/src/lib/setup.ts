@@ -185,3 +185,25 @@ export function defaultComponentPicks(rows: RepoComponentRow[]): Set<string> {
 export function prefixLabel(prefix: string): string {
   return prefix ? `${prefix}1.2.3` : "1.2.3 (no prefix)";
 }
+
+// --- first-run flow by the tools you use ---
+
+export type StepId = "uses" | "repos" | "gitlab" | "jira" | "deploy" | "agent" | "ready";
+export type Uses = "jira" | "gitlab" | "both";
+
+/** The first-run steps for the tools you use: Jira only (BA/BU) skips repos, GitLab, deploy and agent. */
+export function flowFor(uses: Uses): StepId[] {
+  if (uses === "jira") return ["uses", "jira", "ready"];
+  if (uses === "gitlab") return ["uses", "repos", "gitlab", "deploy", "agent", "ready"];
+  return ["uses", "repos", "gitlab", "jira", "deploy", "agent", "ready"];
+}
+
+/** After importing a team config (everything but tokens): the first token step still missing its
+ * token, else the step right after the flow's last token step. */
+export function afterImport(uses: Uses, hasToken: { jira: boolean; gitlab: boolean }): StepId {
+  const flow = flowFor(uses);
+  const tokenSteps = flow.filter((s): s is "jira" | "gitlab" => s === "jira" || s === "gitlab");
+  const missing = tokenSteps.find((s) => !hasToken[s]);
+  if (missing) return missing;
+  return flow[flow.indexOf(tokenSteps[tokenSteps.length - 1]) + 1] ?? "ready";
+}

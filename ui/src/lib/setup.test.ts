@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RepoCandidate } from "../bindings/RepoCandidate";
-import { componentRows, defaultComponentPicks, defaultPicks, mergeFound, nameFromPrefix, prefixLabel, remoteHost, sharedPrefix, suggestGitlab, uniqueProjects } from "./setup";
+import { afterImport, componentRows, flowFor, defaultComponentPicks, defaultPicks, mergeFound, nameFromPrefix, prefixLabel, remoteHost, sharedPrefix, suggestGitlab, uniqueProjects } from "./setup";
 
 const repo = (path: string, remote: string | undefined, project: string | undefined, known = false): RepoCandidate => ({ path, remote, project, known });
 
@@ -117,5 +117,20 @@ describe("one repo, several tag prefixes", () => {
     const guess = { project: "bb/payment-service", prefixes: [f("payment-v", "payment-v0.2.0", 3), f("refund-v", "refund-v1.0.0", 1)] };
     const rows = componentRows(["bb/payment-service"], [other], [guess]);
     expect(rows.map((r) => r.component.name)).toEqual(["payment-service", "refund"]);
+  });
+});
+
+describe("first-run flow by the tools you use", () => {
+  it("walks only the steps of the chosen tools", () => {
+    expect(flowFor("both")).toEqual(["uses", "repos", "gitlab", "jira", "deploy", "agent", "ready"]);
+    expect(flowFor("jira")).toEqual(["uses", "jira", "ready"]);
+    expect(flowFor("gitlab")).toEqual(["uses", "repos", "gitlab", "deploy", "agent", "ready"]);
+  });
+  it("after importing a team config, goes to the first token still missing", () => {
+    expect(afterImport("both", { jira: false, gitlab: false })).toBe("gitlab");
+    expect(afterImport("jira", { jira: false, gitlab: false })).toBe("jira");
+    expect(afterImport("both", { jira: false, gitlab: true })).toBe("jira");
+    expect(afterImport("gitlab", { jira: false, gitlab: true })).toBe("deploy");
+    expect(afterImport("jira", { jira: true, gitlab: false })).toBe("ready");
   });
 });
