@@ -144,11 +144,11 @@ function UserMenu({ onClose }: { onClose: () => void }) {
       <button class="um" role="menuitem" onClick={go(toggleTheme)}>
         Switch light or dark
       </button>
-      {(settings.value?.hasToken.jira || settings.value?.hasToken.gitlab) && (
+      {signedIn().length > 0 && (
         <>
           <div class="um-sep" role="separator" />
           <button class="um" role="menuitem" style={{ color: "#b42318" }} onClick={go(() => (signOutAsk.value = true))}>
-            Sign out of Jira and GitLab
+            Sign out of {signedIn().join(" and ")}
           </button>
         </>
       )}
@@ -158,26 +158,34 @@ function UserMenu({ onClose }: { onClose: () => void }) {
 
 const signOutAsk = signal(false);
 
-/** Removes both tokens from the keychain; the config (URLs, repos, components) stays. */
+/** The tools with a token saved: what "Sign out" removes. */
+function signedIn(): string[] {
+  const has = settings.value?.hasToken;
+  return [has?.jira && "Jira", has?.gitlab && "GitLab", has?.github && "GitHub"].filter((x): x is string => !!x);
+}
+
+/** Removes every saved token from the keychain; the config (URLs, repos, components) stays. */
 function SignOutConfirm() {
   const close = () => (signOutAsk.value = false);
+  const names = signedIn().join(" and ") || "your tools";
   const signOut = async () => {
     close();
     try {
       const has = settings.value?.hasToken;
       if (has?.jira) await api.tokenClear("jira");
       if (has?.gitlab) await api.tokenClear("gitlab");
+      if (has?.github) await api.tokenClear("github");
       await loadSettings();
       await refresh(["jira", "gitlab", "mr", "linearb", "sprint", "deploy", "cr"]);
-      toast("Signed out of Jira and GitLab", "ok");
+      toast(`Signed out of ${names}`, "ok");
     } catch (e) {
       toast(asUiError(e).message, "error");
     }
   };
   return (
     <ConfirmDialog
-      title="Sign out of Jira and GitLab?"
-      body="Both tokens are removed from the keychain. Your URLs, repos and deploy components stay; paste the tokens again in Settings to reconnect."
+      title={`Sign out of ${names}?`}
+      body="Every token is removed from the keychain. Your URLs, repos and deploy components stay; paste the tokens again in Settings to reconnect."
       action="Sign out"
       danger
       onConfirm={() => void signOut()}

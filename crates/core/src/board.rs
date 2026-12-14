@@ -14,8 +14,13 @@ use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 use ts_rs::TS;
 
-use crate::config::{deploy_missing, gitlab_missing, jira_missing, sprint_missing, Config};
+use crate::config::{
+    deploy_missing, git_host_missing, github_missing, gitlab_missing, jira_missing, sprint_missing,
+    Config, GitHost,
+};
 use crate::cr::{load_crs, CrData, CrLoadOptions};
+use crate::github::pr::load_pull_requests;
+use crate::github::GitHubClient;
 use crate::gitlab::dashboard::{load_dashboard, LinkOptions};
 use crate::gitlab::deploy::load_deploy_with_progress;
 use crate::gitlab::linearb::load_linearb;
@@ -27,8 +32,8 @@ use crate::jira::sprint::{load_sprint_report, SprintLoadOptions};
 use crate::jira::tasks::load_jira_data;
 use crate::jira::JiraClient;
 use crate::models::{
-    DeployData, GitLabData, JiraData, LinearbData, MergeRequestLists, MissingItem, PushInfo,
-    SourceId, SourceState, SourceStatus, SprintReport, UiError,
+    DeployData, GitLabData, JiraData, LinearbData, MergeRequestLists, MissingAction, MissingItem,
+    MissingItemId, PushInfo, SourceId, SourceState, SourceStatus, SprintReport, UiError,
 };
 
 pub const ALL_SOURCES: [SourceId; 7] = [
@@ -111,6 +116,7 @@ pub enum BoardEvent {
 pub enum ConnectionTarget {
     Jira,
     Gitlab,
+    Github,
     Board,
 }
 
@@ -382,8 +388,23 @@ impl BoardService {
         match source {
             SourceId::Jira => jira_missing(config, self.has_token(TokenKind::Jira)),
             SourceId::Sprint => sprint_missing(config, self.has_token(TokenKind::Jira)),
+            SourceId::Mr => git_host_missing(
+                config,
+                self.has_token(TokenKind::Gitlab),
+                self.has_token(TokenKind::Github),
+            ),
+            // GitLab-only sources stay off while the git host is GitHub.
+            SourceId::Gitlab | SourceId::Linearb | SourceId::Cr | SourceId::Deploy
+                if config.git_host == GitHost::Github =>
+            {
+                vec![MissingItem {
+                    id: MissingItemId::GitlabBaseUrl,
+                    label: "GitLab (git host đang là GitHub)".to_string(),
+                    action: MissingAction::OpenSettings,
+                }]
+            }
             // The LinearB bot always has a name (config falls back to the default).
-            SourceId::Gitlab | SourceId::Mr | SourceId::Linearb | SourceId::Cr => {
+            SourceId::Gitlab | SourceId::Linearb | SourceId::Cr => {
                 gitlab_missing(config, self.has_token(TokenKind::Gitlab))
             }
             SourceId::Deploy => deploy_missing(config, self.has_token(TokenKind::Gitlab)),
@@ -523,6 +544,21 @@ impl BoardService {
         GitLabClient::new(self.http(), &config.gitlab.base_url, &token)
     }
 
+    pub fn github_client(&self, config: &Config) -> GitHubClient {
+        let token = (self.deps.token)(TokenKind::Github).unwrap_or_default();
+        GitHubClient::new(self.http(), &config.github.base_url, &token)
+    }
+
+    /// A GitHub client for write actions; an error when GitHub is not configured.
+    pub fn github_for_actions(&self) -> Result<GitHubClient, UiError> {
+        let config = self.config();
+        let missing = github_missing(&config, self.has_token(TokenKind::Github));
+        if !missing.is_empty() {
+            return Err(not_configured("GitHub", &missing));
+        }
+        Ok(self.github_client(&config))
+    }
+
     /// A GitLab client for write actions; an error when GitLab is not configured.
     pub fn gitlab_for_actions(&self) -> Result<GitLabClient, UiError> {
         let config = self.config();
@@ -580,6 +616,16 @@ impl BoardService {
                     load_dashboard(&client, &options, cancel, Some(&prefixed)).await?,
                 ))
             }
+            SourceId::Mr if config.git_host == GitHost::Github => Ok(SourceData::Mr(
+                load_pull_requests(
+                    &self.github_client(config),
+                    &config.github.repos,
+                    config.github.include_drafts,
+                    cancel,
+                    Some(&prefixed),
+                )
+                .await?,
+            )),
             SourceId::Mr => Ok(SourceData::Mr(
                 load_merge_requests(&self.gitlab_client(config), cancel, Some(&prefixed)).await?,
             )),
@@ -622,9 +668,9 @@ impl BoardService {
             SourceId::Sprint => {
                 let client = self.jira_client(config);
                 // FTE needs my GitLab pushes; without GitLab the sprint still shows hours.
-                let gitlab = gitlab_missing(config, self.has_token(TokenKind::Gitlab))
-                    .is_empty()
-                    .then(|| self.gitlab_client(config));
+                let gitlab = (config.git_host == GitHost::Gitlab
+                    && gitlab_missing(config, self.has_token(TokenKind::Gitlab)).is_empty())
+                .then(|| self.gitlab_client(config));
                 let pushes = gitlab.as_ref().map(|g| {
                     move |after: NaiveDate| -> BoxFuture<'_, Result<Vec<PushInfo>, RequestError>> {
                         Box::pin(async move {
@@ -656,7 +702,12 @@ impl BoardService {
         let config = self.config();
         let cancel = CancellationToken::new();
         let jira_gaps = jira_missing(&config, self.has_token(TokenKind::Jira));
-        let gitlab_gaps = gitlab_missing(&config, self.has_token(TokenKind::Gitlab));
+        let github_host = config.git_host == GitHost::Github;
+        let gitlab_gaps = git_host_missing(
+            &config,
+            self.has_token(TokenKind::Gitlab),
+            self.has_token(TokenKind::Github),
+        );
         let board_gaps = if config.sprint.board_id.is_none() {
             sprint_missing(&config, true)
         } else {
@@ -664,6 +715,7 @@ impl BoardService {
         };
         let jira = self.jira_client(&config);
         let gitlab = self.gitlab_client(&config);
+        let github = self.github_client(&config);
         let timeout = self.deps.timeout;
         let board_id = config.sprint.board_id.unwrap_or_default();
         let (a, b, c) = tokio::join!(
@@ -687,13 +739,21 @@ impl BoardService {
             ),
             check(
                 timeout,
-                ConnectionTarget::Gitlab,
+                if github_host {
+                    ConnectionTarget::Github
+                } else {
+                    ConnectionTarget::Gitlab
+                },
                 gitlab_gaps,
                 Box::pin(async {
-                    let me = gitlab.current_user(&cancel).await?;
+                    let (me, key) = if github_host {
+                        (github.current_user(&cancel).await?, "login")
+                    } else {
+                        (gitlab.current_user(&cancel).await?, "username")
+                    };
                     Ok(format!(
                         "Kết nối được, đăng nhập là @{}.",
-                        me.get("username").and_then(|n| n.as_str()).unwrap_or("?")
+                        me.get(key).and_then(|n| n.as_str()).unwrap_or("?")
                     ))
                 })
             ),
@@ -752,10 +812,10 @@ async fn check(
                 false,
                 to_ui_error(
                     &e,
-                    if target == ConnectionTarget::Gitlab {
-                        "GitLab"
-                    } else {
-                        "Jira"
+                    match target {
+                        ConnectionTarget::Gitlab => "GitLab",
+                        ConnectionTarget::Github => "GitHub",
+                        _ => "Jira",
                     },
                     timeout,
                 )

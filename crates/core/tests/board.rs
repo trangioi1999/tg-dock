@@ -97,6 +97,7 @@ fn setup_with(
         token: Arc::new(move |k| match k {
             TokenKind::Jira => jira_token.clone(),
             TokenKind::Gitlab => gitlab_token.clone(),
+            TokenKind::Github => None,
         }),
         transport: transport.clone(),
         log: Arc::new(|_: &str| {}),

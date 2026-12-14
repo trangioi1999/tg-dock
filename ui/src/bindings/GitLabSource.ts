@@ -3,4 +3,4 @@
 /**
  * Literal `"gitlab"` tag on GitLab items.
  */
-export type GitLabSource = "gitlab";
+export type GitLabSource = "gitlab" | "github";

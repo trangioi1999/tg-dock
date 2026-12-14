@@ -5,6 +5,7 @@ import { useMemo, useState } from "preact/hooks";
 import { filterPalette, type PaletteItem } from "../lib/palette";
 import { shortcut } from "../lib/keys";
 import { board, navigate, paletteOpen, refresh, screen, setup, sourcesOf } from "../store";
+import { hostWords } from "../lib/mr";
 import { openExternal, useAutoFocus } from "./common";
 import { toggleTheme, visibleNav } from "./layout";
 import { screenAllowed } from "../lib/access";
@@ -47,7 +48,7 @@ function buildItems(): { items: PaletteItem[]; run: Map<string, () => void>; gly
     const id = `mr:${m.projectId}:${m.iid}`;
     if (seen.has(id)) continue;
     seen.add(id);
-    add({ id, group: "Merge requests", code: `!${m.iid}`, title: m.title, hint: m.author?.name ?? m.reference }, () => {
+    add({ id, group: "Merge requests", code: hostWords(m.source).ref(m.iid), title: m.title, hint: m.author?.name ?? m.reference }, () => {
       if (b?.mr.data) {
         navigate("mr");
         focusItem("mr", `${m.projectId}:${m.iid}`);

@@ -46,6 +46,8 @@ pub enum GitLabSource {
     #[default]
     #[serde(rename = "gitlab")]
     Gitlab,
+    #[serde(rename = "github")]
+    Github,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
@@ -756,6 +758,10 @@ pub enum MissingItemId {
     GitlabBaseUrl,
     #[serde(rename = "gitlab.token")]
     GitlabToken,
+    #[serde(rename = "github.baseUrl")]
+    GithubBaseUrl,
+    #[serde(rename = "github.token")]
+    GithubToken,
     #[serde(rename = "sprint.boardId")]
     SprintBoardId,
     #[serde(rename = "deploy.components")]
@@ -770,6 +776,8 @@ impl MissingItemId {
             MissingItemId::JiraToken => "jira.token",
             MissingItemId::GitlabBaseUrl => "gitlab.baseUrl",
             MissingItemId::GitlabToken => "gitlab.token",
+            MissingItemId::GithubBaseUrl => "github.baseUrl",
+            MissingItemId::GithubToken => "github.token",
             MissingItemId::SprintBoardId => "sprint.boardId",
             MissingItemId::DeployComponents => "deploy.components",
         }
@@ -790,6 +798,7 @@ pub enum MissingAction {
     OpenSettings,
     SetJiraToken,
     SetGitLabToken,
+    SetGitHubToken,
 }
 
 /// A required setting or token that is not set yet.

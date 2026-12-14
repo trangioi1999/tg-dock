@@ -98,7 +98,7 @@ fn settings_view_has_no_token_and_links_are_limited() {
         .unwrap();
     let json = serde_json::to_string(&state.settings_view()).unwrap();
     assert!(!json.contains("glpat-secret-1"));
-    assert!(json.contains("\"hasToken\":{\"jira\":false,\"gitlab\":true}"));
+    assert!(json.contains("\"hasToken\":{\"jira\":false,\"gitlab\":true,\"github\":false}"));
     assert_eq!(state.allowed_url_bases(), vec!["https://gitlab.com"]);
     assert!(tg_dock_core::url_policy::is_allowed_external_url(
         "https://gitlab.com/g/p/-/merge_requests/1",

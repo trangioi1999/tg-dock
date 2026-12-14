@@ -20,6 +20,8 @@ static BRANCH_NAME: LazyLock<Regex> = LazyLock::new(|| re(r"^[A-Za-z0-9_./-]{1,2
 static GROUP_PATH: LazyLock<Regex> = LazyLock::new(|| re(r"^[A-Za-z0-9_./-]+$"));
 static ICON_NAME: LazyLock<Regex> = LazyLock::new(|| re(r"^[A-Za-z0-9_-]{1,32}$"));
 static HEX_COLOR: LazyLock<Regex> = LazyLock::new(|| re(r"^#[0-9A-Fa-f]{6}$"));
+static REPO_NAME: LazyLock<Regex> =
+    LazyLock::new(|| re(r"^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$"));
 static USERNAME: LazyLock<Regex> = LazyLock::new(|| re(r"^[A-Za-z0-9_.-]{1,255}$"));
 static MODEL: LazyLock<Regex> = LazyLock::new(|| re(r"^[A-Za-z0-9_.:\[\]-]{1,100}$"));
 
@@ -37,6 +39,10 @@ pub const PATCH_KEYS: &[&str] = &[
     "gitlab.groupIds",
     "gitlab.projectIds",
     "gitlab.crHistoryDays",
+    "gitHost",
+    "github.baseUrl",
+    "github.repos",
+    "github.includeDrafts",
     "sprint.boardId",
     "sprint.hoursPerDay",
     "sprint.workDays",
@@ -154,6 +160,11 @@ pub(crate) fn clean_list(v: &Value) -> Vec<String> {
         ),
         None => Vec::new(),
     }
+}
+
+/// "owner/repo" on GitHub.
+pub(crate) fn is_valid_repo(s: &str) -> bool {
+    REPO_NAME.is_match(s)
 }
 
 pub(crate) fn trim_slashes(s: &str) -> String {
@@ -338,6 +349,35 @@ fn check(key: &str, v: &Value) -> Checked {
                 Err("Base URL GitLab phải bắt đầu bằng https:// hoặc http://.")
             }
         }
+        "gitHost" => match v.as_str() {
+            Some(s @ ("gitlab" | "github")) => Ok(json!(s)),
+            _ => Err("Git host phải là GitLab hoặc GitHub."),
+        },
+        "github.baseUrl" => {
+            let url = normalize_base_url(v);
+            if is_valid_base_url(&url) {
+                Ok(json!(url))
+            } else {
+                Err("Địa chỉ GitHub phải bắt đầu bằng https:// hoặc http://.")
+            }
+        }
+        "github.repos" => {
+            let err = "Repo GitHub phải có dạng owner/repo.";
+            let items = v.as_array().ok_or(err)?;
+            let mut repos = Vec::new();
+            for r in items {
+                let r = trim_slashes(r.as_str().ok_or(err)?);
+                if r.is_empty() {
+                    continue;
+                }
+                if !is_valid_repo(&r) {
+                    return Err(err);
+                }
+                repos.push(r);
+            }
+            Ok(json!(unique(repos)))
+        }
+        "github.includeDrafts" => v.as_bool().map(Value::Bool).ok_or("Giá trị bật/tắt không hợp lệ."),
         "gitlab.groupIds" => {
             let err = "GitLab group chỉ gồm chữ, số, dấu chấm, gạch ngang và gạch chéo.";
             let items = v.as_array().ok_or(err)?;

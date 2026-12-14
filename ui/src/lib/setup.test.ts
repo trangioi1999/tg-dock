@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RepoCandidate } from "../bindings/RepoCandidate";
-import { afterImport, importLanding, componentRows, flowFor, defaultComponentPicks, defaultPicks, mergeFound, nameFromPrefix, prefixLabel, remoteHost, sharedPrefix, suggestGitlab, uniqueProjects } from "./setup";
+import { afterImport, importLanding, componentRows, flowFor, defaultComponentPicks, defaultPicks, guessHost, mergeFound, nameFromPrefix, prefixLabel, remoteHost, sharedPrefix, suggestGithub, suggestGitlab, uniqueProjects } from "./setup";
 
 const repo = (path: string, remote: string | undefined, project: string | undefined, known = false): RepoCandidate => ({ path, remote, project, known });
 
@@ -138,5 +138,25 @@ describe("first-run flow by the tools you use", () => {
     expect(importLanding("uses", "both", none)).toBe("uses");
     expect(importLanding("repos", "both", none)).toBe("gitlab");
     expect(importLanding("jira", "jira", { jira: true, gitlab: false })).toBe("ready");
+  });
+});
+
+describe("GitHub as the git host", () => {
+  it("skips deploy and the LinearB agent, which still need GitLab", () => {
+    expect(flowFor("both", "github")).toEqual(["uses", "repos", "gitlab", "jira", "ready"]);
+    expect(flowFor("gitlab", "github")).toEqual(["uses", "repos", "gitlab", "ready"]);
+    expect(flowFor("jira", "github")).toEqual(["uses", "jira", "ready"]);
+  });
+  it("the git host step needs the GitHub token", () => {
+    expect(afterImport("gitlab", { jira: false, gitlab: true, github: false }, "github")).toBe("gitlab");
+    expect(afterImport("both", { jira: false, gitlab: false, github: true }, "github")).toBe("jira");
+    expect(afterImport("gitlab", { jira: false, gitlab: false, github: true }, "github")).toBe("ready");
+  });
+  it("guesses the host and the repos from the picked repos' origins", () => {
+    const gh = [repo("/c/a", "git@github.com:acme/api.git", "acme/api"), repo("/c/b", "https://github.com/acme/web", "acme/web"), repo("/c/c", "git@gl.acme.vn:bb/x.git", "bb/x")];
+    expect(guessHost(gh)).toBe("github");
+    expect(suggestGithub(gh)).toEqual({ baseUrl: "https://github.com", repos: ["acme/api", "acme/web"] });
+    expect(guessHost([repo("/c/c", "git@gl.acme.vn:bb/x.git", "bb/x")])).toBe("gitlab");
+    expect(guessHost([])).toBe(null);
   });
 });

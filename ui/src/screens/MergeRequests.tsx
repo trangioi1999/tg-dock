@@ -18,10 +18,11 @@ import { Markdown } from "../components/Markdown";
 import { focusItem } from "../components/Palette";
 import { Glyph } from "../components/sprite";
 import { relativeTime } from "../lib/format";
-import { approvalText, fileDiff, filePath, isOpen, jiraKeyOf, projectOf, stateOf, viewedKey, waitingFor, type MrTab } from "../lib/mr";
+import { mrLabel } from "../lib/access";
+import { approvalText, fileDiff, filePath, hostWords, isOpen, jiraKeyOf, projectOf, stateOf, viewedKey, waitingFor, type MrTab } from "../lib/mr";
 import { threadKind } from "../lib/review";
 import { scrollToElement } from "../lib/smoothScroll";
-import { board, navigate, refresh, toast } from "../store";
+import { board, navigate, refresh, settings, toast } from "../store";
 
 const WAIT_PILL = { warn: "amber", ok: "green", "": "grey" } as const;
 const KIND_PILL = { err: "red", warn: "amber", "": "grey" } as const;
@@ -42,30 +43,32 @@ export function MergeRequests() {
     if (l) for (const t of ["review", "assigned", "created"] as const) if (l[t].some((m) => m.projectId === p && m.iid === i)) setTab(t);
   });
   const waiting = lists ? lists.review.filter((m) => !m.approvedByMe).length : undefined;
+  const host = settings.value?.config.gitHost;
+  const w = hostWords(host);
   const sub = lists
-    ? `${waiting} ${waiting === 1 ? "MR" : "MRs"} waiting for your review, ${lists.assigned.length} assigned to you, ${lists.created.length} created by you`
-    : "MRs to review, assigned to you and created by you";
+    ? `${waiting} ${waiting === 1 ? w.mr : w.mrs} waiting for your review, ${lists.assigned.length} assigned to you, ${lists.created.length} created by you`
+    : `${w.mrs} to review, assigned to you and created by you`;
 
   return (
     <Page
       pane
-      title="Merge requests"
+      title={mrLabel(host)}
       sub={sub}
       right={
         <Tabs<MrTab>
-          label="MR groups"
+          label={`${w.mr} groups`}
           value={tab}
           onChange={setTab}
           tabs={[
             { id: "review", label: "To review", count: lists?.review.length },
             { id: "assigned", label: "Assigned to me", count: lists?.assigned.length },
             { id: "created", label: "Created by me", count: lists?.created.length },
-            { id: "all", label: "All MRs" },
+            { id: "all", label: `All ${w.mrs}` },
           ]}
         />
       }
     >
-      <SourceView state={b?.mr} title="merge requests" tokenTab="gitlab" onRetry={reload}>
+      <SourceView state={b?.mr} title={mrLabel(host).toLowerCase()} tokenTab="gitlab" onRetry={reload}>
         {(data: MergeRequestLists) => (tab === "all" ? <AllMrs me={data.me} /> : <MrBody lists={data} tab={tab} selected={selected} onSelect={setSelected} />)}
       </SourceView>
     </Page>
@@ -216,7 +219,7 @@ function MrRow({ mr, tab, selected, onSelect }: { mr: MergeRequestItem; tab: MrT
       <Avatar name={who} url={mr.author?.avatarUrl} />
       <div class="txt">
         <b>
-          <span class="code">!{mr.iid}</span> {mr.title}
+          <span class="code">{hostWords(mr.source).ref(mr.iid)}</span> {mr.title}
         </b>
         <small>
           {who}, updated {relativeTime(mr.updatedAt)}
@@ -281,6 +284,8 @@ function MrDetailPane({ mr: listed, tab, me }: { mr: MergeRequestItem; tab: MrTa
   const fromList = tab !== "all" || !detail;
   const mr: MergeRequestItem = { ...(detail?.mr ?? listed), approvedByMe: fromList ? listed.approvedByMe : detail.mr.approvedByMe, approvals: fromList ? listed.approvals : detail.mr.approvals };
   const open = isOpen(mr);
+  const gh = mr.source === "github";
+  const w = hostWords(mr.source);
   // Start from what the MR itself is set to on GitLab; the detail is the fresher copy.
   const [squash, setSquash] = useState(listed.squash);
   const [removeBranch, setRemoveBranch] = useState(listed.removeSourceBranch);
@@ -317,7 +322,7 @@ function MrDetailPane({ mr: listed, tab, me }: { mr: MergeRequestItem; tab: MrTa
         await api.mrMerge(mr.projectId, mr.iid, mr.headSha, squash, removeBranch);
         reload();
       },
-      `Merged !${mr.iid} into ${mr.targetBranch}`,
+      `Merged ${w.ref(mr.iid)} into ${mr.targetBranch}`,
     );
 
   const openIde = () =>
@@ -344,7 +349,7 @@ function MrDetailPane({ mr: listed, tab, me }: { mr: MergeRequestItem; tab: MrTa
         deleted: f.deletedFile,
         renamedFrom: f.renamedFile ? f.oldPath : undefined,
         diff: f.tooLarge || f.collapsed || !f.diff ? undefined : fileDiff(f),
-        note: f.tooLarge || f.collapsed ? "Too large to show here. Open it on GitLab." : undefined,
+        note: f.tooLarge || f.collapsed ? `Too large to show here. Open it on ${w.host}.` : undefined,
       })),
     [detail],
   );
@@ -388,7 +393,7 @@ function MrDetailPane({ mr: listed, tab, me }: { mr: MergeRequestItem; tab: MrTa
   const blocked = checks.filter((c) => c.cls === "bad" || c.cls === "no").length;
   // What stops the merge, most actionable first; GitLab checks again when the button is pressed.
   const mergeHint =
-    mr.draft ? "Mark it ready on GitLab first"
+    mr.draft ? `Mark it ready on ${w.host} first`
     : indexed?.hasConflicts ? "Resolve the conflicts first"
     : left ? `Needs ${left} more ${left === 1 ? "approval" : "approvals"}`
     : blocked ? `${blocked} ${blocked === 1 ? "check" : "checks"} still open`
@@ -416,7 +421,7 @@ function MrDetailPane({ mr: listed, tab, me }: { mr: MergeRequestItem; tab: MrTa
         )}
       </span>
       <h2 class="detail-title">
-        !{mr.iid} {mr.title}
+        {w.ref(mr.iid)} {mr.title}
       </h2>
       <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", color: "var(--ink-2)" }}>
         {author && <Avatar name={author} url={mr.author?.avatarUrl} size={24} />}
@@ -431,11 +436,17 @@ function MrDetailPane({ mr: listed, tab, me }: { mr: MergeRequestItem; tab: MrTa
           </button>
         ) : (
           (mr.approvedByMe ? (
+            gh ? (
+              <button class="btn approved sm" disabled title="Approved. Dismiss a review on GitHub.">
+                Approved
+              </button>
+            ) : (
             <button class="btn approved sm" disabled={busy} onClick={() => run("Revoke approval", () => api.mrUnapprove(mr.projectId, mr.iid).then(reload), "Approval revoked")}>
               Approved, revoke
             </button>
+            )
           ) : (
-            <button class="btn green sm" disabled={busy || mr.draft} title={mr.draft ? "This MR is a draft" : undefined} onClick={() => run("Approve", () => api.mrApprove(mr.projectId, mr.iid, mr.headSha, null).then(reload), `Approved !${mr.iid}`)}>
+            <button class="btn green sm" disabled={busy || mr.draft} title={mr.draft ? `This ${w.mr} is a draft` : undefined} onClick={() => run("Approve", () => api.mrApprove(mr.projectId, mr.iid, mr.headSha, null).then(reload), `Approved ${w.ref(mr.iid)}`)}>
               Approve
             </button>
           ))
@@ -445,7 +456,7 @@ function MrDetailPane({ mr: listed, tab, me }: { mr: MergeRequestItem; tab: MrTa
         </button>
         <button class="btn ghost sm" onClick={() => openExternal(mr.url)}>
           <Glyph name="lab" size={16} />
-          GitLab
+          {w.host}
         </button>
       </div>
 
@@ -458,7 +469,7 @@ function MrDetailPane({ mr: listed, tab, me }: { mr: MergeRequestItem; tab: MrTa
         <div class="tile">
           <span>Pipeline</span>
           <strong style={{ color: pipe?.color }}>{pipe?.text ?? "None"}</strong>
-          <small>{mr.pipeline?.rawStatus ?? "no pipeline on this MR"}</small>
+          <small>{mr.pipeline?.rawStatus ?? (gh ? "no checks on this PR" : "no pipeline on this MR")}</small>
         </div>
         <div class="tile">
           <span>Changes</span>
@@ -516,9 +527,11 @@ function MrDetailPane({ mr: listed, tab, me }: { mr: MergeRequestItem; tab: MrTa
           <label>
             <input type="checkbox" checked={squash} onChange={() => setSquash(!squash)} /> {detail && detail.commits.length > 1 ? `Squash ${commitCount(detail)} into 1` : "Squash into 1 commit"}
           </label>
-          <label>
-            <input type="checkbox" checked={removeBranch} onChange={() => setRemoveBranch(!removeBranch)} /> Delete source branch after merge
-          </label>
+          {!gh && (
+            <label>
+              <input type="checkbox" checked={removeBranch} onChange={() => setRemoveBranch(!removeBranch)} /> Delete source branch after merge
+            </label>
+          )}
           <button class="btn sm" disabled={blocked > 0 || busy} onClick={merge}>
             Merge into {mr.targetBranch}
           </button>
@@ -565,8 +578,8 @@ function MrDetailPane({ mr: listed, tab, me }: { mr: MergeRequestItem; tab: MrTa
               detail.filesTruncated && (
                 <p class="muted" style={{ margin: "8px 4px" }}>
                   Showing the first {detail.files.length} files.{" "}
-                  <button class="link-btn" onClick={() => openExternal(`${mr.url}/diffs`)}>
-                    See all on GitLab
+                  <button class="link-btn" onClick={() => openExternal(`${mr.url}/${gh ? "files" : "diffs"}`)}>
+                    See all on {w.host}
                   </button>
                 </p>
               )
@@ -738,7 +751,7 @@ function Discussions({ mr, discussions, run, busy }: { mr: MergeRequestItem; dis
         <Thread key={d.id} mr={mr} d={d} run={run} busy={busy} />
       ))}
       <div class="reply-box">
-        <textarea class="input" rows={3} placeholder="Write a comment on this MR" aria-label="New comment" value={comment} onInput={(e) => setComment(e.currentTarget.value)} style={{ fontFamily: "var(--font)", fontSize: "14px" }} />
+        <textarea class="input" rows={3} placeholder={`Write a comment on this ${hostWords(mr.source).mr}`} aria-label="New comment" value={comment} onInput={(e) => setComment(e.currentTarget.value)} style={{ fontFamily: "var(--font)", fontSize: "14px" }} />
         <div class="acts">
           <button
             class="btn sm"

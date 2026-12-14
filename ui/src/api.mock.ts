@@ -51,7 +51,7 @@ function mockTags(component: string) {
 export function createMock(options: MockOptions = {}): Handler {
   const delay = options.delayMs ?? 250;
   let config: Config = fx.config();
-  const tokens = { jira: !options.empty && options.setup !== "gitlab", gitlab: !options.empty && options.setup !== "jira" };
+  const tokens = { jira: !options.empty && options.setup !== "gitlab", gitlab: !options.empty && options.setup !== "jira", github: false };
   if (options.empty) {
     config = { ...config, jira: { ...config.jira, baseUrl: "", email: "" }, sprint: { ...config.sprint, boardId: null }, deploy: { ...config.deploy, components: [] }, repos: [] };
   }
@@ -142,7 +142,8 @@ export function createMock(options: MockOptions = {}): Handler {
     );
   };
 
-  const configured = (s: SourceId) => (s === "jira" || s === "sprint" ? tokens.jira && !!config.jira.baseUrl : tokens.gitlab);
+  const onGithub = () => config.gitHost === "github";
+  const configured = (s: SourceId) => (s === "jira" || s === "sprint" ? tokens.jira && !!config.jira.baseUrl : s === "mr" && onGithub() ? tokens.github : !onGithub() && tokens.gitlab);
   const set = (source: SourceId, next: SourceState<unknown>) => {
     (state as Record<string, unknown>)[source] = next;
     emitLocal("board://state", { source, state: next as never });
@@ -196,7 +197,7 @@ export function createMock(options: MockOptions = {}): Handler {
     board_get: () => state,
     board_ensure: async ({ sources }) => (await load(sources, false), state),
     board_refresh: async ({ sources }) => (await load(sources, true), state),
-    settings_get: () => ({ config, hasToken: { ...tokens }, setup: { jira: tokens.jira && !!config.jira.baseUrl, gitlab: tokens.gitlab }, configPath: "~/Library/Application Support/dev.tgdock.app/config.json", logPath: "~/Library/Logs/dev.tgdock.app/tg-dock.log" }),
+    settings_get: () => ({ config, hasToken: { ...tokens }, setup: { jira: tokens.jira && !!config.jira.baseUrl, gitlab: !onGithub() && tokens.gitlab, github: onGithub() && tokens.github && !!config.github.baseUrl }, configPath: "~/Library/Application Support/dev.tgdock.app/config.json", logPath: "~/Library/Logs/dev.tgdock.app/tg-dock.log" }),
     settings_patch: ({ patch }) => {
       const fieldErrors: Record<string, string> = {};
       for (const [k, v] of Object.entries(patch)) {
@@ -218,6 +219,7 @@ export function createMock(options: MockOptions = {}): Handler {
       return [
         { target: "jira", ok: tokens.jira && !!config.jira.baseUrl, message: tokens.jira ? "Kết nối được, đăng nhập là Trần Giỏi." : "Chưa cấu hình: Jira token.", elapsedMs: 180 },
         { target: "gitlab", ok: tokens.gitlab, message: tokens.gitlab ? "Kết nối được, đăng nhập là @tgioi." : "Chưa cấu hình: GitLab token.", elapsedMs: 240 },
+        { target: "github", ok: tokens.github, message: tokens.github ? "Kết nối được, đăng nhập là @tgioi." : "Chưa cấu hình: GitHub token.", elapsedMs: 220 },
         { target: "board", ok: config.sprint.boardId !== null, message: config.sprint.boardId !== null ? 'Board "BB", sprint đang chạy: Sprint 42.' : "Chưa cấu hình: ID của Jira board.", elapsedMs: 200 },
       ];
     },

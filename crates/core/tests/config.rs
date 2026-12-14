@@ -598,18 +598,24 @@ fn setup_needs_a_valid_url_and_a_token() {
     let mut c = Config::default();
     c.jira.base_url = "https://x.atlassian.net".into();
     assert_eq!(
-        setup_flags(&c, true, false),
+        setup_flags(&c, true, false, false),
         SetupFlags {
             jira: true,
-            gitlab: false
+            gitlab: false,
+            github: false
         }
     );
-    assert!(!setup_flags(&c, false, false).jira);
+    assert!(!setup_flags(&c, false, false, false).jira);
     c.jira.base_url = String::new();
-    assert!(!setup_flags(&c, true, false).jira);
+    assert!(!setup_flags(&c, true, false, false).jira);
     // The GitLab URL always has a default: only the token decides (a team's file has none).
-    assert!(setup_flags(&c, false, true).gitlab);
-    assert!(!setup_flags(&c, false, false).gitlab);
+    assert!(setup_flags(&c, false, true, false).gitlab);
+    assert!(!setup_flags(&c, false, false, false).gitlab);
+    // Only the chosen git host counts.
+    assert!(!setup_flags(&c, false, true, true).github);
+    c.git_host = GitHost::Github;
+    let flags = setup_flags(&c, false, true, true);
+    assert!(flags.github && !flags.gitlab);
 }
 
 #[test]

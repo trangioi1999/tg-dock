@@ -6,6 +6,13 @@ import { parseUnifiedDiff, type DiffFile } from "./diff";
 
 export type MrTab = "review" | "assigned" | "created" | "all";
 
+/** Words for the git host an item comes from: GitHub says "#12" and "PR", GitLab "!12" and "MR". */
+export function hostWords(source: string | undefined): { host: string; ref: (iid: number) => string; mr: string; mrs: string } {
+  return source === "github"
+    ? { host: "GitHub", ref: (iid) => `#${iid}`, mr: "PR", mrs: "PRs" }
+    : { host: "GitLab", ref: (iid) => `!${iid}`, mr: "MR", mrs: "MRs" };
+}
+
 /** An MR's GitLab state as a pill: "Merged", "Open", "Closed". */
 export function stateOf(mr: Pick<MergeRequestItem, "state" | "draft">): { text: string; pill: "green" | "blue" | "grey" | "red" } {
   if (mr.state === "merged") return { text: "Merged", pill: "green" };

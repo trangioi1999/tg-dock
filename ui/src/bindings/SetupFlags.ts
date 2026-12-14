@@ -4,4 +4,12 @@
  * Which tools are set up: a valid base URL and a token. Decides which screens show; a failed
  * connection does not change it.
  */
-export type SetupFlags = { jira: boolean, gitlab: boolean, };
+export type SetupFlags = { jira: boolean, 
+/**
+ * The git host is GitLab and it is set up.
+ */
+gitlab: boolean, 
+/**
+ * The git host is GitHub and it is set up.
+ */
+github: boolean, };

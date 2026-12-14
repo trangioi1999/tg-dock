@@ -18,6 +18,7 @@ import { Glyph, type GlyphName } from "../components/sprite";
 import { nextAction } from "../lib/deploy";
 import { dueInfo, dueLabel, todayKey } from "../lib/due";
 import { formatFte, formatHours, relativeTime, shortDate, weekdayShort } from "../lib/format";
+import { hostWords } from "../lib/mr";
 import { STATUS_LABEL } from "../lib/review";
 import { dayNumber } from "../lib/sprint";
 import { only } from "../lib/access";
@@ -73,17 +74,18 @@ const Chevron = () => (
 
 /** The card under "Today" on the right: with Jira only nothing can wait on you (that list is GitLab
  * work), so it lists what is ready for test instead. */
-export function homeSideCard(mode: "jira" | "gitlab" | null): "ready" | "waiting" {
+export function homeSideCard(mode: "jira" | "git" | null): "ready" | "waiting" {
   return mode === "jira" ? "ready" : "waiting";
 }
 
 export type StatId = "due" | "logged" | "reviews" | "fte" | "ready" | "sprintHours" | "deploys" | "linearb" | "myMrs";
 
-/** The four numbers under "Today", by what is set up (`null`: both, or nothing yet). */
-export function homeStats(mode: "jira" | "gitlab" | null): StatId[] {
+/** The four numbers under "Today", by what is set up (`null`: both, or nothing yet). On GitHub
+ * there are no deploys, LinearB or daily FTE (those read GitLab), so fewer numbers show. */
+export function homeStats(mode: "jira" | "git" | null, host: "gitlab" | "github" = "gitlab"): StatId[] {
   if (mode === "jira") return ["due", "logged", "ready", "sprintHours"];
-  if (mode === "gitlab") return ["reviews", "deploys", "linearb", "myMrs"];
-  return ["due", "logged", "reviews", "fte"];
+  if (mode === "git") return host === "github" ? ["reviews", "myMrs"] : ["reviews", "deploys", "linearb", "myMrs"];
+  return host === "github" ? ["due", "logged", "reviews", "ready"] : ["due", "logged", "reviews", "fte"];
 }
 
 function More({ to, label = "View all" }: { to: Screen; label?: string }) {
@@ -128,7 +130,7 @@ export function Home() {
   const todayFte = report?.days.find((d) => d.isToday)?.fte ?? null;
 
   const mode = only(setup.value);
-  const hasJira = mode !== "gitlab";
+  const hasJira = mode !== "git";
   const hasGit = mode !== "jira";
   const facts: ComponentChildren[] = [];
   if (hasJira && b?.jira.data) facts.push(<b key="t">{plural(due.length, "task")} due</b>);
@@ -303,7 +305,7 @@ export function Home() {
               {sprintLine ? ` · ${sprintLine}` : ""}
             </span>
           </div>
-          <div class="stats">{homeStats(mode).map((id) => stats[id]())}</div>
+          <div class="stats">{homeStats(mode, settings.value?.config.gitHost).map((id) => stats[id]())}</div>
         </div>
       </div>
 
@@ -634,7 +636,7 @@ function MyMrs({ src, reviews }: { src: SourceState<MergeRequestLists> | undefin
             </span>
             <div class="txt">
               <b>
-                !{m.iid} {m.title}
+                {hostWords(m.source).ref(m.iid)} {m.title}
               </b>
               <small>{sub || m.targetBranch}</small>
             </div>

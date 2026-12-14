@@ -3,4 +3,4 @@
 /**
  * How to fix a missing item from the UI.
  */
-export type MissingAction = "openSettings" | "setJiraToken" | "setGitLabToken";
+export type MissingAction = "openSettings" | "setJiraToken" | "setGitLabToken" | "setGitHubToken";

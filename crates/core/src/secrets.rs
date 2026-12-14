@@ -10,6 +10,7 @@ use regex::Regex;
 pub enum TokenKind {
     Jira,
     Gitlab,
+    Github,
 }
 
 impl TokenKind {
@@ -17,6 +18,7 @@ impl TokenKind {
         match self {
             TokenKind::Jira => "jira",
             TokenKind::Gitlab => "gitlab",
+            TokenKind::Github => "github",
         }
     }
 
@@ -24,6 +26,7 @@ impl TokenKind {
         match s {
             "jira" => Some(TokenKind::Jira),
             "gitlab" => Some(TokenKind::Gitlab),
+            "github" => Some(TokenKind::Github),
             _ => None,
         }
     }
@@ -80,7 +83,7 @@ pub fn redact(text: &str, secrets: &[String]) -> String {
 
 /// Every token the provider holds, for `redact`.
 pub fn current_secrets(provider: &dyn TokenProvider) -> Vec<String> {
-    [TokenKind::Jira, TokenKind::Gitlab]
+    [TokenKind::Jira, TokenKind::Gitlab, TokenKind::Github]
         .into_iter()
         .filter_map(|k| provider.get(k))
         .collect()
