@@ -13,6 +13,10 @@ export interface EventPayloads {
   "runs://update": ReviewRun[];
   "app://navigate": { screen: string; params?: Record<string, string> };
   "update://state": UpdateStatus;
+  /** Windows notification window: new cards are waiting. */
+  "notify://changed": null;
+  /** The "+n more" chip in the notification window: open the bell's list. */
+  "app://open-notifications": null;
 }
 
 type Listener<E extends keyof EventPayloads> = (payload: EventPayloads[E]) => void;

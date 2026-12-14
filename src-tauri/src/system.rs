@@ -310,10 +310,14 @@ fn notify(app: &AppHandle, notices: Vec<Notice>) {
     show_notices(app, notices);
 }
 
-/// Show desktop notifications. On Windows a rich toast (icon, buttons, a click that opens the
+/// Show desktop notifications. On Windows TG Dock's own cards, else a rich toast (icon, buttons, a click that opens the
 /// right screen); elsewhere title and body, and the screen opens when the window gets focus.
 pub fn show_notices(app: &AppHandle, notices: Vec<Notice>) {
     let Some(last) = notices.last() else { return };
+    // Windows: TG Dock's own cards in the corner (see desktop_notify); toasts only as a fallback.
+    if crate::desktop_notify::enabled() && crate::desktop_notify::push(app, &notices) {
+        return;
+    }
     let pending = Some((Instant::now(), last.target.clone()));
     let mut fallback = false;
     for n in &notices {

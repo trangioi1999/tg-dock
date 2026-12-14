@@ -1,6 +1,7 @@
 //! tg-dock desktop app: Tauri shell around `tg-dock-core`.
 
 pub mod commands;
+pub mod desktop_notify;
 pub mod review;
 pub mod secrets;
 pub mod state;
@@ -66,10 +67,12 @@ pub fn run() {
             (state.log)(&format!("[app] tg-dock {} started", tg_dock_core::VERSION));
             app.manage(state);
             app.manage(system::SystemState::default());
+            app.manage(desktop_notify::DesktopNotices::default());
             app.manage(updater::UpdaterState::default());
             let runner = review::setup(app.handle(), app.path().app_data_dir()?);
             let runs = runner.list();
             app.manage(runner);
+            desktop_notify::create_window(app.handle());
             system::setup(app.handle(), runs);
             updater::setup(app.handle());
             Ok(())
@@ -135,6 +138,10 @@ pub fn run() {
             commands::system::update_status,
             commands::system::update_check,
             commands::system::update_install,
+            desktop_notify::desktop_notices_take,
+            desktop_notify::desktop_notice_act,
+            desktop_notify::desktop_notices_more,
+            desktop_notify::desktop_notices_layout,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tg-dock")

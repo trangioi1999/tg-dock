@@ -37,6 +37,7 @@ import type { SettingsView } from "./bindings/SettingsView";
 import type { SourceId } from "./bindings/SourceId";
 import type { ReleaseIssues } from "./bindings/ReleaseIssues";
 import type { ReleaseList } from "./bindings/ReleaseList";
+import type { DesktopNotice } from "./bindings/DesktopNotice";
 import type { UiError } from "./bindings/UiError";
 import type { UpdateStatus } from "./bindings/UpdateStatus";
 import type { WorklogInput } from "./bindings/WorklogInput";
@@ -106,6 +107,10 @@ export interface Commands {
   update_status: [{}, UpdateStatus];
   update_check: [{}, UpdateStatus];
   update_install: [{}, null];
+  desktop_notices_take: [{}, DesktopNotice[]];
+  desktop_notice_act: [{ id: number; button: string | null }, null];
+  desktop_notices_more: [{}, null];
+  desktop_notices_layout: [{ height: number }, null];
 }
 
 export type CommandName = keyof Commands;
@@ -197,6 +202,10 @@ export const api = {
   worktreesClean: () => call("worktrees_clean", {}),
   appInfo: () => call("app_info", {}),
   openUrl: (url: string) => call("open_url", { url }),
+  desktopNoticesTake: () => call("desktop_notices_take", {}),
+  desktopNoticeAct: (id: number, button: "web" | null) => call("desktop_notice_act", { id, button }),
+  desktopNoticesMore: () => call("desktop_notices_more", {}),
+  desktopNoticesLayout: (height: number) => call("desktop_notices_layout", { height }),
   updateStatus: () => call("update_status", {}),
   updateCheck: () => call("update_check", {}),
   updateInstall: () => call("update_install", {}),

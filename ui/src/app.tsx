@@ -63,6 +63,10 @@ export function App() {
       const prev = unlisten;
       unlisten = () => (prev?.(), u());
     });
+    void on("app://open-notifications", () => (notifOpen.value = true)).then((u) => {
+      const prev = unlisten;
+      unlisten = () => (prev?.(), u());
+    });
     void watchUpdates().then((u) => {
       const prev = unlisten;
       unlisten = () => (prev?.(), u());
