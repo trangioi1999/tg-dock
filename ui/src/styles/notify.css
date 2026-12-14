@@ -1,0 +1,61 @@
+/* The Windows notification window (DesktopNotices): cards in the bottom-right corner.
+   The window itself is transparent; only the cards and their shadows are drawn. */
+
+html.notify-window,
+html.notify-window body { background: transparent !important; overflow: hidden; }
+html.notify-window #app { background: transparent; }
+
+.dn {
+  --dn-card: rgba(255, 255, 255, 0.98);
+  --dn-edge: rgba(15, 30, 70, 0.1);
+  --dn-sub: rgba(16, 24, 40, 0.04);
+  --dn-hover: rgba(16, 24, 40, 0.06);
+  --dn-orange: #c4320a; --dn-green: #027a48; --dn-red: #b42318; --dn-amber: #b54708; --dn-violet: #5925dc; --dn-blue: #0b57e8;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
+  padding: 12px; font: 14px/1.45 var(--font); color: var(--ink);
+}
+html[data-theme="dark"] .dn {
+  --dn-card: rgba(28, 32, 43, 0.98);
+  --dn-edge: rgba(255, 255, 255, 0.1);
+  --dn-sub: rgba(255, 255, 255, 0.05);
+  --dn-hover: rgba(255, 255, 255, 0.08);
+  --dn-orange: #ffb27a; --dn-green: #6ce9a6; --dn-red: #ff9c94; --dn-amber: #fec84b; --dn-violet: #bdb4fe; --dn-blue: #8db4ff;
+}
+
+.dn-card {
+  width: 360px; padding: 10px 10px 10px 14px; border-radius: 16px; background: var(--dn-card); border: 1px solid var(--dn-edge);
+  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.08), 0 8px 20px rgba(16, 24, 40, 0.16); cursor: pointer;
+  animation: dn-in .28s var(--ease) both; transition: transform .18s var(--ease), box-shadow .18s var(--ease);
+}
+.dn-card:hover { transform: translateY(-2px); box-shadow: 0 2px 4px rgba(16, 24, 40, 0.08), 0 12px 28px rgba(16, 24, 40, 0.22); }
+html[data-theme="dark"] .dn-card { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 8px 20px rgba(0, 0, 0, 0.45); }
+@keyframes dn-in { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+
+.dn-hd { display: flex; align-items: center; gap: 6px; font-size: 12px; min-height: 22px; }
+.dn-gl { display: inline-flex; flex: none; }
+.dn-gl.orange { color: var(--dn-orange); } .dn-gl.green { color: var(--dn-green); } .dn-gl.red { color: var(--dn-red); }
+.dn-gl.amber { color: var(--dn-amber); } .dn-gl.violet { color: var(--dn-violet); } .dn-gl.blue { color: var(--dn-blue); }
+.dn-src { font-weight: 600; color: var(--ink-2); }
+.dn-when { color: var(--muted); white-space: nowrap; }
+.dn-hd .grow { flex: 1; }
+.dn-x { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity .16s var(--ease), background-color .16s var(--ease); }
+.dn-card:hover .dn-x, .dn-x:focus-visible { opacity: 1; }
+.dn-x:hover { background: var(--dn-hover); color: var(--ink); }
+
+.dn-tt { display: block; margin-top: 4px; padding-right: 6px; font-size: 14px; font-weight: 600; line-height: 1.35; }
+.dn-by { display: block; padding-right: 6px; font-size: 13px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dn-ft { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.dn-ft code { flex: 1; min-width: 0; font: 500 11.5px var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dn-b { flex: none; height: 26px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--dn-edge); background: var(--dn-sub); color: var(--ink-2); font: 500 12px var(--font); white-space: nowrap; cursor: pointer; transition: background-color .16s var(--ease), transform .16s var(--ease); }
+.dn-b:hover { background: var(--dn-hover); transform: translateY(-1px); }
+.dn-b.pri { background: var(--blue); border-color: var(--blue); color: #fff; box-shadow: 0 4px 12px rgba(31, 107, 255, 0.28); }
+.dn-b.pri:hover { background: var(--blue-2); border-color: var(--blue-2); }
+html[data-theme="dark"] .dn-b.pri:hover { background: #2f6fe6; border-color: #2f6fe6; }
+
+.dn-more { height: 26px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--dn-edge); background: var(--dn-card); color: var(--ink-2); font: 600 12px var(--font); cursor: pointer; box-shadow: 0 6px 16px rgba(16, 24, 40, 0.18); animation: dn-in .28s var(--ease) both; }
+.dn-more:hover { color: var(--ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  .dn-card, .dn-more { animation: none; }
+  .dn-card, .dn-card:hover, .dn-b:hover { transition: none; transform: none; }
+}

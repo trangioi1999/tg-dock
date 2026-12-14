@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "notify",
+  "description": "The notification window (Windows): events and its own commands only, no dialogs or window state.",
+  "windows": [
+    "notify"
+  ],
+  "permissions": [
+    "core:default"
+  ]
+}

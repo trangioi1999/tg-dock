@@ -51,6 +51,7 @@ function mockTags(component: string) {
 export function createMock(options: MockOptions = {}): Handler {
   const delay = options.delayMs ?? 250;
   let config: Config = fx.config();
+  let noticesTaken = false;
   const tokens = { jira: !options.empty && options.setup !== "gitlab", gitlab: !options.empty && options.setup !== "jira", github: false };
   if (options.empty) {
     config = { ...config, jira: { ...config.jira, baseUrl: "", email: "" }, sprint: { ...config.sprint, boardId: null }, deploy: { ...config.deploy, components: [] }, repos: [] };
@@ -176,6 +177,22 @@ export function createMock(options: MockOptions = {}): Handler {
   };
   const impl: Impl = {
     update_status: () => update,
+    // The Windows notification window (?notify): a few cards once, as Rust would queue them.
+    desktop_notices_take: () => {
+      if (noticesTaken) return [];
+      noticesTaken = true;
+      const at = new Date().toISOString();
+      const earlier = new Date(Date.now() - 2 * 60_000).toISOString();
+      return [
+        { id: 1, kind: "pipeline-failed", source: "Deploy", title: "Pipeline gateway-v1.4.2 thất bại", body: "Job deploy-dev lỗi ở bước helm upgrade", meta: "dev · gateway", action: "Xem deploy", web: "Mở GitLab", at: earlier },
+        { id: 2, kind: "pipeline-manual", source: "Deploy", title: "refund-worker chờ bạn bấm deploy prod", body: "Tag refund-worker-v0.1.29 đã qua UAT", meta: "prod · refund-worker", action: "Mở Deploy", web: null, at: earlier },
+        { id: 3, kind: "agent-done", source: "AI agent", title: "AI sửa xong, chờ bạn duyệt", body: "3 comment LinearB trên !482 · 4 file đổi", meta: "Claude Code · 2m 14s", action: "Duyệt diff", web: null, at },
+        { id: 4, kind: "review", source: "Merge requests", title: "Phạm Lan cần bạn review", body: "BB-140 Đồng bộ tồn kho theo lô", meta: "!491 · bb/payment-service", action: "Review", web: "Mở GitLab", at },
+      ];
+    },
+    desktop_notice_act: () => null,
+    desktop_notices_more: () => null,
+    desktop_notices_layout: () => null,
     update_check: async () => {
       setUpdate({ ...update, phase: "checking" });
       await sleep(delay * 3);

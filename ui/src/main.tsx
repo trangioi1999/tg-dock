@@ -26,6 +26,13 @@ async function boot() {
   if (/Windows/i.test(navigator.userAgent) || new URLSearchParams(location.search).has("win")) document.documentElement.classList.add("win");
   // macOS draws the window buttons over the sidebar (titleBarStyle "Overlay"): leave them room.
   if (isTauri() && isMacPlatform(navigator.platform || navigator.userAgent)) document.documentElement.classList.add("mac-overlay");
+  // The Windows notification window loads the same bundle with ?notify and draws only the cards.
+  if (new URLSearchParams(location.search).has("notify")) {
+    document.documentElement.classList.add("notify-window");
+    const { DesktopNotices } = await import("./screens/DesktopNotices");
+    render(<DesktopNotices />, document.getElementById("app")!);
+    return;
+  }
   const gallery = new URLSearchParams(location.search).has("gallery");
   if (gallery) document.documentElement.dataset.theme = new URLSearchParams(location.search).get("theme") ?? "light";
   render(gallery ? <Gallery /> : <App />, document.getElementById("app")!);
