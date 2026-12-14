@@ -171,6 +171,14 @@ Nguồn dữ liệu `linearb` đã có (`gitlab/linearb.rs` và `LinearbData { b
 - **`.github/workflows/release.yml`:** tag `v*` (hoặc chạy tay với tag có sẵn) → kiểm version → tauri-action trên macos-latest (`--target universal-apple-darwin`) và windows-latest (msi + nsis) → GitHub Release nháp. Secret Apple chỉ được export khi có (thiếu thì build không ký).
 - **Tài liệu:** `docs/release-checklist.md`, README có phần Cài đặt và Phát triển.
 
+### Tự cập nhật và thông báo mới — ✅ ĐÃ XONG (1.3.0)
+
+- **Updater** (`src-tauri/src/updater.rs`, `docs/updater.md`): `tauri-plugin-updater`, endpoint `releases/latest/download/latest.json`. Khóa công khai nằm ở `plugins.updater.pubkey` trong `tauri.conf.json`: để trống (bản local không tự cập nhật), CI điền từ variable `TAURI_UPDATER_PUBKEY` vào `tauri.updater.conf.json` (`--config`, kèm `createUpdaterArtifacts`). Kiểm tra 20 s sau khi mở rồi mỗi 6 giờ khi `system.autoUpdate` bật. Lệnh `update_status`/`update_check`/`update_install`, sự kiện `update://state` (`UpdateStatus`). Thông báo hệ thống một lần cho mỗi version. Trước khi khởi động lại gọi `review::shutdown` (Windows qua `on_before_exit`).
+- **UI:** `components/Update.tsx` (banner trên mọi màn hình, xác nhận khi AI đang chạy, dòng trạng thái trong Settings › System), `lib/update.ts` + test. Mock: `?update=1`.
+- **Release:** job `release` kiểm version và khóa, lấy ghi chú từ `CHANGELOG.md` (`scripts/release-notes.mjs`), tạo **một** Release nháp. Job `build` upload vào nháp đó qua `releaseId`, `updaterJsonPreferNsis: true`.
+- **Thông báo:** `Notice` có thêm `kind` (`NoticeKind`: icon + nhãn nút), `meta` (dòng phụ `!iid · project`) và `url`. Windows dùng toast WinRT (`tauri-winrt-notification`): icon tròn `icons/notify/<slug>.png` được ghi vào cache, 2 nút (mở trong app / Mở GitLab), `on_activated` mở đúng màn hình. Các nền tảng khác vẫn dùng plugin (body + meta), bấm vào thì mở màn hình khi cửa sổ được focus.
+- **Chưa thử tay:** cập nhật thật giữa hai bản trên macOS và Windows; toast WinRT trên Windows (chỉ đã kiểm tra kiểu với target Windows).
+
 ## 6b. Việc còn lại sau roadmap
 
 - Chạy thật workflow Release (push tag `v0.1.0`) và đi hết `docs/release-checklist.md` trên macOS + Windows.

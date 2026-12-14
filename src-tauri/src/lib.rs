@@ -5,6 +5,7 @@ pub mod review;
 pub mod secrets;
 pub mod state;
 pub mod system;
+pub mod updater;
 
 use std::sync::Arc;
 
@@ -36,6 +37,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec![system::HIDDEN_ARG]),
@@ -64,10 +66,12 @@ pub fn run() {
             (state.log)(&format!("[app] tg-dock {} started", tg_dock_core::VERSION));
             app.manage(state);
             app.manage(system::SystemState::default());
+            app.manage(updater::UpdaterState::default());
             let runner = review::setup(app.handle(), app.path().app_data_dir()?);
             let runs = runner.list();
             app.manage(runner);
             system::setup(app.handle(), runs);
+            updater::setup(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -127,6 +131,9 @@ pub fn run() {
             commands::local::worktrees_clean,
             commands::system::app_info,
             commands::system::open_url,
+            commands::system::update_status,
+            commands::system::update_check,
+            commands::system::update_install,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tg-dock")

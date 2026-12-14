@@ -5,6 +5,7 @@ import type { Args, CommandName, Handler, Result } from "./api";
 import type { BoardState } from "./bindings/BoardState";
 import type { Config } from "./bindings/Config";
 import type { ReviewRun } from "./bindings/ReviewRun";
+import type { UpdateStatus } from "./bindings/UpdateStatus";
 import type { SourceId } from "./bindings/SourceId";
 import type { SourceState } from "./bindings/SourceState";
 import { emitLocal } from "./events";
@@ -19,6 +20,8 @@ export interface MockOptions {
   delayMs?: number;
   /** Only one tool set up (`?setup=jira|gitlab`): the other has no token. */
   setup?: "jira" | "gitlab";
+  /** A new version waits (`?update=1`): the update banner and its download. */
+  update?: boolean;
 }
 
 type Impl = { [C in CommandName]?: (args: Args<C>) => Result<C> | Promise<Result<C>> };
@@ -149,7 +152,34 @@ export function createMock(options: MockOptions = {}): Handler {
     );
   }
 
+  const NOTES = "## 1.3.0\n\n- Desktop notifications show who asked, the project and a Review button.\n- TG Dock updates itself: this banner.\n- Fixed the sprint report missing sub-tasks.";
+  let update: UpdateStatus = options.update
+    ? { enabled: true, phase: "available", current: "1.2.1", available: { version: "1.3.0", notes: NOTES, date: "2026-12-14T03:00:00Z" }, downloaded: 0, checkedAt: new Date().toISOString() }
+    : { enabled: true, phase: "upToDate", current: "1.2.1", downloaded: 0, checkedAt: new Date().toISOString() };
+  const setUpdate = (next: UpdateStatus) => {
+    update = next;
+    emitLocal("update://state", next);
+  };
   const impl: Impl = {
+    update_status: () => update,
+    update_check: async () => {
+      setUpdate({ ...update, phase: "checking" });
+      await sleep(delay * 3);
+      setUpdate({ ...update, phase: update.available ? "available" : "upToDate", checkedAt: new Date().toISOString() });
+      return update;
+    },
+    update_install: async () => {
+      const total = 9_400_000;
+      for (let done = 0; done <= total; done += 940_000) {
+        setUpdate({ ...update, phase: "downloading", downloaded: done, total });
+        await sleep(200);
+      }
+      setUpdate({ ...update, phase: "installing", downloaded: total });
+      await sleep(1500);
+      // A browser cannot restart: pretend it failed so the banner shows its error state.
+      setUpdate({ ...update, phase: "error", error: "Mock mode cannot restart the app." });
+      throw { kind: "http", message: "Mock mode cannot restart the app." };
+    },
     board_get: () => state,
     board_ensure: async ({ sources }) => (await load(sources, false), state),
     board_refresh: async ({ sources }) => (await load(sources, true), state),
@@ -294,7 +324,7 @@ export function createMock(options: MockOptions = {}): Handler {
     },
     worktrees_usage: () => ({ root: config.review.worktreeRoot, count: 3, bytes: 412_000_000 }),
     worktrees_clean: async () => (await sleep(delay), { removed: 3, kept: 0, freedBytes: 412_000_000, errors: [] }),
-    app_info: () => ({ version: "0.1.0", os: "macos", configPath: "config.json", logPath: "tg-dock.log" }),
+    app_info: () => ({ version: "1.2.1", os: "macos", configPath: "config.json", logPath: "tg-dock.log" }),
     review_runs: () => runs,
     review_start: async ({ req }) => {
       await sleep(delay);

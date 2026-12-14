@@ -40,11 +40,92 @@ impl NavTarget {
     }
 }
 
+/// What a notice is about: picks its icon and its button.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum NoticeKind {
+    /// MRs waiting for my review.
+    Review,
+    /// MRs someone assigned to me.
+    Assigned,
+    Approved,
+    Comment,
+    Linearb,
+    AgentDone,
+    AgentFailed,
+    PipelineFailed,
+    PipelineSuccess,
+    /// A pipeline waits for a manual job, or TG Dock ran one on its own.
+    PipelineManual,
+    /// A new version of TG Dock.
+    Update,
+}
+
+impl NoticeKind {
+    pub const ALL: [NoticeKind; 11] = [
+        NoticeKind::Review,
+        NoticeKind::Assigned,
+        NoticeKind::Approved,
+        NoticeKind::Comment,
+        NoticeKind::Linearb,
+        NoticeKind::AgentDone,
+        NoticeKind::AgentFailed,
+        NoticeKind::PipelineFailed,
+        NoticeKind::PipelineSuccess,
+        NoticeKind::PipelineManual,
+        NoticeKind::Update,
+    ];
+
+    /// File stem of the notice's icon (`icons/notify/<slug>.png`).
+    pub fn slug(self) -> &'static str {
+        match self {
+            NoticeKind::Review => "review",
+            NoticeKind::Assigned => "assigned",
+            NoticeKind::Approved => "approved",
+            NoticeKind::Comment => "comment",
+            NoticeKind::Linearb => "linearb",
+            NoticeKind::AgentDone => "agent-done",
+            NoticeKind::AgentFailed => "agent-failed",
+            NoticeKind::PipelineFailed => "pipeline-failed",
+            NoticeKind::PipelineSuccess => "pipeline-success",
+            NoticeKind::PipelineManual => "pipeline-manual",
+            NoticeKind::Update => "update",
+        }
+    }
+
+    /// The button that opens the notice in TG Dock.
+    pub fn action(self, many: bool) -> &'static str {
+        match self {
+            NoticeKind::Review if !many => "Review",
+            NoticeKind::Review | NoticeKind::Assigned => "Xem MR",
+            NoticeKind::Approved | NoticeKind::Comment => "Xem MR",
+            NoticeKind::Linearb => "Xem comment",
+            NoticeKind::AgentDone => "Duyệt diff",
+            NoticeKind::AgentFailed => "Xem lỗi",
+            NoticeKind::PipelineFailed | NoticeKind::PipelineSuccess => "Xem deploy",
+            NoticeKind::PipelineManual => "Mở Deploy",
+            NoticeKind::Update => "Xem bản mới",
+        }
+    }
+}
+
+/// One desktop notification. `title` says what happened, `body` what it is about (an MR title),
+/// `meta` the small print under it ("!1393 · credit-service").
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Notice {
+    pub kind: NoticeKind,
     pub title: String,
     pub body: String,
+    pub meta: Option<String>,
+    /// The page on GitLab, for an "Open in GitLab" button.
+    pub url: Option<String>,
     pub target: NavTarget,
+}
+
+impl Notice {
+    /// The notice folds several items into one (it opens a list, not one item).
+    pub fn is_summary(&self) -> bool {
+        !self.target.params.contains_key("focus")
+    }
 }
 
 /// At most this many notices per load; more are folded into one.
@@ -55,6 +136,9 @@ struct MrSeen {
     iid: u64,
     project_id: u64,
     title: String,
+    reference: String,
+    url: String,
+    author: Option<UserRef>,
 }
 
 /// What the last load showed of an MR I opened or am assigned to.
@@ -83,6 +167,48 @@ fn key(project_id: u64, iid: u64) -> String {
     format!("{project_id}:{iid}")
 }
 
+/// "group/sub/credit-service!12" → "credit-service".
+fn project_name(reference: &str) -> &str {
+    let path = reference.split(['!', '#']).next().unwrap_or(reference);
+    path.rsplit('/').next().unwrap_or(path)
+}
+
+/// "!1393 · credit-service".
+fn mr_meta(iid: u64, reference: &str) -> String {
+    let project = project_name(reference);
+    if project.is_empty() {
+        format!("!{iid}")
+    } else {
+        format!("!{iid} · {project}")
+    }
+}
+
+fn url_of(url: &str) -> Option<String> {
+    Some(url.to_string()).filter(|u| u.starts_with("http"))
+}
+
+fn display_name(u: &UserRef) -> &str {
+    if u.name.is_empty() {
+        u.username.as_str()
+    } else {
+        u.name.as_str()
+    }
+}
+
+/// Up to three "!12 Title" lines, then "và N MR khác".
+fn mr_lines<'a>(items: impl Iterator<Item = (u64, &'a str)>) -> String {
+    let all: Vec<(u64, &str)> = items.collect();
+    let mut lines: Vec<String> = all
+        .iter()
+        .take(3)
+        .map(|(iid, title)| format!("!{iid} {title}"))
+        .collect();
+    if all.len() > 3 {
+        lines.push(format!("và {} MR khác", all.len() - 3));
+    }
+    lines.join("\n")
+}
+
 fn files_changed(stat: Option<&str>) -> Option<u32> {
     let last = stat?.trim().lines().last()?;
     last.split_whitespace().next()?.parse().ok()
@@ -91,11 +217,7 @@ fn files_changed(stat: Option<&str>) -> Option<u32> {
 fn names(users: &[&UserRef]) -> String {
     let mut seen: Vec<&str> = Vec::new();
     for u in users {
-        let n = if u.name.is_empty() {
-            u.username.as_str()
-        } else {
-            u.name.as_str()
-        };
+        let n = display_name(u);
         if !seen.contains(&n) {
             seen.push(n);
         }
@@ -138,20 +260,22 @@ impl Notifier {
         match fresh.as_slice() {
             [] => Vec::new(),
             [one] => vec![Notice {
-                title: format!("MR mới giao cho bạn · !{}", one.iid),
-                body: match &one.author {
-                    Some(a) => format!("{}: {}", names(&[a]), one.title),
-                    None => one.title.clone(),
+                kind: NoticeKind::Assigned,
+                title: match &one.author {
+                    Some(a) => format!("{} giao MR cho bạn", display_name(a)),
+                    None => "MR mới giao cho bạn".into(),
                 },
+                body: one.title.clone(),
+                meta: Some(mr_meta(one.iid, &one.reference)),
+                url: url_of(&one.url),
                 target: NavTarget::focus("mr", key(one.project_id, one.iid)),
             }],
             many => vec![Notice {
+                kind: NoticeKind::Assigned,
                 title: format!("{} MR mới giao cho bạn", many.len()),
-                body: many
-                    .iter()
-                    .map(|m| format!("!{} {}", m.iid, m.title))
-                    .collect::<Vec<_>>()
-                    .join("\n"),
+                body: mr_lines(many.iter().map(|m| (m.iid, m.title.as_str()))),
+                meta: None,
+                url: None,
                 target: NavTarget::screen("mr"),
             }],
         }
@@ -200,8 +324,11 @@ impl Notifier {
             if !approvers.is_empty() {
                 busy_mrs.insert(k.clone());
                 out.push(Notice {
-                    title: format!("{} đã approve · !{}", names(&approvers), m.iid),
+                    kind: NoticeKind::Approved,
+                    title: format!("{} đã approve MR của bạn", names(&approvers)),
                     body: m.title.clone(),
+                    meta: Some(mr_meta(m.iid, &m.reference)),
+                    url: url_of(&m.url),
                     target: target.clone(),
                 });
             }
@@ -217,20 +344,30 @@ impl Notifier {
                 .collect();
             if !comments.is_empty() {
                 busy_mrs.insert(k.clone());
+                let count = comments.len();
                 out.push(Notice {
-                    title: format!("{} comment mới · !{}", comments.len(), m.iid),
-                    body: format!("{}: {}", names(&comments), m.title),
+                    kind: NoticeKind::Comment,
+                    title: format!("{} vừa comment trên MR của bạn", names(&comments)),
+                    body: m.title.clone(),
+                    meta: Some(format!(
+                        "{} · {count} comment mới",
+                        mr_meta(m.iid, &m.reference)
+                    )),
+                    url: url_of(&m.url),
                     target,
                 });
             }
         }
         if out.len() > MAX_NOTICES {
             return vec![Notice {
+                kind: NoticeKind::Comment,
                 title: format!(
                     "Có approve và comment mới trên {} MR của bạn",
                     busy_mrs.len()
                 ),
-                body: "Bấm để xem.".into(),
+                body: format!("{} thông báo gộp lại để đỡ làm phiền.", out.len()),
+                meta: None,
+                url: None,
                 target: NavTarget::screen("mr"),
             }];
         }
@@ -250,6 +387,9 @@ impl Notifier {
                         iid: m.iid,
                         project_id: m.project_id,
                         title: m.title.clone(),
+                        reference: m.reference.clone(),
+                        url: m.url.clone(),
+                        author: m.author.clone(),
                     },
                 )
             })
@@ -267,17 +407,22 @@ impl Notifier {
         match fresh.as_slice() {
             [] => Vec::new(),
             [one] => vec![Notice {
-                title: format!("MR mới cần bạn review · !{}", one.iid),
+                kind: NoticeKind::Review,
+                title: match &one.author {
+                    Some(a) => format!("{} cần bạn review", display_name(a)),
+                    None => "MR mới cần bạn review".into(),
+                },
                 body: one.title.clone(),
+                meta: Some(mr_meta(one.iid, &one.reference)),
+                url: url_of(&one.url),
                 target: NavTarget::focus("mr", key(one.project_id, one.iid)),
             }],
             many => vec![Notice {
+                kind: NoticeKind::Review,
                 title: format!("{} MR mới cần bạn review", many.len()),
-                body: many
-                    .iter()
-                    .map(|m| format!("!{} {}", m.iid, m.title))
-                    .collect::<Vec<_>>()
-                    .join("\n"),
+                body: mr_lines(many.iter().map(|m| (m.iid, m.title.as_str()))),
+                meta: None,
+                url: None,
                 target: NavTarget::screen("mr"),
             }],
         }
@@ -308,16 +453,22 @@ impl Notifier {
             }
             total += fresh;
             out.push(Notice {
-                title: format!("{fresh} comment LinearB mới · !{}", item.mr.iid),
+                kind: NoticeKind::Linearb,
+                title: format!("LinearB để lại {fresh} comment mới"),
                 body: item.mr.title.clone(),
+                meta: Some(mr_meta(item.mr.iid, &item.mr.reference)),
+                url: url_of(&item.mr.url),
                 target: NavTarget::focus("review", key(item.mr.project_id, item.mr.iid)),
             });
         }
         if out.len() > MAX_NOTICES {
             let mrs = out.len();
             return vec![Notice {
+                kind: NoticeKind::Linearb,
                 title: format!("{total} comment LinearB mới"),
                 body: format!("Trên {mrs} MR của bạn."),
+                meta: None,
+                url: None,
                 target: NavTarget::screen("review"),
             }];
         }
@@ -340,23 +491,37 @@ impl Notifier {
             }
             let n = run.discussion_ids.len();
             let target = NavTarget::focus("review", format!("run:{}", run.id));
+            let reference = run.mr_reference.as_deref().unwrap_or("");
+            let mr_title = run
+                .mr_title
+                .clone()
+                .unwrap_or_else(|| format!("MR !{}", run.mr_iid));
             match run.status {
                 RunStatus::AwaitingApproval => {
                     let files = files_changed(run.diff_stat.as_deref())
                         .map(|f| format!(" · {f} file đổi"))
                         .unwrap_or_default();
                     out.push(Notice {
-                        title: format!("AI sửa xong · !{}", run.mr_iid),
-                        body: format!("{n} comment LinearB{files}. Bấm để duyệt diff."),
+                        kind: NoticeKind::AgentDone,
+                        title: "AI sửa xong, chờ bạn duyệt".into(),
+                        body: mr_title,
+                        meta: Some(format!(
+                            "{} · {n} comment LinearB{files}",
+                            mr_meta(run.mr_iid, reference)
+                        )),
+                        url: None,
                         target,
                     });
                 }
                 RunStatus::Failed => out.push(Notice {
-                    title: format!("AI sửa lỗi · !{}", run.mr_iid),
+                    kind: NoticeKind::AgentFailed,
+                    title: "AI chưa sửa được".into(),
                     body: run
                         .error
                         .clone()
                         .unwrap_or_else(|| "Agent dừng giữa chừng.".into()),
+                    meta: Some(format!("{} · {mr_title}", mr_meta(run.mr_iid, reference))),
+                    url: None,
                     target,
                 }),
                 _ => {}
@@ -373,21 +538,21 @@ pub fn auto_notice(
     retry_limit: u32,
     cfg: &NotifyConfig,
 ) -> Option<Notice> {
-    let title = match step.action {
-        crate::models::JobAction::Retry if cfg.tag_pipeline_failed => format!(
-            "{} lỗi ở {} · đã tự chạy lại ({}/{})",
-            watch.tag, step.job_name, step.attempt, retry_limit
+    let (kind, title) = match step.action {
+        crate::models::JobAction::Retry if cfg.tag_pipeline_failed => (
+            NoticeKind::PipelineFailed,
+            format!(
+                "{} lỗi ở {} · đã tự chạy lại ({}/{})",
+                watch.tag, step.job_name, step.attempt, retry_limit
+            ),
         ),
-        crate::models::JobAction::Play if cfg.tag_pipeline_manual => {
-            format!("Đã tự chạy {} cho {}", step.job_name, watch.tag)
-        }
+        crate::models::JobAction::Play if cfg.tag_pipeline_manual => (
+            NoticeKind::PipelineManual,
+            format!("Đã tự chạy {} cho {}", step.job_name, watch.tag),
+        ),
         _ => return None,
     };
-    Some(Notice {
-        title,
-        body: format!("{} · {}", watch.component, watch.project),
-        target: NavTarget::focus("deploy", watch.component.clone()),
-    })
+    Some(deploy_notice(watch, kind, title))
 }
 
 /// The watched pipeline (of a tag tg-dock created, or after a job it ran) settled: it failed,
@@ -397,21 +562,33 @@ pub fn tag_notice(watch: &TagWatch, cfg: &NotifyConfig) -> Option<Notice> {
         return None;
     }
     let pipeline = watch.pipeline.as_ref()?;
-    let title = match pipeline.status {
-        PipelineStatus::Failed if cfg.tag_pipeline_failed => format!("Pipeline {} lỗi", watch.tag),
-        PipelineStatus::Success if cfg.tag_pipeline_success => {
-            format!("Pipeline {} chạy xong", watch.tag)
-        }
-        PipelineStatus::Manual if cfg.tag_pipeline_manual => {
-            format!("{} đang chờ bạn bấm chạy bước tiếp theo", watch.tag)
-        }
+    let (kind, title) = match pipeline.status {
+        PipelineStatus::Failed if cfg.tag_pipeline_failed => (
+            NoticeKind::PipelineFailed,
+            format!("Pipeline {} lỗi", watch.tag),
+        ),
+        PipelineStatus::Success if cfg.tag_pipeline_success => (
+            NoticeKind::PipelineSuccess,
+            format!("Pipeline {} chạy xong", watch.tag),
+        ),
+        PipelineStatus::Manual if cfg.tag_pipeline_manual => (
+            NoticeKind::PipelineManual,
+            format!("{} đang chờ bạn bấm chạy bước tiếp theo", watch.tag),
+        ),
         _ => return None,
     };
-    Some(Notice {
+    Some(deploy_notice(watch, kind, title))
+}
+
+fn deploy_notice(watch: &TagWatch, kind: NoticeKind, title: String) -> Notice {
+    Notice {
+        kind,
         title,
         body: format!("{} · {}", watch.component, watch.project),
+        meta: None,
+        url: watch.pipeline.as_ref().and_then(|p| p.url.clone()),
         target: NavTarget::focus("deploy", watch.component.clone()),
-    })
+    }
 }
 
 // ---------------------------------------------------------------------------

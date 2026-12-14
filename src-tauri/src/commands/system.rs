@@ -7,6 +7,7 @@ use ts_rs::TS;
 
 use super::ui_error;
 use crate::state::AppState;
+use crate::updater::{self, UpdateStatus};
 
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -41,4 +42,24 @@ pub fn open_url(app: AppHandle, state: State<'_, AppState>, url: String) -> Resu
     app.opener()
         .open_url(&url, None::<&str>)
         .map_err(|e| ui_error(UiErrorKind::Http, format!("Không mở được trình duyệt: {e}")))
+}
+
+/// Where the app stands on updates (see `updater`).
+#[tauri::command]
+pub fn update_status(app: AppHandle) -> UpdateStatus {
+    updater::status(&app)
+}
+
+/// Look for a new version now.
+#[tauri::command]
+pub async fn update_check(app: AppHandle) -> UpdateStatus {
+    updater::check(&app, true).await
+}
+
+/// Download, verify and install the new version, then restart. Returns only on failure.
+#[tauri::command]
+pub async fn update_install(app: AppHandle) -> Result<(), UiError> {
+    updater::install(&app)
+        .await
+        .map_err(|e| ui_error(UiErrorKind::Http, e))
 }

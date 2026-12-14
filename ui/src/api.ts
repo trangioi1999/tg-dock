@@ -37,6 +37,7 @@ import type { SourceId } from "./bindings/SourceId";
 import type { ReleaseIssues } from "./bindings/ReleaseIssues";
 import type { ReleaseList } from "./bindings/ReleaseList";
 import type { UiError } from "./bindings/UiError";
+import type { UpdateStatus } from "./bindings/UpdateStatus";
 import type { WorklogInput } from "./bindings/WorklogInput";
 import type { WorktreeUsage } from "./bindings/WorktreeUsage";
 
@@ -100,6 +101,9 @@ export interface Commands {
   worktrees_clean: [{}, CleanResult];
   app_info: [{}, AppInfo];
   open_url: [{ url: string }, null];
+  update_status: [{}, UpdateStatus];
+  update_check: [{}, UpdateStatus];
+  update_install: [{}, null];
 }
 
 export type CommandName = keyof Commands;
@@ -190,4 +194,7 @@ export const api = {
   worktreesClean: () => call("worktrees_clean", {}),
   appInfo: () => call("app_info", {}),
   openUrl: (url: string) => call("open_url", { url }),
+  updateStatus: () => call("update_status", {}),
+  updateCheck: () => call("update_check", {}),
+  updateInstall: () => call("update_install", {}),
 };

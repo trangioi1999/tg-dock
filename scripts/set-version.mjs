@@ -51,7 +51,8 @@ if (arg === "--check") {
     writeFileSync(p, next);
     console.log(`${f.path}: ${arg}`);
   }
-  console.log("Then run `cargo check` (updates Cargo.lock) and `npm install --prefix ui` (updates its lock file).");
+  console.log("Then run `cargo check` (updates Cargo.lock) and `npm install --prefix ui` (updates its lock file),");
+  console.log(`and write the "## ${arg}" section of CHANGELOG.md: it becomes the release notes and the app's "What's new".`);
 } else {
   console.error("Usage: node scripts/set-version.mjs <x.y.z> | --check [vX.Y.Z]");
   process.exit(2);

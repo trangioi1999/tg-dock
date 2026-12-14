@@ -10,3 +10,4 @@ src-tauri/gen/
 
 # Local release archives (e.g. the Windows 7z)
 release/
+src-tauri/tauri.updater.conf.json

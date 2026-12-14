@@ -4,4 +4,8 @@ export type SystemConfig = { tray: boolean, launchAtLogin: boolean,
 /**
  * Background refresh of MR and LinearB, in minutes (1–120).
  */
-pollMinutes: number, };
+pollMinutes: number, 
+/**
+ * Look for a new TG Dock version at start and every few hours.
+ */
+autoUpdate: boolean, };

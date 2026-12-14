@@ -13,11 +13,19 @@ Chạy hết danh sách này trên **một máy macOS và một máy Windows** t
   cargo check --workspace && npm install --prefix ui && npm install
   ```
 - [ ] `node scripts/set-version.mjs --check` báo `ok` cho cả 4 file: `Cargo.toml`, `src-tauri/tauri.conf.json`, `ui/package.json`, `package.json`.
+- [ ] Viết mục `## 0.2.0` trong `CHANGELOG.md`. Đây là ghi chú trên GitHub và trong banner cập nhật của app. `node scripts/release-notes.mjs 0.2.0` in ra đúng nội dung đó.
 - [ ] Commit "chore: release v0.2.0", tạo tag `v0.2.0` rồi push tag. Workflow **Release** sẽ build và tạo GitHub Release ở dạng nháp.
 
-## 2. Secret (tùy chọn)
+## 2. Secret
 
-Thiếu secret thì vẫn build được, chỉ là bản cài chưa ký.
+**Bắt buộc**: khóa ký bản cập nhật (cách tạo xem [`updater.md`](updater.md)). Thiếu khóa thì workflow dừng ngay ở bước đầu.
+
+| Tên | Loại | Dùng cho |
+|---|---|---|
+| `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | secret | ký gói cập nhật |
+| `TAURI_UPDATER_PUBKEY` | variable | khóa công khai được đóng vào app để kiểm tra gói cập nhật |
+
+**Tùy chọn**: thiếu thì vẫn build được, chỉ là bản cài chưa ký.
 
 | Secret | Dùng cho |
 |---|---|
@@ -61,11 +69,17 @@ Thiếu secret thì vẫn build được, chỉ là bản cài chưa ký.
 - [ ] Cho máy ngủ vài phút rồi đánh thức: app làm mới dữ liệu.
 - [ ] Bật "Mở khi đăng nhập", đăng xuất rồi đăng nhập lại: app chạy ẩn trên khay (`--hidden`).
 - [ ] Mở app lần thứ hai thì cửa sổ cũ được đưa lên, không mở thêm app mới.
+- [ ] Windows: thông báo có icon màu, dòng phụ `!MR · project`, nút **Review**/**Xem MR** và **Mở GitLab**. Bấm vào thông báo mở đúng màn hình, bấm **Mở GitLab** mở trình duyệt.
+
+**Tự cập nhật** (cần bản trước đã có updater)
+- [ ] Release nháp có `latest.json` với `darwin-aarch64`, `darwin-x86_64`, `windows-x86_64`, cùng các file `.sig`.
+- [ ] Cài bản trước, Publish bản này, bấm **Check now** trong Settings › System: banner "TG Dock X.Y.Z is ready" hiện ra, **What's new** hiện đúng ghi chú.
+- [ ] **Update and restart**: thanh tải chạy, app mở lại ở bản mới, cấu hình và token vẫn còn.
 
 ## 4. Công bố
 
-- [ ] Ghi chú phát hành trong bản nháp: tính năng mới, lỗi đã sửa, lưu ý khi cài.
-- [ ] Bấm Publish release.
+- [ ] Ghi chú trong bản nháp lấy từ `CHANGELOG.md`. Sửa ở trang GitHub thì không đổi ghi chú trong app (xem [`updater.md`](updater.md)).
+- [ ] Bấm Publish release. Các máy đã cài sẽ thấy bản mới trong vòng 6 giờ, hoặc ngay lần mở app tiếp theo.
 
 ## Ghi chú
 

@@ -4,6 +4,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { SourceChange } from "./bindings/SourceChange";
 import type { TagWatch } from "./bindings/TagWatch";
 import type { ReviewRun } from "./bindings/ReviewRun";
+import type { UpdateStatus } from "./bindings/UpdateStatus";
 import { isTauri } from "./api";
 
 export interface EventPayloads {
@@ -11,6 +12,7 @@ export interface EventPayloads {
   "deploy://watch": TagWatch;
   "runs://update": ReviewRun[];
   "app://navigate": { screen: string; params?: Record<string, string> };
+  "update://state": UpdateStatus;
 }
 
 type Listener<E extends keyof EventPayloads> = (payload: EventPayloads[E]) => void;
