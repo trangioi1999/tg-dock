@@ -49,6 +49,7 @@ fn applies_defaults() {
     assert_eq!(c.ui.theme, Theme::System);
     assert!(c.system.tray && !c.system.launch_at_login);
     assert_eq!(c.system.poll_minutes, 10);
+    assert!(c.system.auto_update);
     assert!(c.notify.linearb_new && c.notify.agent_done && c.notify.tag_pipeline_failed);
     assert_eq!(Config::default(), c);
 }
@@ -362,6 +363,7 @@ fn new_keys_validate() {
         "ui.theme": "light",
         "system.tray": false,
         "system.launchAtLogin": true,
+        "system.autoUpdate": false,
         "notify.linearbNew": false,
         "notify.agentDone": true,
         "notify.tagPipelineFailed": false

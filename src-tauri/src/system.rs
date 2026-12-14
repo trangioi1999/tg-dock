@@ -15,7 +15,7 @@ use tg_dock_core::gitlab::auto::AutoStep;
 use tg_dock_core::models::{ReviewRun, SourceId, SourceStatus, TagWatch};
 use tg_dock_core::notify::{
     auto_notice, poll_tick, synced_label, tag_notice, tray_entries, tray_summary, tray_tooltip,
-    NavTarget, Notice, Notifier, TrayEntry,
+    NavTarget, Notice, NoticeKind, Notifier, TrayEntry,
 };
 use tg_dock_core::secrets::TokenKind;
 
@@ -33,8 +33,8 @@ pub const HIDDEN_ARG: &str = "--hidden";
 #[derive(Default)]
 pub struct SystemState {
     notifier: Mutex<Notifier>,
-    /// The last notice shown: desktop notifications carry no click callback, so the screen is
-    /// opened when the window next gets focus (clicking a notification activates the app).
+    /// The last plain notice shown: those carry no click callback, so the screen is opened when
+    /// the window next gets focus (clicking a notification activates the app).
     pending: Mutex<Option<(Instant, NavTarget)>>,
     runs: Mutex<Vec<ReviewRun>>,
     /// Last menu shown, to rebuild it only when something changed.
@@ -306,19 +306,184 @@ fn refresh_tray(app: &AppHandle) {
 // ---------------------------------------------------------------------------
 
 fn notify(app: &AppHandle, notices: Vec<Notice>) {
+    show_notices(app, notices);
+}
+
+/// Show desktop notifications. On Windows a rich toast (icon, buttons, a click that opens the
+/// right screen); elsewhere title and body, and the screen opens when the window gets focus.
+pub fn show_notices(app: &AppHandle, notices: Vec<Notice>) {
     let Some(last) = notices.last() else { return };
-    if let Some(system) = app.try_state::<SystemState>() {
-        *system.pending.lock().expect("pending") = Some((Instant::now(), last.target.clone()));
-    }
+    let pending = Some((Instant::now(), last.target.clone()));
+    let mut fallback = false;
     for n in &notices {
+        #[cfg(windows)]
+        {
+            match toast::show(app, n) {
+                Ok(()) => continue,
+                Err(e) => log(
+                    app,
+                    &format!("[system] rich toast failed, plain one instead: {e}"),
+                ),
+            }
+        }
+        fallback = true;
         if let Err(e) = app
             .notification()
             .builder()
             .title(&n.title)
-            .body(&n.body)
+            .body(plain_body(n))
             .show()
         {
             log(app, &format!("[system] notification failed: {e}"));
+        }
+    }
+    // Plain notifications carry no click callback: the window opens the screen on focus.
+    if fallback {
+        if let Some(system) = app.try_state::<SystemState>() {
+            *system.pending.lock().expect("pending") = pending;
+        }
+    }
+}
+
+/// Body and small print in one text, for notifications that have no third line.
+fn plain_body(n: &Notice) -> String {
+    match &n.meta {
+        Some(meta) => format!("{}\n{meta}", n.body),
+        None => n.body.clone(),
+    }
+}
+
+/// A click on a notification (`button`: which of its buttons, `None` for the notification).
+pub fn on_notice_click(app: &AppHandle, n: &Notice, button: Option<&str>) {
+    if let Some(system) = app.try_state::<SystemState>() {
+        system.pending.lock().expect("pending").take();
+    }
+    if button == Some(toast::WEB) {
+        if let Some(url) = &n.url {
+            open_external(app, url);
+            return;
+        }
+    }
+    match n.kind {
+        // The update banner shows on every screen.
+        NoticeKind::Update => show_main(app),
+        _ => navigate(app, &n.target),
+    }
+}
+
+fn open_external(app: &AppHandle, url: &str) {
+    use tauri_plugin_opener::OpenerExt;
+    let allowed = app.try_state::<AppState>().is_some_and(|s| {
+        tg_dock_core::url_policy::is_allowed_external_url(url, &s.allowed_url_bases())
+    });
+    if !allowed {
+        log(app, &format!("[system] refused to open {url}"));
+        return;
+    }
+    if let Err(e) = app.opener().open_url(url, None::<&str>) {
+        log(app, &format!("[system] could not open {url}: {e}"));
+    }
+}
+
+/// Windows toasts through WinRT: the notification plugin only sets a title and a body.
+mod toast {
+    /// Argument of the "open in GitLab" button.
+    pub const WEB: &str = "web";
+
+    #[cfg(windows)]
+    pub fn show(app: &tauri::AppHandle, n: &super::Notice) -> Result<(), String> {
+        use tauri_winrt_notification::{IconCrop, Toast};
+
+        let mut toast = Toast::new(&app_id(app)).title(&n.title).text1(&n.body);
+        if let Some(meta) = &n.meta {
+            toast = toast.text2(meta);
+        }
+        if let Some(icon) = icon_file(app, n.kind) {
+            toast = toast.icon(&icon, IconCrop::Circular, "");
+        }
+        toast = toast.add_button(n.kind.action(n.is_summary()), "open");
+        if n.url.is_some() {
+            toast = toast.add_button("Mở GitLab", WEB);
+        }
+        let handle = app.clone();
+        let notice = n.clone();
+        toast = toast.on_activated(move |button| {
+            let handle2 = handle.clone();
+            let notice = notice.clone();
+            // WinRT calls back on its own thread; window work belongs on the main one.
+            let _ = handle.run_on_main_thread(move || {
+                super::on_notice_click(&handle2, &notice, button.as_deref())
+            });
+            Ok(())
+        });
+        toast.show().map_err(|e| e.to_string())
+    }
+
+    /// The installed app's id (set on its Start menu shortcut by the installer); a dev build
+    /// borrows PowerShell's, as the notification plugin does.
+    #[cfg(windows)]
+    fn app_id(app: &tauri::AppHandle) -> String {
+        use tauri::Manager;
+        let exe = tauri::utils::platform::current_exe().ok();
+        let dev = exe
+            .as_ref()
+            .and_then(|e| e.parent())
+            .map(|d| d.display().to_string())
+            .is_some_and(|d| d.ends_with("target\\debug") || d.ends_with("target\\release"));
+        if dev {
+            tauri_winrt_notification::Toast::POWERSHELL_APP_ID.to_string()
+        } else {
+            app.config().identifier.clone()
+        }
+    }
+
+    /// The kind's icon, written once to the cache folder (toasts load images from a file path).
+    #[cfg(windows)]
+    fn icon_file(
+        app: &tauri::AppHandle,
+        kind: tg_dock_core::notify::NoticeKind,
+    ) -> Option<std::path::PathBuf> {
+        use tauri::Manager;
+        let dir = app.path().app_cache_dir().ok()?.join("notify-icons");
+        let path = dir.join(format!("{}-v1.png", kind.slug()));
+        if !path.exists() {
+            std::fs::create_dir_all(&dir).ok()?;
+            std::fs::write(&path, super::icons::png(kind)).ok()?;
+        }
+        Some(path)
+    }
+}
+
+/// The notification icons (drawn by design/tools/notify-icons.mjs).
+#[cfg_attr(not(windows), allow(dead_code))]
+mod icons {
+    use tg_dock_core::notify::NoticeKind;
+
+    pub fn png(kind: NoticeKind) -> &'static [u8] {
+        match kind {
+            NoticeKind::Review => include_bytes!("../icons/notify/review.png"),
+            NoticeKind::Assigned => include_bytes!("../icons/notify/assigned.png"),
+            NoticeKind::Approved => include_bytes!("../icons/notify/approved.png"),
+            NoticeKind::Comment => include_bytes!("../icons/notify/comment.png"),
+            NoticeKind::Linearb => include_bytes!("../icons/notify/linearb.png"),
+            NoticeKind::AgentDone => include_bytes!("../icons/notify/agent-done.png"),
+            NoticeKind::AgentFailed => include_bytes!("../icons/notify/agent-failed.png"),
+            NoticeKind::PipelineFailed => include_bytes!("../icons/notify/pipeline-failed.png"),
+            NoticeKind::PipelineSuccess => include_bytes!("../icons/notify/pipeline-success.png"),
+            NoticeKind::PipelineManual => include_bytes!("../icons/notify/pipeline-manual.png"),
+            NoticeKind::Update => include_bytes!("../icons/notify/update.png"),
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn every_kind_has_a_png() {
+            for kind in NoticeKind::ALL {
+                assert!(png(kind).starts_with(b"\x89PNG"), "{}", kind.slug());
+            }
         }
     }
 }

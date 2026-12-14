@@ -928,3 +928,40 @@ fn only_a_production_job_asks_before_it_starts() {
     back.redeploy = true;
     assert!(job_needs_confirm(&back));
 }
+
+#[test]
+fn finds_the_tag_each_environment_runs() {
+    let j = |id: u64, name: &str, git_ref: &str, status: &str| {
+        json!({"id": id, "name": name, "stage": format!("stage-{name}"), "ref": git_ref, "tag": true, "status": status,
+            "finished_at": format!("2026-12-{:02}T00:00:00Z", id), "web_url": format!("https://gl.test/jobs/{id}")})
+    };
+    let jobs = vec![
+        // dev: 0.2.4 is being deployed over 0.2.3.
+        j(9, "deploy-dev", "host-v0.2.4", "running"),
+        j(8, "deploy-dev", "host-v0.2.3", "success"),
+        j(5, "deploy-dev", "host-v0.2.2", "success"),
+        // uat: last success is 0.2.2 (the older success of 0.2.1 does not count).
+        j(7, "deploy-uat", "host-v0.2.2", "success"),
+        j(3, "deploy-uat", "host-v0.2.1", "success"),
+        // Another component of the same project, and a branch pipeline: ignored.
+        j(10, "deploy-dev", "admin-v1.0.0", "success"),
+        json!({"id": 11, "name": "deploy-dev", "stage": "x", "ref": "develop", "tag": false, "status": "success"}),
+        // prod: only a pending run so far.
+        j(6, "deploy-prod", "host-v0.2.2", "pending"),
+    ];
+    let envs = env_deploys_from_jobs(&jobs, "host-v");
+    let seen: Vec<(&str, Option<&str>, Option<&str>)> = envs
+        .iter()
+        .map(|e| (e.job.as_str(), e.tag.as_deref(), e.deploying.as_deref()))
+        .collect();
+    assert_eq!(
+        seen,
+        [
+            ("deploy-dev", Some("host-v0.2.3"), Some("host-v0.2.4")),
+            ("deploy-uat", Some("host-v0.2.2"), None),
+            ("deploy-prod", None, Some("host-v0.2.2")),
+        ]
+    );
+    assert_eq!(envs[0].finished_at.as_deref(), Some("2026-12-08T00:00:00Z"));
+    assert_eq!(envs[1].url.as_deref(), Some("https://gl.test/jobs/7"));
+}

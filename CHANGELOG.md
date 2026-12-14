@@ -1,0 +1,13 @@
+# Thay đổi
+
+Mỗi bản có một mục `## x.y.z`. Workflow Release lấy mục này làm ghi chú phát hành trên GitHub,
+và app hiện nó trong banner "Có bản mới" (nút **What's new**). Viết ngắn, theo góc nhìn người dùng.
+
+## 1.3.0
+
+- **Tự cập nhật**: app tự kiểm tra bản mới khi mở và mỗi 6 giờ. Có bản mới thì hiện banner, bấm **Update and restart** là tải, kiểm tra chữ ký, cài và mở lại. Cấu hình, token và dữ liệu giữ nguyên. Tắt được trong Settings › System.
+- **Thông báo đẹp hơn trên Windows**: icon màu theo loại (review, approve, comment, LinearB, AI, deploy), tiêu đề nói rõ ai làm gì, dòng phụ `!MR · project`, nút **Review** / **Xem MR** / **Duyệt diff** và **Mở GitLab**. Bấm vào thông báo là mở thẳng đúng màn hình.
+
+## 1.2.1
+
+- Bản cuối cùng phải cài lại bằng tay. Từ 1.3.0 trở đi app tự cập nhật.

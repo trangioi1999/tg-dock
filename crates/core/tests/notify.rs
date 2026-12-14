@@ -58,14 +58,46 @@ fn new_mrs_to_review_are_announced_once() {
         "linearb",
     );
     assert_eq!(out.len(), 1);
-    assert_eq!(out[0].title, "MR mới cần bạn review · !2");
+    assert_eq!(out[0].kind, NoticeKind::Review);
+    assert_eq!(out[0].title, "MR mới cần bạn review");
+    assert_eq!(out[0].body, "MR 2");
+    assert_eq!(out[0].meta.as_deref(), Some("!2 · p"));
     assert_eq!(out[0].target, NavTarget::focus("mr", "7:2"));
+    assert!(!out[0].is_summary());
     assert!(n
         .on_mr(&lists(vec![mr(1, false), mr(2, false)]), &cfg(), "linearb")
         .is_empty());
     let out = n.on_mr(&lists(vec![mr(4, false), mr(5, false)]), &cfg(), "linearb");
     assert_eq!(out[0].title, "2 MR mới cần bạn review");
+    assert_eq!(out[0].body, "!4 MR 4\n!5 MR 5");
     assert_eq!(out[0].target, NavTarget::screen("mr"));
+    assert!(out[0].is_summary());
+}
+
+#[test]
+fn a_review_notice_names_the_author_links_gitlab_and_folds_long_lists() {
+    let mut n = Notifier::default();
+    n.on_mr(&lists(vec![]), &cfg(), "linearb");
+    let mut one = mr(1393, false);
+    one["author"] = user("an");
+    one["reference"] = json!("bank/credit/credit-service!1393");
+    one["url"] =
+        json!("https://gitlab.example.com/bank/credit/credit-service/-/merge_requests/1393");
+    let out = n.on_mr(&lists(vec![one]), &cfg(), "linearb");
+    assert_eq!(out[0].title, "Name an cần bạn review");
+    assert_eq!(out[0].meta.as_deref(), Some("!1393 · credit-service"));
+    assert!(out[0].url.as_deref().unwrap().ends_with("/1393"));
+    assert_eq!(out[0].kind.action(out[0].is_summary()), "Review");
+
+    let mut n = Notifier::default();
+    n.on_mr(&lists(vec![]), &cfg(), "linearb");
+    let out = n.on_mr(
+        &lists((1..=5).map(|i| mr(i, false)).collect()),
+        &cfg(),
+        "linearb",
+    );
+    assert_eq!(out[0].body, "!1 MR 1\n!2 MR 2\n!3 MR 3\nvà 2 MR khác");
+    assert_eq!(out[0].kind.action(true), "Xem MR");
 }
 
 fn user(u: &str) -> Value {
@@ -103,8 +135,10 @@ fn mrs_assigned_to_me_by_others_are_announced() {
         "linearb",
     );
     assert_eq!(out.len(), 1);
-    assert_eq!(out[0].title, "MR mới giao cho bạn · !9");
-    assert_eq!(out[0].body, "Name an: MR 9");
+    assert_eq!(out[0].kind, NoticeKind::Assigned);
+    assert_eq!(out[0].title, "Name an giao MR cho bạn");
+    assert_eq!(out[0].body, "MR 9");
+    assert_eq!(out[0].meta.as_deref(), Some("!9 · p"));
     assert_eq!(out[0].target, NavTarget::focus("mr", "7:9"));
 }
 
@@ -132,8 +166,15 @@ fn approvals_and_comments_on_my_mrs_are_announced() {
         "linearb",
     );
     let titles: Vec<&str> = out.iter().map(|n| n.title.as_str()).collect();
-    assert_eq!(titles, ["Name bob đã approve · !1", "1 comment mới · !1"]);
-    assert_eq!(out[1].body, "Name bob: MR 1");
+    assert_eq!(
+        titles,
+        [
+            "Name bob đã approve MR của bạn",
+            "Name bob vừa comment trên MR của bạn"
+        ]
+    );
+    assert_eq!(out[1].body, "MR 1");
+    assert_eq!(out[1].meta.as_deref(), Some("!1 · p · 1 comment mới"));
     // Nothing new: nothing announced.
     assert!(n
         .on_mr(
@@ -196,8 +237,12 @@ fn new_linearb_threads_per_mr_and_folded_when_many() {
     let out = n.on_linearb(&linearb(&[(1, &["a", "b", "c"]), (2, &["d"])]), &cfg());
     assert_eq!(
         out.iter().map(|x| x.title.as_str()).collect::<Vec<_>>(),
-        vec!["2 comment LinearB mới · !1", "1 comment LinearB mới · !2"]
+        vec![
+            "LinearB để lại 2 comment mới",
+            "LinearB để lại 1 comment mới"
+        ]
     );
+    assert_eq!(out[0].meta.as_deref(), Some("!1 · p"));
     assert_eq!(out[0].target, NavTarget::focus("review", "7:1"));
     let out = n.on_linearb(
         &linearb(&[(1, &["a", "e"]), (2, &["f"]), (3, &["g"]), (4, &["h"])]),
@@ -226,13 +271,16 @@ fn agent_finished_or_failed() {
     n.on_runs(&[run("r", "coding"), run("s", "coding")], &cfg());
     let out = n.on_runs(&[run("r", "awaiting_approval"), run("s", "failed")], &cfg());
     assert_eq!(out.len(), 2);
-    assert_eq!(out[0].title, "AI sửa xong · !482");
+    assert_eq!(out[0].kind, NoticeKind::AgentDone);
+    assert_eq!(out[0].title, "AI sửa xong, chờ bạn duyệt");
+    assert_eq!(out[0].body, "MR !482");
     assert_eq!(
-        out[0].body,
-        "2 comment LinearB · 2 file đổi. Bấm để duyệt diff."
+        out[0].meta.as_deref(),
+        Some("!482 · 2 comment LinearB · 2 file đổi")
     );
     assert_eq!(out[0].target, NavTarget::focus("review", "run:r"));
-    assert_eq!(out[1].title, "AI sửa lỗi · !482");
+    assert_eq!(out[1].kind, NoticeKind::AgentFailed);
+    assert_eq!(out[1].title, "AI chưa sửa được");
     assert_eq!(out[1].body, "boom");
     // Same status again: nothing.
     assert!(n
@@ -248,6 +296,8 @@ fn watch(status: &str, done: bool) -> TagWatch {
 fn failed_tag_pipeline() {
     let n = tag_notice(&watch("failed", true), &cfg()).unwrap();
     assert_eq!(n.title, "Pipeline gw-v3.1.4 lỗi");
+    assert_eq!(n.kind, NoticeKind::PipelineFailed);
+    assert_eq!(n.body, "gw · bb/gw");
     assert_eq!(n.target, NavTarget::focus("deploy", "gw"));
     assert!(tag_notice(&watch("failed", false), &cfg()).is_none());
     assert!(tag_notice(&watch("running", true), &cfg()).is_none());

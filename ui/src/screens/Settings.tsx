@@ -22,6 +22,7 @@ import type { SourceCheck } from "../bindings/SourceCheck";
 import type { WeekdayId } from "../bindings/WeekdayId";
 import type { WorktreeUsage } from "../bindings/WorktreeUsage";
 import { Skeleton } from "../components/common";
+import { UpdateStatusLine } from "../components/Update";
 import { ConfirmDialog, Dialog, me, Page, Segmented } from "../components/layout";
 import { CompIcon } from "../components/CompIcon";
 import { PickTools, RepoComponentTable, useRepoComponents } from "../components/RepoComponents";
@@ -1758,6 +1759,7 @@ function SystemPanel({ view, d }: { view: SettingsView; d: Draft }) {
         </label>
         <Toggle k="system.tray" d={d} label="Menu bar icon" hint="Closing the window keeps the app running to refresh and notify" />
         <Toggle k="system.launchAtLogin" d={d} label="Launch at login" />
+        <Toggle k="system.autoUpdate" d={d} label="Check for updates automatically" hint="When TG Dock starts and every 6 hours. Nothing installs until you choose to" />
         <div class="two" style={{ marginTop: "8px" }}>
           <Field label="Refresh MRs and LinearB every (minutes)" k="system.pollMinutes" id="f-poll">
             <NumberInput k="system.pollMinutes" d={d} id="f-poll" min={1} max={120} />
@@ -1773,6 +1775,7 @@ function SystemPanel({ view, d }: { view: SettingsView; d: Draft }) {
           <b style={{ fontSize: "16px" }}>TG Dock</b>
           <br />
           <small style={{ color: "var(--muted)" }}>{info ? `Version ${info.version} · ${info.os}` : "Version …"}</small>
+          <UpdateStatusLine />
         </div>
         <span style={{ flex: 1 }} />
         <dl class="kv" style={{ gridTemplateColumns: "auto minmax(0, 1fr)", gap: "4px 12px", fontSize: "12px", maxWidth: "60%" }}>

@@ -415,7 +415,7 @@ export function config(): Config {
       kiro: { command: "kiro-cli", args: ["chat", "--no-interactive"] },
     },
     ui: { theme: "system" },
-    system: { tray: true, launchAtLogin: false, pollMinutes: 10 },
+    system: { tray: true, launchAtLogin: false, pollMinutes: 10, autoUpdate: true },
     notify: { linearbNew: true, agentDone: true, tagPipelineFailed: true, tagPipelineSuccess: true, tagPipelineManual: true, mrReviewNew: true, mrActivity: true },
   };
 }

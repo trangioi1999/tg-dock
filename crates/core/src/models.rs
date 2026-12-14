@@ -1191,6 +1191,32 @@ pub struct JobPlan {
     pub redeploy: bool,
 }
 
+/// What a deploy job last put on its environment: the newest successful run of that job on a
+/// version tag of the component, and a run going on now on another tag.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct EnvDeploy {
+    /// Job name ("deploy-dev").
+    pub job: String,
+    pub stage: String,
+    /// The tag that succeeded last; missing when only a run in progress was found.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub tag: Option<String>,
+    /// ISO 8601: when that run finished.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub finished_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub url: Option<String>,
+    /// A newer run of the job, still pending or running, and its tag.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub deploying: Option<String>,
+}
+
 /// A version tag of a component, for "Redeploy an older tag".
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]

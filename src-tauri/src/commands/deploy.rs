@@ -14,8 +14,8 @@ use tg_dock_core::config::{DeployComponentConfig, DeployPreset};
 
 use tg_dock_core::gitlab::auto::next_auto_step;
 use tg_dock_core::gitlab::deploy::{
-    create_batch, create_planned_tag, job_needs_confirm, plan_batch, plan_job, plan_redeploy,
-    plan_tag, redeploy_stages, run_planned_job, tag_branches, tag_pipeline_stages,
+    create_batch, create_planned_tag, env_deploys, job_needs_confirm, plan_batch, plan_job,
+    plan_redeploy, plan_tag, redeploy_stages, run_planned_job, tag_branches, tag_pipeline_stages,
     version_tag_list,
 };
 use tg_dock_core::gitlab::mapper::map_pipeline_ref;
@@ -23,8 +23,8 @@ use tg_dock_core::gitlab::watch::{watch_after_job, watch_tag_pipeline};
 use tg_dock_core::gitlab::GitLabClient;
 use tg_dock_core::http::to_ui_error;
 use tg_dock_core::models::{
-    BatchTagPlan, Bump, DeployStage, JobAction, JobPlan, Planned, SourceId, TagPlan, TagResult,
-    TagWatch, UiError, UiErrorKind, VersionTag,
+    BatchTagPlan, Bump, DeployStage, EnvDeploy, JobAction, JobPlan, Planned, SourceId, TagPlan,
+    TagResult, TagWatch, UiError, UiErrorKind, VersionTag,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -414,6 +414,25 @@ pub async fn deploy_tags(
     let c = self::component(&state, &component)?;
     let client = state.board.gitlab_for_actions()?;
     version_tag_list(&client, &c, &CancellationToken::new())
+        .await
+        .map_err(|e| {
+            to_ui_error(
+                &e,
+                &format!("GitLab ({})", c.project),
+                client.http().timeout(),
+            )
+        })
+}
+
+/// The tag each deploy job last put on its environment, and runs going on now.
+#[tauri::command]
+pub async fn deploy_env_tags(
+    state: State<'_, AppState>,
+    component: String,
+) -> Result<Vec<EnvDeploy>, UiError> {
+    let c = self::component(&state, &component)?;
+    let client = state.board.gitlab_for_actions()?;
+    env_deploys(&client, &c, &CancellationToken::new())
         .await
         .map_err(|e| {
             to_ui_error(

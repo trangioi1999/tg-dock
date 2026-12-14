@@ -5,6 +5,7 @@ import type { Args, CommandName, Handler, Result } from "./api";
 import type { BoardState } from "./bindings/BoardState";
 import type { Config } from "./bindings/Config";
 import type { ReviewRun } from "./bindings/ReviewRun";
+import type { UpdateStatus } from "./bindings/UpdateStatus";
 import type { SourceId } from "./bindings/SourceId";
 import type { SourceState } from "./bindings/SourceState";
 import { emitLocal } from "./events";
@@ -19,6 +20,8 @@ export interface MockOptions {
   delayMs?: number;
   /** Only one tool set up (`?setup=jira|gitlab`): the other has no token. */
   setup?: "jira" | "gitlab";
+  /** A new version waits (`?update=1`): the update banner and its download. */
+  update?: boolean;
 }
 
 type Impl = { [C in CommandName]?: (args: Args<C>) => Result<C> | Promise<Result<C>> };
@@ -30,6 +33,19 @@ function setDotted(target: Record<string, unknown>, key: string, value: unknown)
   let obj = target;
   for (const p of parts.slice(0, -1)) obj = obj[p] as Record<string, unknown>;
   obj[parts[parts.length - 1]] = value;
+}
+
+function mockTags(component: string) {
+  const c = fx.deployComponents().find((x) => x.name === component || component.startsWith(`${x.name}-`));
+  if (!c?.latestVersion) return [];
+  const [ma, mi, pa] = c.latestVersion;
+  return Array.from({ length: Math.min(pa + 1, 8) }, (_, i) => ({
+    tag: `${c.tagPrefix}${ma}.${mi}.${pa - i}`,
+    sha: `sha${i}`,
+    // Tags TG Dock made say their branch; older ones (here every third) do not.
+    branch: i % 3 === 2 ? undefined : i % 2 ? "master" : "develop",
+    at: new Date(Date.now() - (i + 1) * 2 * 86_400_000).toISOString(),
+  }));
 }
 
 export function createMock(options: MockOptions = {}): Handler {
@@ -149,7 +165,34 @@ export function createMock(options: MockOptions = {}): Handler {
     );
   }
 
+  const NOTES = "## 1.3.0\n\n- Desktop notifications show who asked, the project and a Review button.\n- TG Dock updates itself: this banner.\n- Fixed the sprint report missing sub-tasks.";
+  let update: UpdateStatus = options.update
+    ? { enabled: true, phase: "available", current: "1.2.1", available: { version: "1.3.0", notes: NOTES, date: "2026-12-14T03:00:00Z" }, downloaded: 0, checkedAt: new Date().toISOString() }
+    : { enabled: true, phase: "upToDate", current: "1.2.1", downloaded: 0, checkedAt: new Date().toISOString() };
+  const setUpdate = (next: UpdateStatus) => {
+    update = next;
+    emitLocal("update://state", next);
+  };
   const impl: Impl = {
+    update_status: () => update,
+    update_check: async () => {
+      setUpdate({ ...update, phase: "checking" });
+      await sleep(delay * 3);
+      setUpdate({ ...update, phase: update.available ? "available" : "upToDate", checkedAt: new Date().toISOString() });
+      return update;
+    },
+    update_install: async () => {
+      const total = 9_400_000;
+      for (let done = 0; done <= total; done += 940_000) {
+        setUpdate({ ...update, phase: "downloading", downloaded: done, total });
+        await sleep(200);
+      }
+      setUpdate({ ...update, phase: "installing", downloaded: total });
+      await sleep(1500);
+      // A browser cannot restart: pretend it failed so the banner shows its error state.
+      setUpdate({ ...update, phase: "error", error: "Mock mode cannot restart the app." });
+      throw { kind: "http", message: "Mock mode cannot restart the app." };
+    },
     board_get: () => state,
     board_ensure: async ({ sources }) => (await load(sources, false), state),
     board_refresh: async ({ sources }) => (await load(sources, true), state),
@@ -294,7 +337,7 @@ export function createMock(options: MockOptions = {}): Handler {
     },
     worktrees_usage: () => ({ root: config.review.worktreeRoot, count: 3, bytes: 412_000_000 }),
     worktrees_clean: async () => (await sleep(delay), { removed: 3, kept: 0, freedBytes: 412_000_000, errors: [] }),
-    app_info: () => ({ version: "0.1.0", os: "macos", configPath: "config.json", logPath: "tg-dock.log" }),
+    app_info: () => ({ version: "1.2.1", os: "macos", configPath: "config.json", logPath: "tg-dock.log" }),
     review_runs: () => runs,
     review_start: async ({ req }) => {
       await sleep(delay);
@@ -413,16 +456,19 @@ export function createMock(options: MockOptions = {}): Handler {
     },
     deploy_tags: async ({ component }) => {
       await sleep(delay);
-      const c = fx.deployComponents().find((x) => x.name === component || component.startsWith(`${x.name}-`));
-      if (!c?.latestVersion) return [];
-      const [ma, mi, pa] = c.latestVersion;
-      return Array.from({ length: Math.min(pa + 1, 8) }, (_, i) => ({
-        tag: `${c.tagPrefix}${ma}.${mi}.${pa - i}`,
-        sha: `sha${i}`,
-        // Tags TG Dock made say their branch; older ones (here every third) do not.
-        branch: i % 3 === 2 ? undefined : i % 2 ? "master" : "develop",
-        at: new Date(Date.now() - (i + 1) * 2 * 86_400_000).toISOString(),
-      }));
+      return mockTags(component);
+    },
+    deploy_env_tags: async ({ component }) => {
+      await sleep(delay * 2);
+      const tags = mockTags(component);
+      if (!tags.length) return [];
+      const at = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+      // dev runs the latest tag and is getting… nothing new; uat is two tags behind; prod one more.
+      return [
+        { job: "deploy-dev", stage: "deploy dev", tag: tags[0].tag, finishedAt: at(1) },
+        { job: "deploy-uat", stage: "deploy UAT", tag: tags[Math.min(2, tags.length - 1)].tag, finishedAt: at(50), deploying: tags.length > 1 ? tags[1].tag : undefined },
+        ...(tags.length > 3 ? [{ job: "deploy-prod", stage: "deploy prod", tag: tags[3].tag, finishedAt: at(120) }] : []),
+      ];
     },
     deploy_tag_branches: async () => {
       await sleep(delay);

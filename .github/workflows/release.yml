@@ -1,7 +1,9 @@
 name: Release
 
-# Pushing a tag v* builds macOS (universal dmg) and Windows (msi + nsis) and attaches them to a
-# draft GitHub Release. Signing and notarization run only when the secrets exist.
+# Pushing a tag v* builds macOS (universal dmg) and Windows (msi + nsis) into one draft GitHub
+# Release, with the signed update packages and latest.json the app checks for new versions.
+# The release notes come from the tag's section of CHANGELOG.md. Apple signing and notarization
+# run only when their secrets exist; the update key is required (see docs/updater.md).
 
 on:
   push:
@@ -19,17 +21,49 @@ env:
   TAG: ${{ github.event.inputs.tag || github.ref_name }}
 
 jobs:
-  version:
+  release:
     runs-on: ubuntu-latest
+    outputs:
+      id: ${{ steps.draft.outputs.id }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ env.TAG }}
+
       - name: Versions match the tag
         run: node scripts/set-version.mjs --check "$TAG"
 
+      - name: Update key is set
+        env:
+          PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+          PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -z "$PUBKEY" ] || [ -z "$PRIVATE_KEY" ]; then
+            echo "::error::Missing the update key: variable TAURI_UPDATER_PUBKEY and secret TAURI_SIGNING_PRIVATE_KEY (see docs/updater.md)."
+            exit 1
+          fi
+
+      - name: Release notes from CHANGELOG.md
+        run: node scripts/release-notes.mjs "$TAG" > release-notes.md
+
+      # One draft for both builds (two jobs creating it at once would make two drafts).
+      - name: Draft release
+        id: draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -n1)
+          if [ -z "$id" ]; then
+            id=$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases" \
+              -f tag_name="$TAG" -f name="TG Dock $TAG" -F draft=true -F prerelease=false \
+              -f body="$(cat release-notes.md)" --jq .id)
+          else
+            echo "Reusing release $id for $TAG"
+          fi
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
   build:
-    needs: version
+    needs: release
     strategy:
       fail-fast: false
       matrix:
@@ -81,14 +115,35 @@ jobs:
             if [ -n "${!v}" ]; then echo "$v=${!v}" >> "$GITHUB_ENV"; fi
           done
 
+      # The public key goes into the app; with it the build also makes the signed update packages.
+      # Local builds have no key, so they neither make them nor check for updates.
+      - name: Updater config
+        shell: bash
+        env:
+          PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+        run: |
+          node -e 'require("fs").writeFileSync("src-tauri/tauri.updater.conf.json", JSON.stringify({ bundle: { createUpdaterArtifacts: true }, plugins: { updater: { pubkey: process.env.PUBKEY.trim() } } }, null, 2))'
+
+      - name: Release notes from CHANGELOG.md
+        shell: bash
+        run: |
+          {
+            echo 'NOTES<<TG_DOCK_NOTES_EOF'
+            node scripts/release-notes.mjs "$TAG"
+            echo 'TG_DOCK_NOTES_EOF'
+          } >> "$GITHUB_ENV"
+
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
+          releaseId: ${{ needs.release.outputs.id }}
           tagName: ${{ env.TAG }}
-          releaseName: tg-dock ${{ env.TAG }}
-          releaseBody: |
-            Bản nháp do workflow Release tạo. Trước khi công bố, chạy hết docs/release-checklist.md trên một máy macOS và một máy Windows.
-          releaseDraft: true
-          prerelease: false
-          args: ${{ matrix.args }}
+          # The notes of latest.json: what the app's update banner shows.
+          releaseBody: ${{ env.NOTES }}
+          includeUpdaterJson: true
+          # Windows updates through the NSIS installer (per-user install, no admin prompt).
+          updaterJsonPreferNsis: true
+          args: ${{ matrix.args }} --config src-tauri/tauri.updater.conf.json

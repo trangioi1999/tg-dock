@@ -14,7 +14,8 @@ use crate::config::DeployComponentConfig;
 use crate::http::{to_ui_error, RequestError};
 use crate::models::{
     BatchTagPlan, BranchAhead, Bump, DeployBranch, DeployComponent, DeployData, DeployStage,
-    JobAction, JobPlan, SkippedComponent, TagPlan, TagResult, UiError, UiErrorKind, VersionTag,
+    EnvDeploy, JobAction, JobPlan, SkippedComponent, TagPlan, TagResult, UiError, UiErrorKind,
+    VersionTag,
 };
 use crate::semver::{latest_tag, next_tag, parse_tag_version, tag_prefixes, LatestTag};
 
@@ -606,6 +607,67 @@ pub async fn version_tag_list(
         .map(|(_, t)| t)
         .take(REDEPLOY_TAGS)
         .collect())
+}
+
+/// Pages of recent jobs read to find what each environment runs (100 jobs a page).
+const ENV_JOB_PAGES: usize = 3;
+
+/// What each deploy job of the component last put on its environment (see [`EnvDeploy`]).
+pub async fn env_deploys(
+    client: &GitLabClient,
+    c: &DeployComponentConfig,
+    cancel: &CancellationToken,
+) -> Result<Vec<EnvDeploy>, RequestError> {
+    let jobs = client
+        .recent_jobs(&c.project, ENV_JOB_PAGES, cancel)
+        .await?;
+    Ok(env_deploys_from_jobs(&jobs, &c.tag_prefix))
+}
+
+/// From jobs newest first: per job name, the newest success on a version tag with `prefix`, and
+/// a newer pending or running one. Names in the order first seen (newest first).
+pub fn env_deploys_from_jobs(jobs: &[Value], prefix: &str) -> Vec<EnvDeploy> {
+    let mut sorted: Vec<&Value> = jobs
+        .iter()
+        .filter(|j| j.get("tag").and_then(Value::as_bool).unwrap_or(false))
+        .filter(|j| st(j, "ref").is_some_and(|r| parse_tag_version(r, prefix).is_some()))
+        .collect();
+    sorted.sort_by_key(|j| std::cmp::Reverse(uint(j, "id")));
+    let mut out: Vec<EnvDeploy> = Vec::new();
+    for job in sorted {
+        let name = string(job, "name");
+        let status = string(job, "status");
+        let git_ref = string(job, "ref");
+        let i = match out.iter().position(|e| e.job == name) {
+            Some(i) => i,
+            None => {
+                out.push(EnvDeploy {
+                    job: name,
+                    stage: string(job, "stage"),
+                    tag: None,
+                    finished_at: None,
+                    url: None,
+                    deploying: None,
+                });
+                out.len() - 1
+            }
+        };
+        let entry = &mut out[i];
+        // Newest first: once the last success is known, older runs change nothing.
+        if entry.tag.is_some() {
+            continue;
+        }
+        match status.as_str() {
+            "success" => {
+                entry.tag = Some(git_ref);
+                entry.finished_at = st(job, "finished_at").map(str::to_string);
+                entry.url = st(job, "web_url").map(str::to_string);
+            }
+            "running" | "pending" if entry.deploying.is_none() => entry.deploying = Some(git_ref),
+            _ => {}
+        }
+    }
+    out
 }
 
 /// "Deploy host-v1.2.3 from develop" → "develop": the branch a tag message names.

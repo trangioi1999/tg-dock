@@ -31,7 +31,7 @@ gửi thông báo. Phần sửa comment LinearB viết thành thư viện riêng
 - AI review MR.
 - Bot chạy tự động (`tg-dock-bot`): chỉ để chỗ trong workspace, chưa viết.
 - Linux build (Tauri làm được, nhưng chưa ai cần; không chặn nếu sau này bật).
-- Tự cập nhật app (updater) — để đợt sau, xem §13.
+- Tự cập nhật app (updater): đã làm, xem §12 và `docs/updater.md`.
 
 ### Phản mục tiêu (làm vậy là hỏng, dù chạy được)
 - Token lọt ra ngoài keychain: vào file config, log, giao diện, hay tham số dòng lệnh.
@@ -532,9 +532,12 @@ Chuỗi giao diện tiếng Việt, viết thẳng trong component (chưa cần 
 - Ký Windows: tùy chọn (`WINDOWS_CERTIFICATE`); không ký → SmartScreen cảnh báo.
 - Icon: sinh bằng `tauri icon design/brand/tg-dock-icon-1024.png`; icon tray từ `tg-dock-mark.svg`.
 - Phiên bản: một nguồn ở `src-tauri/Cargo.toml`, script đồng bộ sang `tauri.conf.json` và `ui/package.json`.
+- Tự cập nhật: `tauri-plugin-updater`, endpoint `releases/latest/download/latest.json`. Gói cập nhật ký bằng khóa
+  minisign (secret `TAURI_SIGNING_PRIVATE_KEY`, khóa công khai ở variable `TAURI_UPDATER_PUBKEY`, CI ghi vào
+  `tauri.updater.conf.json`). Ghi chú lấy từ `CHANGELOG.md`. App kiểm tra 20 s sau khi mở và mỗi 6 giờ
+  (`system.autoUpdate`); có bản mới thì hiện banner và một thông báo; chỉ tải về khi user bấm. Chi tiết ở `docs/updater.md`.
 
 ## 13. Để sau
-- Updater (`tauri-plugin-updater` + khóa ký cập nhật).
 - `tg-dock-bot`: chạy `ReviewFixRunner` theo lịch, tự push vào nhánh riêng và mở MR thay vì push thẳng.
 - Thay logo Jira/GitLab trong icon app nếu phát hành công khai.
 - Linux.

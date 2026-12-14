@@ -3,6 +3,7 @@ import { useEffect } from "preact/hooks";
 import { api, asUiError, isTauri } from "./api";
 import { Palette, focusItem } from "./components/Palette";
 import { NotificationsPop, notifOpen } from "./components/Notifications";
+import { UpdateBanner, watchUpdates } from "./components/Update";
 import { resolveNavigate } from "./lib/nav";
 import { ErrorBox } from "./components/common";
 import { ConfirmDialog, Dock, Side, Toasts, Top, toggleTheme } from "./components/layout";
@@ -62,6 +63,10 @@ export function App() {
       const prev = unlisten;
       unlisten = () => (prev?.(), u());
     });
+    void watchUpdates().then((u) => {
+      const prev = unlisten;
+      unlisten = () => (prev?.(), u());
+    });
     void api
       .reviewRuns()
       .then((runs) => (reviewRuns.value = runs))
@@ -105,6 +110,7 @@ export function App() {
       <Side onMenu={() => setMenu(!menu)} />
       <section class="main">
         <Top />
+        <UpdateBanner />
         {behind ? h(behind, {}) : <Placeholder screen={current} />}
         {showDock.value && <Dock />}
       </section>

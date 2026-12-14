@@ -58,6 +58,7 @@ pub const PATCH_KEYS: &[&str] = &[
     "system.tray",
     "system.launchAtLogin",
     "system.pollMinutes",
+    "system.autoUpdate",
     "notify.linearbNew",
     "notify.agentDone",
     "notify.tagPipelineFailed",
@@ -465,6 +466,7 @@ fn check(key: &str, v: &Value) -> Checked {
             .ok_or("Chu kỳ kiểm tra phải từ 1 đến 120 phút."),
         "system.tray"
         | "system.launchAtLogin"
+        | "system.autoUpdate"
         | "notify.linearbNew"
         | "notify.agentDone"
         | "notify.tagPipelineFailed"

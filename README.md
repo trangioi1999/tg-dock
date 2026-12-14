@@ -39,7 +39,7 @@ npx tauri dev
 
 - Xem UI không cần Rust: chạy `cd ui && npx vite --port 1420` rồi mở `http://localhost:1420/?mock=1` (thêm `&setup=jira` hoặc `&setup=gitlab` để xem bản chỉ Jira / chỉ GitLab).
 - Kiểm tra trước khi commit: xem [`docs/HANDOFF.md`](docs/HANDOFF.md) §3.
-- Phát hành: chạy `node scripts/set-version.mjs <x.y.z>`, push tag `v<x.y.z>`, rồi làm theo [`docs/release-checklist.md`](docs/release-checklist.md).
+- Phát hành: chạy `node scripts/set-version.mjs <x.y.z>`, viết mục `## x.y.z` trong [`CHANGELOG.md`](CHANGELOG.md), push tag `v<x.y.z>`, rồi làm theo [`docs/release-checklist.md`](docs/release-checklist.md). App đã cài tự thấy bản mới và tự cập nhật (xem [`docs/updater.md`](docs/updater.md)).
 
 ## Thiết kế
 

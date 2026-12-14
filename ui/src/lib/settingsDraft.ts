@@ -35,6 +35,7 @@ export const DRAFT_KEYS = [
   "system.tray",
   "system.launchAtLogin",
   "system.pollMinutes",
+  "system.autoUpdate",
   "notify.linearbNew",
   "notify.agentDone",
   "notify.tagPipelineFailed",

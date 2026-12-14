@@ -260,6 +260,9 @@ pub struct SystemConfig {
     pub launch_at_login: bool,
     /// Background refresh of MR and LinearB, in minutes (1–120).
     pub poll_minutes: u32,
+    /// Look for a new TG Dock version at start and every few hours.
+    #[serde(default = "yes")]
+    pub auto_update: bool,
 }
 
 fn yes() -> bool {
@@ -459,6 +462,7 @@ impl Config {
                 tray: bool_or(get("system.tray"), true),
                 launch_at_login: bool_or(get("system.launchAtLogin"), false),
                 poll_minutes: num(get("system.pollMinutes"), 10.0, 1.0, 120.0).round() as u32,
+                auto_update: bool_or(get("system.autoUpdate"), true),
             },
             notify: NotifyConfig {
                 linearb_new: bool_or(get("notify.linearbNew"), true),
