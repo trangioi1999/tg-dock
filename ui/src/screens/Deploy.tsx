@@ -77,7 +77,7 @@ export function Deploy() {
       title="Deploy"
       sub={sub}
       right={
-        <button class="btn ghost sm" disabled={!current.length} onClick={() => copyText(current.join(" "))}>
+        <button class="btn ghost sm" disabled={!current.length} onClick={() => copyText(current.join("\n"))}>
           Copy all current tags
         </button>
       }
@@ -315,7 +315,7 @@ function DeployBody({ list, branches, branch, onBranch }: { list: DeployComponen
           <button class="btn ghost sm" onClick={() => setPicked([])}>
             Clear
           </button>
-          <button class="btn ghost sm" onClick={() => copyText(newTags.map((t) => t.tag).join(" "))}>
+          <button class="btn ghost sm" onClick={() => copyText(newTags.map((t) => t.tag).join("\n"))}>
             Copy tags
           </button>
           <button class="btn sm" disabled={busy} onClick={create}>
