@@ -13,6 +13,7 @@ import type { DeployComponent } from "../bindings/DeployComponent";
 import type { DeployData } from "../bindings/DeployData";
 import type { DeployJob } from "../bindings/DeployJob";
 import type { DeployStage } from "../bindings/DeployStage";
+import type { EnvDeploy } from "../bindings/EnvDeploy";
 import type { PipelineStatus } from "../bindings/PipelineStatus";
 import type { TagResult } from "../bindings/TagResult";
 import type { TagWatch } from "../bindings/TagWatch";
@@ -43,6 +44,7 @@ import {
   tagLabel,
   type DeployFilter,
 } from "../lib/deploy";
+import { branchTone, deployingEnvs, direction, envName, envSlots, liveEnvs, shortTag, type EnvSlot } from "../lib/redeploy";
 import { board, refresh, settings, toast } from "../store";
 
 function reload() {
@@ -550,18 +552,23 @@ function ComponentRow(props: { c: DeployComponent; branch: string; bump: Bump; s
 /**
  * Deploy an earlier tag again: pick one of the component's version tags, then a job of that tag's
  * pipeline (dev, uat…) to run again. GitLab is checked again and the OS asks before it starts.
+ * The strip on top says which tag each environment runs now; the list marks them too.
  */
 function RedeployDialog({ c, onClose }: { c: DeployComponent; onClose: () => void }) {
   const [tags, setTags] = useState<VersionTag[] | null>(null);
   const [tag, setTag] = useState<string | null>(null);
   // undefined: loading; null: the tag has no pipeline.
   const [stages, setStages] = useState<DeployStage[] | null | undefined>(undefined);
+  // undefined: loading; null: could not be read (the dialog still works without it).
+  const [envs, setEnvs] = useState<EnvDeploy[] | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
   // The first stage builds and tests; deploying means the later ones (dev, uat…).
   const [allJobs, setAllJobs] = useState(false);
   const shown = stages && stages.length > 1 && !allJobs ? stages.slice(1) : stages;
   const picked = tags?.find((t) => t.tag === tag);
+  const slots = useMemo(() => envSlots(envs ?? [], c.stages), [envs, c.stages]);
+  const branchOf = (name?: string) => tags?.find((t) => t.tag === name)?.branch;
 
   useEffect(() => {
     api
@@ -572,6 +579,10 @@ function RedeployDialog({ c, onClose }: { c: DeployComponent; onClose: () => voi
         setTag((list.find((t) => t.tag !== c.latestTag) ?? list[0])?.tag ?? null);
       })
       .catch((e) => setError(asUiError(e).message));
+    api
+      .deployEnvTags(c.name)
+      .then(setEnvs)
+      .catch(() => setEnvs(null));
   }, [c.name]);
 
   useEffect(() => {
@@ -587,13 +598,18 @@ function RedeployDialog({ c, onClose }: { c: DeployComponent; onClose: () => voi
     };
   }, [tag]);
 
+  // Keep the picked tag in view when it is chosen from the strip.
+  useEffect(() => {
+    if (tag) document.getElementById(`rd-${tag}`)?.scrollIntoView({ block: "nearest" });
+  }, [tag]);
+
   const run = async (job: DeployJob) => {
     if (!tag) return;
     setBusy(job.id);
     try {
       const { planId } = await api.deployPlanRedeploy(c.name, tag, job.id);
       if (await api.deployRunJob(planId)) {
-        toast(`Redeploying ${tag} to ${job.name}`, "ok");
+        toast(`Deploying ${tag} to ${envName(job.name)}`, "ok");
         onClose();
       }
     } catch (e) {
@@ -620,6 +636,7 @@ function RedeployDialog({ c, onClose }: { c: DeployComponent; onClose: () => voi
       }
     >
       {error && <p style={{ color: "#b42318", margin: "0 0 10px", fontSize: "13px" }}>{error}</p>}
+      <EnvStrip slots={slots} envs={envs} prefix={c.tagPrefix} branchOf={branchOf} picked={tag} onPick={setTag} />
       <div class="rd-grid">
         <div class="rd-tags" role="listbox" aria-label="Tags">
           {tags === null ? (
@@ -627,20 +644,46 @@ function RedeployDialog({ c, onClose }: { c: DeployComponent; onClose: () => voi
           ) : tags.length === 0 ? (
             <span class="time">No version tags yet.</span>
           ) : (
-            tags.map((t) => (
-              <button key={t.tag} role="option" aria-selected={t.tag === tag} class={`rd-tag ${t.tag === tag ? "on" : ""}`} onClick={() => setTag(t.tag)}>
-                <span class="rd-tag-t">
-                  <span class="code">{t.tag}</span>
-                  {t.branch && <small>from {t.branch}</small>}
-                </span>
-                {t.tag === c.latestTag && <span class="pill grey">current</span>}
-                <span class="time">{t.at ? relativeTime(t.at) : ""}</span>
-              </button>
-            ))
+            tags.map((t) => {
+              const on = liveEnvs(slots, t.tag);
+              const going = deployingEnvs(slots, t.tag);
+              return (
+                <button key={t.tag} id={`rd-${t.tag}`} role="option" aria-selected={t.tag === tag} class={`rd-tag ${t.tag === tag ? "on" : ""}`} onClick={() => setTag(t.tag)}>
+                  <span class="rd-tag-l1">
+                    <b class="code" title={t.tag}>
+                      {shortTag(t.tag, c.tagPrefix)}
+                    </b>
+                    {t.tag === c.latestTag && <span class="rd-latest">latest</span>}
+                    <span class="time">{t.at ? relativeTime(t.at) : ""}</span>
+                  </span>
+                  <span class="rd-tag-l2">
+                    {t.branch ? <BranchChip branch={t.branch} /> : <span class="rd-nobranch">branch not recorded</span>}
+                    {on.map((s) => (
+                      <span key={s.job} class="env-chip live" title={`${c.name} on ${s.env} runs ${t.tag}`}>
+                        {s.env}
+                      </span>
+                    ))}
+                    {going.map((s) => (
+                      <span key={s.job} class="env-chip going" title={`Being deployed to ${s.env} now`}>
+                        → {s.env}
+                      </span>
+                    ))}
+                  </span>
+                </button>
+              );
+            })
           )}
         </div>
         <div class="rd-jobs">
-          {picked && <TagOrigin component={c.name} tag={picked} />}
+          {picked && (
+            <div class="rd-head">
+              <div class="rd-head-t">
+                <b class="code">{picked.tag}</b>
+                <span class="time">{picked.at ? `tagged ${relativeTime(picked.at)}` : ""}</span>
+              </div>
+              <TagOrigin component={c.name} tag={picked} />
+            </div>
+          )}
           {!tag ? null : stages === undefined ? (
             <span class="time">Reading the pipeline of {tag}…</span>
           ) : stages === null || stages.length === 0 ? (
@@ -649,19 +692,53 @@ function RedeployDialog({ c, onClose }: { c: DeployComponent; onClose: () => voi
             [
               ...shown!.map((s) => (
                 <div key={s.name} class="rd-stage">
-                  {s.jobs.map((j) => (
-                    <div key={j.id} class="rd-job">
-                      <span class={`sdot t-${st(j.status)}`} />
-                      <b>{j.name}</b>
-                      <span class="time">{j.rawStatus === "manual" ? "not run yet" : j.rawStatus}</span>
-                      <span style={{ flex: 1 }} />
-                      {j.action && (
-                        <button class="btn ghost sm" disabled={busy !== null} onClick={() => run(j)}>
-                          {busy === j.id ? "Checking…" : j.action === "play" ? `Deploy ${tag} to ${j.name}` : `Redeploy to ${j.name}`}
-                        </button>
-                      )}
-                    </div>
-                  ))}
+                  {s.jobs.map((j) => {
+                    const slot = slots.find((x) => x.job === j.name);
+                    const now = slot?.live?.tag;
+                    const dir = tags && now ? direction(tags, now, tag) : undefined;
+                    const isEnv = !!slot;
+                    return (
+                      <div key={j.id} class={`rd-job ${dir === "same" ? "is-live" : ""}`}>
+                        <div class="rd-job-l1">
+                          {isEnv ? <span class="env-chip big">{slot.env}</span> : <span class={`sdot t-${st(j.status)}`} />}
+                          <b>{j.name}</b>
+                          <span class="time">this tag: {j.rawStatus === "manual" ? "not run yet" : j.rawStatus}</span>
+                          <span style={{ flex: 1 }} />
+                          {j.action && (
+                            <button class={`btn sm ${dir === "same" || !isEnv ? "ghost" : dir === "older" ? "amber" : ""}`} disabled={busy !== null} onClick={() => run(j)}>
+                              {busy === j.id ? "Checking…" : !isEnv ? (j.action === "play" ? "Run" : "Run again") : dir === "same" ? "Deploy again" : dir === "older" ? `Roll back ${slot.env}` : `Deploy to ${slot.env}`}
+                            </button>
+                          )}
+                        </div>
+                        {isEnv && (
+                          <div class="rd-job-l2">
+                            {envs === undefined ? (
+                              <span class="time">Reading what {slot.env} runs…</span>
+                            ) : dir === "same" ? (
+                              <span class="rd-now same">
+                                <i class="live-dot" /> {slot.env} runs this tag now
+                              </span>
+                            ) : now ? (
+                              <span class="rd-now">
+                                Now on {slot.env}: <b class="code">{now}</b>
+                                {branchOf(now) && <BranchChip branch={branchOf(now)!} small />}
+                                {slot.live?.finishedAt && <span class="time"> · {relativeTime(slot.live.finishedAt)}</span>}
+                                {dir === "older" && <span class="rd-dir older">↓ rollback</span>}
+                                {dir === "newer" && <span class="rd-dir newer">↑ upgrade</span>}
+                              </span>
+                            ) : (
+                              <span class="time">{envs === null ? `Couldn't read what ${slot.env} runs.` : `No tag deployed to ${slot.env} yet.`}</span>
+                            )}
+                            {slot.live?.deploying && slot.live.deploying !== now && (
+                              <span class="rd-now going">
+                                <i class="live-dot run" /> deploying <b class="code">{slot.live.deploying}</b> now
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               )),
               stages.length > 1 && (
@@ -674,6 +751,62 @@ function RedeployDialog({ c, onClose }: { c: DeployComponent; onClose: () => voi
         </div>
       </div>
     </Dialog>
+  );
+}
+
+const BranchIcon = ({ size = 12 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+    <circle cx="6" cy="5" r="2.2" />
+    <circle cx="6" cy="19" r="2.2" />
+    <circle cx="18" cy="7" r="2.2" />
+    <path d="M6 7.2v9.6M18 9.2c0 4.5-6 3.6-11.4 7.6" />
+  </svg>
+);
+
+/** A branch name as a tinted chip: develop violet, master green, release orange, hotfix red. */
+function BranchChip({ branch, small }: { branch: string; small?: boolean }) {
+  return (
+    <span class={`br-chip ${branchTone(branch)} ${small ? "sm" : ""}`} title={`Branch ${branch}`}>
+      <BranchIcon size={small ? 10 : 12} />
+      {branch}
+    </span>
+  );
+}
+
+/** Which tag each environment runs now; a card opens that tag in the list. */
+function EnvStrip(props: { slots: EnvSlot[]; envs: EnvDeploy[] | null | undefined; prefix: string; branchOf: (tag?: string) => string | undefined; picked: string | null; onPick: (tag: string) => void }) {
+  const { slots, envs } = props;
+  if (envs === null) return <p class="rd-envs-note">Couldn't read which tag each environment runs. You can still pick a tag below.</p>;
+  if (envs !== undefined && !slots.length) return null;
+  return (
+    <div class="rd-envs" aria-label="What each environment runs now">
+      <span class="rd-envs-h">Running now</span>
+      {envs === undefined
+        ? [0, 1].map((i) => <span key={i} class="rd-env skel" />)
+        : slots.map((s) => {
+            const t = s.live?.tag;
+            const b = props.branchOf(t);
+            return (
+              <button key={s.job} class={`rd-env ${t && t === props.picked ? "on" : ""}`} disabled={!t} title={t ? `Show ${t}` : undefined} onClick={() => t && props.onPick(t)}>
+                <span class="rd-env-h">
+                  <span class="env-chip live">{s.env}</span>
+                  {s.live?.deploying && <span class="env-chip going">deploying {shortTag(s.live.deploying, props.prefix)}</span>}
+                </span>
+                {t ? (
+                  <>
+                    <b class="code">{shortTag(t, props.prefix)}</b>
+                    <span class="rd-env-m">
+                      {b && <BranchChip branch={b} small />}
+                      {s.live?.finishedAt && <span class="time">{relativeTime(s.live.finishedAt)}</span>}
+                    </span>
+                  </>
+                ) : (
+                  <span class="time">Nothing deployed yet</span>
+                )}
+              </button>
+            );
+          })}
+    </div>
   );
 }
 
@@ -812,7 +945,7 @@ function TagOrigin({ component, tag }: { component: string; tag: VersionTag }) {
   if (tag.branch)
     text = (
       <>
-        Tagged from <b class="code">{tag.branch}</b>
+        Tagged from <BranchChip branch={tag.branch} />
       </>
     );
   else if (failed) text = "Couldn't read which branches hold this tag.";
@@ -821,7 +954,10 @@ function TagOrigin({ component, tag }: { component: string; tag: VersionTag }) {
   else
     text = (
       <>
-        Commit is on <b class="code">{branches.slice(0, 3).join(", ")}</b>
+        Commit is on{" "}
+        {branches.slice(0, 3).map((b) => (
+          <BranchChip key={b} branch={b} small />
+        ))}
         {branches.length > 3 && <span title={branches.slice(3).join("\n")}> +{branches.length - 3} more</span>}
       </>
     );

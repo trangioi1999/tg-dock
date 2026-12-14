@@ -716,6 +716,26 @@ impl GitLabClient {
         ))
     }
 
+    /// The project's latest jobs that succeeded or are going on now, newest first.
+    pub async fn recent_jobs(
+        &self,
+        project: &str,
+        max_pages: usize,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<Value>, RequestError> {
+        self.get_all(
+            &format!("/projects/{}/jobs", encode_project(project)),
+            &[
+                p("scope[]", "success"),
+                p("scope[]", "running"),
+                p("scope[]", "pending"),
+            ],
+            max_pages,
+            cancel,
+        )
+        .await
+    }
+
     /// Every job of a pipeline, including retried attempts (needed to order stages).
     pub async fn pipeline_jobs(
         &self,

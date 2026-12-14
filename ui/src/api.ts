@@ -10,6 +10,7 @@ import type { BatchTagPlan } from "./bindings/BatchTagPlan";
 import type { Bump } from "./bindings/Bump";
 import type { CleanResult } from "./bindings/CleanResult";
 import type { DeployPreset } from "./bindings/DeployPreset";
+import type { EnvDeploy } from "./bindings/EnvDeploy";
 import type { JiraTransition } from "./bindings/JiraTransition";
 import type { JobAction } from "./bindings/JobAction";
 import type { JobPlan } from "./bindings/JobPlan";
@@ -78,6 +79,7 @@ export interface Commands {
   deploy_plan_job: [{ component: string; jobId: number; action: JobAction }, Planned<JobPlan>];
   deploy_run_job: [{ planId: string }, boolean];
   deploy_tags: [{ component: string }, VersionTag[]];
+  deploy_env_tags: [{ component: string }, EnvDeploy[]];
   deploy_tag_stages: [{ component: string; tag: string }, RedeployStage[] | null];
   deploy_tag_branches: [{ component: string; sha: string }, string[]];
   deploy_plan_redeploy: [{ component: string; tag: string; jobId: number }, Planned<JobPlan>];
@@ -171,6 +173,7 @@ export const api = {
   deployPlanJob: (component: string, jobId: number, action: JobAction) => call("deploy_plan_job", { component, jobId, action }),
   deployRunJob: (planId: string) => call("deploy_run_job", { planId }),
   deployTags: (component: string) => call("deploy_tags", { component }),
+  deployEnvTags: (component: string) => call("deploy_env_tags", { component }),
   deployTagStages: (component: string, tag: string) => call("deploy_tag_stages", { component, tag }),
   deployTagBranches: (component: string, sha: string) => call("deploy_tag_branches", { component, sha }),
   deployPlanRedeploy: (component: string, tag: string, jobId: number) => call("deploy_plan_redeploy", { component, tag, jobId }),

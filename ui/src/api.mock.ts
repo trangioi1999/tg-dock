@@ -35,6 +35,19 @@ function setDotted(target: Record<string, unknown>, key: string, value: unknown)
   obj[parts[parts.length - 1]] = value;
 }
 
+function mockTags(component: string) {
+  const c = fx.deployComponents().find((x) => x.name === component || component.startsWith(`${x.name}-`));
+  if (!c?.latestVersion) return [];
+  const [ma, mi, pa] = c.latestVersion;
+  return Array.from({ length: Math.min(pa + 1, 8) }, (_, i) => ({
+    tag: `${c.tagPrefix}${ma}.${mi}.${pa - i}`,
+    sha: `sha${i}`,
+    // Tags TG Dock made say their branch; older ones (here every third) do not.
+    branch: i % 3 === 2 ? undefined : i % 2 ? "master" : "develop",
+    at: new Date(Date.now() - (i + 1) * 2 * 86_400_000).toISOString(),
+  }));
+}
+
 export function createMock(options: MockOptions = {}): Handler {
   const delay = options.delayMs ?? 250;
   let config: Config = fx.config();
@@ -443,16 +456,19 @@ export function createMock(options: MockOptions = {}): Handler {
     },
     deploy_tags: async ({ component }) => {
       await sleep(delay);
-      const c = fx.deployComponents().find((x) => x.name === component || component.startsWith(`${x.name}-`));
-      if (!c?.latestVersion) return [];
-      const [ma, mi, pa] = c.latestVersion;
-      return Array.from({ length: Math.min(pa + 1, 8) }, (_, i) => ({
-        tag: `${c.tagPrefix}${ma}.${mi}.${pa - i}`,
-        sha: `sha${i}`,
-        // Tags TG Dock made say their branch; older ones (here every third) do not.
-        branch: i % 3 === 2 ? undefined : i % 2 ? "master" : "develop",
-        at: new Date(Date.now() - (i + 1) * 2 * 86_400_000).toISOString(),
-      }));
+      return mockTags(component);
+    },
+    deploy_env_tags: async ({ component }) => {
+      await sleep(delay * 2);
+      const tags = mockTags(component);
+      if (!tags.length) return [];
+      const at = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+      // dev runs the latest tag and is getting… nothing new; uat is two tags behind; prod one more.
+      return [
+        { job: "deploy-dev", stage: "deploy dev", tag: tags[0].tag, finishedAt: at(1) },
+        { job: "deploy-uat", stage: "deploy UAT", tag: tags[Math.min(2, tags.length - 1)].tag, finishedAt: at(50), deploying: tags.length > 1 ? tags[1].tag : undefined },
+        ...(tags.length > 3 ? [{ job: "deploy-prod", stage: "deploy prod", tag: tags[3].tag, finishedAt: at(120) }] : []),
+      ];
     },
     deploy_tag_branches: async () => {
       await sleep(delay);
