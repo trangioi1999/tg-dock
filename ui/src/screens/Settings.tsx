@@ -109,7 +109,7 @@ const SearchIcon = () => (
 
 const META: Record<SettingsTab, { label: string; bg: string; icon: (s: number) => ComponentChildren; group?: string; title: string; sub: string }> = {
   jira: { label: "Jira", bg: "var(--blue-soft)", icon: (s) => <Glyph name="jira" size={s} />, group: "Connections", title: "Jira", sub: "Pulls your tasks, worklogs and sprints" },
-  gitlab: { label: "GitLab", bg: "var(--orange-soft)", icon: (s) => <Glyph name="lab" size={s} />, title: "GitLab", sub: "MRs, pipelines, tags and branches by Jira key" },
+  gitlab: { label: "Git host", bg: "var(--orange-soft)", icon: (s) => <Glyph name="lab" size={s} />, title: "Git host", sub: "Pick where your code lives: GitLab or GitHub. TG Dock works with one git host at a time." },
   linearb: { label: "LinearB", bg: "var(--violet-soft)", icon: (s) => <Glyph name="bot" size={s} />, title: "LinearB", sub: "Automated review comments on your MRs" },
   repos: { label: "Local repos", bg: "#eef1f6", icon: (s) => <FolderIcon size={s} />, group: "Work", title: "Local repos", sub: "Tell TG Dock where each GitLab project lives on your machine" },
   sprint: { label: "Sprint & FTE", bg: "var(--blue-soft)", icon: (s) => <Glyph name="chart" size={s} />, title: "Sprint & FTE", sub: "How hours and daily FTE are counted" },
@@ -240,14 +240,17 @@ function NavState({ id, view, error, changed }: { id: SettingsTab; view: Setting
   if (error) return <span class="state warn">Check</span>;
   if (changed) return <span class="state warn">Edited</span>;
   if (id === "jira" && view.hasToken.jira && view.config.jira.baseUrl) return <span class="state ok">Connected</span>;
-  if (id === "gitlab" && view.hasToken.gitlab) return <span class="state ok">Connected</span>;
-  if ((id === "jira" || id === "gitlab") && !view.hasToken[id]) return <span class="state warn">No token</span>;
+  if (id === "gitlab") {
+    const host = view.config.gitHost;
+    return view.hasToken[host] ? <span class="state ok">{host === "github" ? "GitHub" : "GitLab"}</span> : <span class="state warn">No token</span>;
+  }
+  if (id === "jira" && !view.hasToken.jira) return <span class="state warn">No token</span>;
   return null;
 }
 
 function PanelHead({ id, view }: { id: SettingsTab; view: SettingsView }) {
   const m = META[id];
-  const target = id === "jira" ? "jira" : id === "gitlab" ? "gitlab" : id === "sprint" ? "board" : undefined;
+  const target = id === "jira" ? "jira" : id === "gitlab" ? view.config.gitHost : id === "sprint" ? "board" : undefined;
   const c = target ? checkOf(target) : undefined;
   return (
     <div class="panel-h">
@@ -266,6 +269,7 @@ function PanelHead({ id, view }: { id: SettingsTab; view: SettingsView }) {
         </span>
       ) : (
         id === "gitlab" &&
+        view.config.gitHost === "gitlab" &&
         view.hasToken.gitlab &&
         me().username && (
           <span class="ok-badge">
@@ -289,7 +293,7 @@ function Panel({ tab, view, d }: { tab: SettingsTab; view: SettingsView; d: Draf
     case "jira":
       return <JiraPanel view={view} d={d} />;
     case "gitlab":
-      return <GitlabPanel view={view} d={d} />;
+      return <GitHostPanel view={view} d={d} />;
     case "linearb":
       return (
         <div class="card">
@@ -523,6 +527,73 @@ function ReadyStatuses({ d }: { d: Draft }) {
   );
 }
 
+const HOSTS = [
+  { id: "gitlab", title: "GitLab", sub: "Merge requests, pipelines, deploy tags and LinearB" },
+  { id: "github", title: "GitHub", sub: "Pull requests, reviews and checks" },
+] as const;
+
+/** Git host: one of GitLab or GitHub, and only the chosen host's fields. */
+function GitHostPanel({ view, d }: { view: SettingsView; d: Draft }) {
+  const host = d.gitHost === "github" ? "github" : "gitlab";
+  return (
+    <>
+      <div class="card">
+        <div class="repo-pick uses host-pick" role="radiogroup" aria-label="Git host">
+          {HOSTS.map((h) => (
+            <label key={h.id}>
+              <input type="radio" name="git-host" checked={host === h.id} onChange={() => set("gitHost", h.id)} />
+              <span class="p">
+                <b>{h.title}</b>
+                <br />
+                <small class="time">{h.sub}</small>
+              </span>
+            </label>
+          ))}
+        </div>
+        <p class="time" style={{ margin: "10px 0 0" }}>
+          Switching host keeps your local repos and Jira. The other host's settings and token stay saved but are not used until you switch back.
+        </p>
+      </div>
+      {host === "github" ? <GithubPanel view={view} d={d} /> : <GitlabPanel view={view} d={d} />}
+    </>
+  );
+}
+
+function GithubPanel({ view, d }: { view: SettingsView; d: Draft }) {
+  const chosen = (d["github.repos"] as string[]) ?? [];
+  // Local repos whose project reads as owner/repo: the ones that can be GitHub repos.
+  const local = uniqueProjects(((d.repos as RepoLink[]) ?? []).map((r) => r.project).filter((p) => /^[^/]+\/[^/]+$/.test(p)));
+  return (
+    <>
+      <div class="card">
+        <Field label="Host" k="github.baseUrl" id="f-ghurl" hint="https://github.com, or your company's GitHub Enterprise host">
+          <TextInput k="github.baseUrl" d={d} id="f-ghurl" placeholder="https://github.com" />
+        </Field>
+        <TokenRow source="github" label="GitHub token" note="pull requests read and write" has={view.hasToken.github} />
+      </div>
+      <div class="card">
+        <h3 style={{ margin: "0 0 14px", fontSize: "15px", fontWeight: 600 }}>Where to look</h3>
+        <Field label="Repos" k="github.repos" hint="As owner/repo. Leave empty to see every pull request you are part of.">
+          <Chips k="github.repos" d={d} placeholder="Add owner/repo…" label="Add repo" />
+          {local.length > 0 && (
+            <button
+              class="link-btn accent"
+              style={{ marginTop: "8px", fontSize: "13px" }}
+              disabled={local.every((p) => chosen.includes(p))}
+              onClick={() => set("github.repos", uniqueProjects([...chosen, ...local]))}
+            >
+              Add all {local.length} repos from Local repos
+            </button>
+          )}
+        </Field>
+        <div style={{ marginTop: "12px" }}>
+          <Toggle k="github.includeDrafts" d={d} label="Show draft pull requests" hint="Drafts are left out of To review and Reviewed by default" />
+        </div>
+      </div>
+    </>
+  );
+}
+
 function GitlabPanel({ view, d }: { view: SettingsView; d: Draft }) {
   const [picking, setPicking] = useState(false);
   const watched = (d["gitlab.projectIds"] as string[]) ?? [];
@@ -679,7 +750,7 @@ function TokenRow({ source, label, note, has }: { source: TokenSource; label: st
       {confirmClear && (
         <ConfirmDialog
           title={`Remove ${label}?`}
-          body={`Screens that use ${source === "jira" ? "Jira" : "GitLab"} stop loading until you add a new token.`}
+          body={`Screens that use ${source === "jira" ? "Jira" : source === "github" ? "GitHub" : "GitLab"} stop loading until you add a new token.`}
           action="Remove"
           danger
           onConfirm={clearToken}

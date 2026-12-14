@@ -3,4 +3,4 @@
 /**
  * Which required setting or token is missing.
  */
-export type MissingItemId = "jira.baseUrl" | "jira.email" | "jira.token" | "gitlab.baseUrl" | "gitlab.token" | "sprint.boardId" | "deploy.components";
+export type MissingItemId = "jira.baseUrl" | "jira.email" | "jira.token" | "gitlab.baseUrl" | "gitlab.token" | "github.baseUrl" | "github.token" | "sprint.boardId" | "deploy.components";

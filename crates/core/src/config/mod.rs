@@ -19,8 +19,8 @@ pub use validate::{validate_patch, ValidatedPatch};
 
 use validate::{
     clean_components, clean_list, clean_presets, clean_repos, clean_statuses, deploy_branches,
-    is_valid_base_url, is_valid_model, is_valid_username, normalize_base_url, num, str_of,
-    string_list, trim_slashes, unique,
+    is_valid_base_url, is_valid_model, is_valid_repo, is_valid_username, normalize_base_url, num,
+    str_of, string_list, trim_slashes, unique,
 };
 
 pub const CONFIG_VERSION: u32 = 1;
@@ -32,6 +32,7 @@ pub const OLD_DEFAULT_JQL: &str =
     "assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC";
 
 pub const DEFAULT_GITLAB_URL: &str = "https://gitlab.com";
+pub const DEFAULT_GITHUB_URL: &str = "https://github.com";
 pub const DEFAULT_LINEARB_BOT: &str = "linearb-bot";
 /// Editors "Mở trong IDE" can use.
 pub const IDES: &[&str] = &["code", "cursor", "kiro", "default"];
@@ -84,6 +85,16 @@ pub enum JiraDeployment {
     Server,
 }
 
+/// Where the code lives. TG Dock works with one git host at a time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "lowercase")]
+pub enum GitHost {
+    #[default]
+    Gitlab,
+    Github,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 #[serde(rename_all = "lowercase")]
@@ -130,6 +141,18 @@ pub struct GitLabConfig {
 }
 
 pub const DEFAULT_CR_HISTORY_DAYS: u32 = 90;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct GitHubConfig {
+    /// https://github.com, or the web address of a GitHub Enterprise server. No trailing slash.
+    pub base_url: String,
+    /// "owner/repo" to load pull requests from; empty = every pull request I take part in.
+    pub repos: Vec<String>,
+    /// Show draft pull requests in To review.
+    pub include_drafts: bool,
+}
 
 fn default_cr_history_days() -> u32 {
     DEFAULT_CR_HISTORY_DAYS
@@ -295,8 +318,13 @@ pub struct NotifyConfig {
 #[serde(rename_all = "camelCase")]
 pub struct Config {
     pub version: u32,
+    /// The git host every code screen uses.
+    #[serde(default)]
+    pub git_host: GitHost,
     pub jira: JiraConfig,
     pub gitlab: GitLabConfig,
+    #[serde(default = "default_github")]
+    pub github: GitHubConfig,
     pub sprint: SprintConfig,
     pub cache: CacheConfig,
     pub deploy: DeployConfig,
@@ -306,6 +334,14 @@ pub struct Config {
     pub ui: UiConfig,
     pub system: SystemConfig,
     pub notify: NotifyConfig,
+}
+
+fn default_github() -> GitHubConfig {
+    GitHubConfig {
+        base_url: DEFAULT_GITHUB_URL.to_string(),
+        repos: Vec::new(),
+        include_drafts: false,
+    }
 }
 
 impl Default for Config {
@@ -369,6 +405,23 @@ impl Config {
 
         Config {
             version: CONFIG_VERSION,
+            git_host: if get("gitHost").as_str() == Some("github") {
+                GitHost::Github
+            } else {
+                GitHost::Gitlab
+            },
+            github: GitHubConfig {
+                base_url: Some(normalize_base_url(get("github.baseUrl")))
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or_else(|| DEFAULT_GITHUB_URL.to_string()),
+                repos: unique(
+                    clean_list(get("github.repos"))
+                        .iter()
+                        .map(|r| trim_slashes(r))
+                        .filter(|r| is_valid_repo(r)),
+                ),
+                include_drafts: bool_or(get("github.includeDrafts"), false),
+            },
             jira: JiraConfig {
                 deployment: if get("jira.deployment").as_str() == Some("server") {
                     JiraDeployment::Server
@@ -511,13 +564,27 @@ fn item(id: MissingItemId, label: &str, action: MissingAction) -> MissingItem {
 #[serde(rename_all = "camelCase")]
 pub struct SetupFlags {
     pub jira: bool,
+    /// The git host is GitLab and it is set up.
     pub gitlab: bool,
+    /// The git host is GitHub and it is set up.
+    #[serde(default)]
+    pub github: bool,
 }
 
-pub fn setup_flags(config: &Config, has_jira_token: bool, has_gitlab_token: bool) -> SetupFlags {
+pub fn setup_flags(
+    config: &Config,
+    has_jira_token: bool,
+    has_gitlab_token: bool,
+    has_github_token: bool,
+) -> SetupFlags {
     SetupFlags {
         jira: has_jira_token && is_valid_base_url(&config.jira.base_url),
-        gitlab: has_gitlab_token && is_valid_base_url(&config.gitlab.base_url),
+        gitlab: config.git_host == GitHost::Gitlab
+            && has_gitlab_token
+            && is_valid_base_url(&config.gitlab.base_url),
+        github: config.git_host == GitHost::Github
+            && has_github_token
+            && is_valid_base_url(&config.github.base_url),
     }
 }
 
@@ -569,6 +636,33 @@ pub fn gitlab_missing(config: &Config, has_token: bool) -> Vec<MissingItem> {
         ));
     }
     missing
+}
+
+pub fn github_missing(config: &Config, has_token: bool) -> Vec<MissingItem> {
+    let mut missing = Vec::new();
+    if !is_valid_base_url(&config.github.base_url) {
+        missing.push(item(
+            MissingItemId::GithubBaseUrl,
+            "Địa chỉ GitHub",
+            MissingAction::OpenSettings,
+        ));
+    }
+    if !has_token {
+        missing.push(item(
+            MissingItemId::GithubToken,
+            "GitHub Personal Access Token",
+            MissingAction::SetGitHubToken,
+        ));
+    }
+    missing
+}
+
+/// What the chosen git host still needs.
+pub fn git_host_missing(config: &Config, has_gitlab: bool, has_github: bool) -> Vec<MissingItem> {
+    match config.git_host {
+        GitHost::Gitlab => gitlab_missing(config, has_gitlab),
+        GitHost::Github => github_missing(config, has_github),
+    }
 }
 
 pub fn sprint_missing(config: &Config, has_jira_token: bool) -> Vec<MissingItem> {

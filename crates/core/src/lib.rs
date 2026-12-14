@@ -10,6 +10,7 @@ pub mod cr;
 pub mod dates;
 pub mod fte;
 pub mod git;
+pub mod github;
 pub mod gitlab;
 pub mod http;
 pub mod ide;

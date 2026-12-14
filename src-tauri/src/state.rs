@@ -7,7 +7,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tg_dock_core::board::{BoardDeps, BoardEvent, BoardService};
-use tg_dock_core::config::{setup_flags, validate_patch, Config, ConfigStore, SetupFlags};
+use tg_dock_core::config::{setup_flags, validate_patch, Config, ConfigStore, GitHost, SetupFlags};
 use tg_dock_core::http::{Log, Transport};
 use tg_dock_core::logfile::LogFile;
 use tg_dock_core::models::{BatchTagPlan, JobPlan, SourceId, TagPlan};
@@ -23,6 +23,7 @@ pub const HTTP_TIMEOUT: Duration = Duration::from_secs(20);
 pub struct TokenFlags {
     pub jira: bool,
     pub gitlab: bool,
+    pub github: bool,
 }
 
 /// What Settings shows: the config (never a token) and whether each token is set.
@@ -80,6 +81,8 @@ pub fn sources_for_key(key: &str) -> &'static [SourceId] {
         "jira" => &[Jira, Sprint, Cr],
         "gitlab" if key == "gitlab.crHistoryDays" => &[Cr],
         "gitlab" => &[Gitlab, Mr, Linearb, Deploy, Sprint, Cr],
+        "github" => &[Mr],
+        "gitHost" => &[Gitlab, Mr, Linearb, Deploy, Sprint, Cr],
         "sprint" if key == "sprint.boardId" => &[Sprint, Cr],
         "sprint" => &[Sprint],
         "deploy" => &[Deploy],
@@ -93,6 +96,7 @@ pub fn sources_for_token(kind: TokenKind) -> &'static [SourceId] {
     match kind {
         TokenKind::Jira => &[Jira, Sprint, Cr],
         TokenKind::Gitlab => &[Gitlab, Mr, Linearb, Deploy, Sprint, Cr],
+        TokenKind::Github => &[Mr],
     }
 }
 
@@ -146,14 +150,19 @@ impl AppState {
 
     pub fn settings_view(&self) -> SettingsView {
         let config = self.config();
-        let (jira, gitlab) = (
+        let (jira, gitlab, github) = (
             self.has_token(TokenKind::Jira),
             self.has_token(TokenKind::Gitlab),
+            self.has_token(TokenKind::Github),
         );
         SettingsView {
-            setup: setup_flags(&config, jira, gitlab),
+            setup: setup_flags(&config, jira, gitlab, github),
             config,
-            has_token: TokenFlags { jira, gitlab },
+            has_token: TokenFlags {
+                jira,
+                gitlab,
+                github,
+            },
             config_path: self.paths.config_file.display().to_string(),
             log_path: self.paths.log_file.display().to_string(),
         }
@@ -228,7 +237,12 @@ impl AppState {
     /// Base URLs links may point to.
     pub fn allowed_url_bases(&self) -> Vec<String> {
         let c = self.config();
-        [c.jira.base_url, c.gitlab.base_url]
+        // Links open only on Jira and the chosen git host.
+        let git = match c.git_host {
+            GitHost::Gitlab => c.gitlab.base_url,
+            GitHost::Github => c.github.base_url,
+        };
+        [c.jira.base_url, git]
             .into_iter()
             .filter(|u| !u.is_empty())
             .collect()

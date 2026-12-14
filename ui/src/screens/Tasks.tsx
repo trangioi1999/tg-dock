@@ -447,7 +447,7 @@ function TaskDetail(props: { task: TaskItem; data: JiraData; hasGit: boolean; gi
       {!props.hasGit ? null : gitlab && git ? (
         <MergeFlow task={task} git={git} gitlab={gitlab} />
       ) : (
-        <p class="muted">{props.gitlabStatus === "unconfigured" ? "Connect GitLab to see the branch, MR and merge flow for this task." : "Waiting for GitLab…"}</p>
+        <p class="muted">{props.gitlabStatus === "unconfigured" ? (settings.value?.config.gitHost === "github" ? "Branches, MRs and the merge flow of a task are read from GitLab, not GitHub yet." : "Connect GitLab to see the branch, MR and merge flow for this task.") : "Waiting for GitLab…"}</p>
       )}
     </div>
   );

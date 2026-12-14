@@ -951,6 +951,11 @@ html[data-theme="dark"] .ob-node .ok { border-color: #1a1e28; }
 .repo-pick .p { flex: 1; font-family: var(--mono); font-size: 12.5px; }
 .repo-pick.uses .p { font-family: inherit; font-size: 14px; }
 .repo-pick.uses .p small { font-size: 12.5px; }
+.repo-pick.host-pick { flex-direction: row; }
+.repo-pick.host-pick label { flex: 1 1 0; min-width: 0; }
+.repo-pick.host-pick .p { min-width: 0; }
+.repo-pick.host-pick .p .time { white-space: normal; }
+.repo-pick.host-pick label + label { border-top: 0; border-left: 1px solid var(--line); }
 .pick-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .pick-tools .grow { flex: 1; }
 .pick-tools .input.sm { height: 32px; width: 180px; padding: 0 10px; font-size: 13px; }

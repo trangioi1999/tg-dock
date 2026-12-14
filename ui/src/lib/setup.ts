@@ -189,27 +189,52 @@ export function prefixLabel(prefix: string): string {
 // --- first-run flow by the tools you use ---
 
 export type StepId = "uses" | "repos" | "gitlab" | "jira" | "deploy" | "agent" | "ready";
+/** "gitlab" here means a git host, GitLab or GitHub: the guide's "Git only" choice. */
 export type Uses = "jira" | "gitlab" | "both";
+export type GitHostId = "gitlab" | "github";
+type HasToken = { jira: boolean; gitlab: boolean; github?: boolean };
 
-/** The first-run steps for the tools you use: Jira only (BA/BU) skips repos, GitLab, deploy and agent. */
-export function flowFor(uses: Uses): StepId[] {
+/**
+ * The first-run steps for the tools you use: Jira only (BA/BU) skips repos, the git host, deploy
+ * and agent. On GitHub, deploy and the LinearB agent (GitLab only for now) are skipped too.
+ */
+export function flowFor(uses: Uses, host: GitHostId = "gitlab"): StepId[] {
   if (uses === "jira") return ["uses", "jira", "ready"];
-  if (uses === "gitlab") return ["uses", "repos", "gitlab", "deploy", "agent", "ready"];
-  return ["uses", "repos", "gitlab", "jira", "deploy", "agent", "ready"];
+  const gitlabOnly: StepId[] = host === "gitlab" ? ["deploy", "agent"] : [];
+  if (uses === "gitlab") return ["uses", "repos", "gitlab", ...gitlabOnly, "ready"];
+  return ["uses", "repos", "gitlab", "jira", ...gitlabOnly, "ready"];
+}
+
+/** Whether a step's token is saved: the git host step needs the chosen host's token. */
+function tokenSaved(step: "jira" | "gitlab", host: GitHostId, hasToken: HasToken): boolean {
+  return step === "jira" ? hasToken.jira : host === "github" ? !!hasToken.github : hasToken.gitlab;
 }
 
 /** After importing a team config (everything but tokens): the first token step still missing its
  * token, else the step right after the flow's last token step. */
-export function afterImport(uses: Uses, hasToken: { jira: boolean; gitlab: boolean }): StepId {
-  const flow = flowFor(uses);
+export function afterImport(uses: Uses, hasToken: HasToken, host: GitHostId = "gitlab"): StepId {
+  const flow = flowFor(uses, host);
   const tokenSteps = flow.filter((s): s is "jira" | "gitlab" => s === "jira" || s === "gitlab");
-  const missing = tokenSteps.find((s) => !hasToken[s]);
+  const missing = tokenSteps.find((s) => !tokenSaved(s, host, hasToken));
   if (missing) return missing;
   return flow[flow.indexOf(tokenSteps[tokenSteps.length - 1]) + 1] ?? "ready";
 }
 
 /** Where importing a team config lands. On "which tools" it stays: the tools aren't chosen yet, and
  * Continue then goes to `afterImport` for the choice made. Elsewhere, straight to `afterImport`. */
-export function importLanding(from: StepId, uses: Uses, hasToken: { jira: boolean; gitlab: boolean }): StepId {
-  return from === "uses" ? "uses" : afterImport(uses, hasToken);
+export function importLanding(from: StepId, uses: Uses, hasToken: HasToken, host: GitHostId = "gitlab"): StepId {
+  return from === "uses" ? "uses" : afterImport(uses, hasToken, host);
+}
+
+/** The git host the picked repos point at: GitHub when most come from github.com, else GitLab. */
+export function guessHost(picked: RepoCandidate[]): GitHostId | null {
+  const host = mainHost(picked);
+  return host === null ? null : host === "github.com" ? "github" : "gitlab";
+}
+
+/** GitHub settings the picked repos suggest: the host's URL and the repos on it, as owner/repo. */
+export function suggestGithub(picked: RepoCandidate[]): { baseUrl: string | null; repos: string[] } {
+  const host = mainHost(picked);
+  const repos = picked.filter((x) => x.project && (!host || remoteHost(x.remote) === host)).map((x) => x.project!);
+  return { baseUrl: host ? `https://${host}` : null, repos: uniqueProjects(repos.filter((r) => /^[^/]+\/[^/]+$/.test(r))) };
 }

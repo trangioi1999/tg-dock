@@ -14,6 +14,10 @@ export const DRAFT_KEYS = [
   "gitlab.groupIds",
   "gitlab.projectIds",
   "gitlab.crHistoryDays",
+  "gitHost",
+  "github.baseUrl",
+  "github.repos",
+  "github.includeDrafts",
   "sprint.boardId",
   "sprint.hoursPerDay",
   "sprint.workDays",
@@ -52,7 +56,8 @@ export type SettingsTab = "jira" | "gitlab" | "linearb" | "repos" | "sprint" | "
 
 export function tabOf(key: string): SettingsTab {
   if (key.startsWith("jira.")) return "jira";
-  if (key.startsWith("gitlab.")) return "gitlab";
+  // The "gitlab" section is Git host: GitLab or GitHub, whichever is chosen.
+  if (key.startsWith("gitlab.") || key.startsWith("github.") || key === "gitHost") return "gitlab";
   if (key === "review.linearbBot") return "linearb";
   if (key === "repos" || key.startsWith("review.")) return "repos";
   if (key.startsWith("sprint.")) return "sprint";

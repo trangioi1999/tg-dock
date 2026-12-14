@@ -17,7 +17,7 @@ import { PickTools, RepoComponentTable, useRepoComponents } from "../components/
 import { Glyph } from "../components/sprite";
 import { only } from "../lib/access";
 import { splitItems, splitPhrases } from "../lib/settingsDraft";
-import { afterImport, defaultPicks, importLanding, flowFor, mergeFound, suggestGitlab, uniqueProjects, type StepId, type Uses } from "../lib/setup";
+import { afterImport, defaultPicks, guessHost, importLanding, flowFor, mergeFound, suggestGithub, suggestGitlab, uniqueProjects, type GitHostId, type StepId, type Uses } from "../lib/setup";
 import { loadSettings, navigate, patchSettings, settings, setup, toast } from "../store";
 
 const Folder = ({ size = 22 }: { size?: number }) => (
@@ -34,7 +34,7 @@ const Tick = ({ size = 10, color = "#fff", width = 4 }: { size?: number; color?:
 const STEPS: Record<StepId, { label: string; icon: (s: number) => ComponentChildren }> = {
   uses: { label: "Your tools", icon: (s) => <Glyph name="gear" size={s} /> },
   repos: { label: "Local repos", icon: (s) => <Folder size={s - 2} /> },
-  gitlab: { label: "GitLab", icon: (s) => <Glyph name="lab" size={s} /> },
+  gitlab: { label: "Git host", icon: (s) => <Glyph name="lab" size={s} /> },
   jira: { label: "Jira", icon: (s) => <Glyph name="jira" size={s} /> },
   deploy: { label: "Deploy", icon: (s) => <Glyph name="rocket" size={s} /> },
   agent: { label: "LinearB & agent", icon: (s) => <Glyph name="bot" size={s} /> },
@@ -42,9 +42,9 @@ const STEPS: Record<StepId, { label: string; icon: (s: number) => ComponentChild
 };
 const [USES, REPOS, GITLAB, JIRA, DEPLOY, AGENT, READY] = ["uses", "repos", "gitlab", "jira", "deploy", "agent", "ready"] as const;
 const USES_OPTIONS: { id: Uses; title: string; sub: string }[] = [
-  { id: "both", title: "Jira and GitLab", sub: "Developers: tasks, MRs, deploys and LinearB" },
+  { id: "both", title: "Jira and a git host", sub: "Developers: tasks, merge or pull requests, deploys and LinearB" },
   { id: "jira", title: "Jira only", sub: "BA, BU, PM: tasks, sprint, log work, releases and what is ready for test" },
-  { id: "gitlab", title: "GitLab only", sub: "MRs, deploys and LinearB, without Jira" },
+  { id: "gitlab", title: "Git only", sub: "GitLab or GitHub: merge or pull requests, without Jira" },
 ];
 /** Above this many projects, watching every pipeline is opt-in: each one is a request on every refresh. */
 const WATCH_DEFAULT_MAX = 15;
@@ -54,8 +54,13 @@ export function Onboarding() {
   const [step, setStep] = useState<StepId>(USES);
   const [done, setDone] = useState<Set<StepId>>(new Set());
   // Reopening the guide picks the tools already set up.
-  const [uses, setUses] = useState<Uses>(() => only(setup.value) ?? "both");
-  const flow = flowFor(uses);
+  const [uses, setUses] = useState<Uses>(() => {
+    const o = only(setup.value);
+    return o === "git" ? "gitlab" : (o ?? "both");
+  });
+  // One git host: GitLab or GitHub. Picked from the config, else from the repos' origins.
+  const [gitHost, setGitHost] = useState<GitHostId>(() => settings.value?.config.gitHost ?? "gitlab");
+  const flow = flowFor(uses, gitHost);
   const at = Math.max(0, flow.indexOf(step));
   const nextOf = (s: StepId): StepId => flow[flow.indexOf(s) + 1] ?? READY;
   const prevOf = (s: StepId): StepId => flow[Math.max(0, flow.indexOf(s) - 1)];
@@ -69,7 +74,8 @@ export function Onboarding() {
   // A teammate's config was imported: the file it came from ("" when unknown). The note names the
   // tokens still to add, which depend on the tools picked, so it is worded at render time.
   const [importedFrom, setImportedFrom] = useState<string | null>(null);
-  const tokensToAdd = uses === "jira" ? "Jira token" : uses === "gitlab" ? "GitLab token" : "GitLab and Jira tokens";
+  const gitName = gitHost === "github" ? "GitHub" : "GitLab";
+  const tokensToAdd = uses === "jira" ? "Jira token" : uses === "gitlab" ? `${gitName} token` : `${gitName} and Jira tokens`;
   const imported = importedFrom === null ? null : `Imported the team config${importedFrom ? ` from ${importedFrom}` : ""}. Add your own ${tokensToAdd} to finish.`;
   const c = view?.config;
 
@@ -82,6 +88,11 @@ export function Onboarding() {
   const [gitlabToken, setGitlabToken] = useState("");
   const [groups, setGroups] = useState<string[]>([]);
   const [groupText, setGroupText] = useState("");
+  const [githubUrl, setGithubUrl] = useState("");
+  const [githubToken, setGithubToken] = useState("");
+  const [githubRepos, setGithubRepos] = useState<string[]>([]);
+  const [repoText, setRepoText] = useState("");
+  const [hostGuessed, setHostGuessed] = useState(false);
   const [bot, setBot] = useState("");
   const [agent, setAgent] = useState<"claude" | "kiro">("claude");
   const [model, setModel] = useState("");
@@ -102,6 +113,9 @@ export function Onboarding() {
     setEmail(c.jira.email);
     setGitlabUrl(c.gitlab.baseUrl);
     setGroups(c.gitlab.groupIds);
+    setGitHost(c.gitHost);
+    setGithubUrl(c.github.baseUrl);
+    setGithubRepos(c.github.repos);
     setBot(c.review.linearbBot);
     setAgent(c.agent.default);
     setModel(c.agent.claude.model);
@@ -119,10 +133,23 @@ export function Onboarding() {
     if (step === DEPLOY) setDeployOpened(true);
     // GitLab: fill what the repos' origins tell us, unless it is set already.
     if (step === GITLAB && pickedRepos.length) {
-      const s = suggestGitlab(pickedRepos);
+      // No git token yet: the host follows where most picked repos live.
+      let hostNow = gitHost;
+      if (!hostGuessed && !view?.hasToken.gitlab && !view?.hasToken.github) {
+        hostNow = guessHost(pickedRepos) ?? gitHost;
+        setGitHost(hostNow);
+        setHostGuessed(true);
+      }
       let filled = false;
-      if (!gitlabUrl.trim() && s.baseUrl) (setGitlabUrl(s.baseUrl), (filled = true));
-      if (!groups.length && s.groups.length) (setGroups(s.groups), (filled = true));
+      if (hostNow === "github") {
+        const s = suggestGithub(pickedRepos);
+        if (s.baseUrl && (!githubUrl.trim() || (githubUrl.trim() === "https://github.com" && s.baseUrl !== githubUrl.trim()))) (setGithubUrl(s.baseUrl), (filled = true));
+        if (!githubRepos.length && s.repos.length) (setGithubRepos(s.repos), (filled = true));
+      } else {
+        const s = suggestGitlab(pickedRepos);
+        if (!gitlabUrl.trim() && s.baseUrl) (setGitlabUrl(s.baseUrl), (filled = true));
+        if (!groups.length && s.groups.length) (setGroups(s.groups), (filled = true));
+      }
       setPrefilled(filled);
     }
     setStatus(null);
@@ -145,10 +172,17 @@ export function Onboarding() {
 
   const stepPatch = (): { patch: Record<string, unknown>; token: { source: TokenSource; value: string } | null; target: ConnectionCheck["target"] } | null => {
     if (step === JIRA) return { patch: { "jira.deployment": deployment, "jira.baseUrl": jiraUrl.trim(), ...(cloud ? { "jira.email": email.trim() } : {}) }, token: { source: "jira", value: jiraToken }, target: "jira" };
+    if (step === GITLAB && gitHost === "github") {
+      return {
+        patch: { gitHost: "github", "github.baseUrl": githubUrl.trim(), "github.repos": uniqueProjects([...githubRepos, ...splitItems(repoText)]) },
+        token: { source: "github", value: githubToken },
+        target: "github",
+      };
+    }
     if (step === GITLAB) {
       const watched = watchOn ? uniqueProjects([...(c?.gitlab.projectIds ?? []), ...projects]) : null;
       return {
-        patch: { "gitlab.baseUrl": gitlabUrl.trim(), "gitlab.groupIds": [...groups, ...splitItems(groupText)], ...(watched ? { "gitlab.projectIds": watched } : {}) },
+        patch: { gitHost: "gitlab", "gitlab.baseUrl": gitlabUrl.trim(), "gitlab.groupIds": [...groups, ...splitItems(groupText)], ...(watched ? { "gitlab.projectIds": watched } : {}) },
         token: { source: "gitlab", value: gitlabToken },
         target: "gitlab",
       };
@@ -169,6 +203,7 @@ export function Onboarding() {
       if (s.token?.value.trim()) {
         await api.tokenSet(s.token.source, s.token.value.trim());
         if (s.token.source === "jira") setJiraToken("");
+        else if (s.token.source === "github") setGithubToken("");
         else setGitlabToken("");
       }
       await loadSettings();
@@ -193,7 +228,7 @@ export function Onboarding() {
         setSeeded(false);
         if (r.imported.length) {
           setImportedFrom(r.files[0] ?? "");
-          const landing = importLanding(step, uses, fresh.hasToken);
+          const landing = importLanding(step, uses, fresh.hasToken, fresh.config.gitHost);
           if (landing !== USES) {
             setDone(new Set([USES, REPOS]));
             setStep(landing);
@@ -270,7 +305,7 @@ export function Onboarding() {
     if (step === USES) {
       if (importedFrom === null) return go(nextOf(USES));
       setDone(new Set([USES, REPOS]));
-      return go(afterImport(uses, settings.value?.hasToken ?? { jira: false, gitlab: false }));
+      return go(afterImport(uses, settings.value?.hasToken ?? { jira: false, gitlab: false }, gitHost));
     }
     else if (step === JIRA) {
       // First connect, then pick the board and the statuses on the same step.
@@ -290,7 +325,7 @@ export function Onboarding() {
     else close();
   };
 
-  const canNext = step === JIRA ? !!jiraUrl.trim() : step === GITLAB ? !!gitlabUrl.trim() : step === DEPLOY ? comps.clashes.size === 0 : true;
+  const canNext = step === JIRA ? !!jiraUrl.trim() : step === GITLAB ? !!(gitHost === "github" ? githubUrl : gitlabUrl).trim() : step === DEPLOY ? comps.clashes.size === 0 : true;
   const pickable = (found ?? []).filter((x) => x.project);
   const shownRepos = (found ?? []).filter((x) => `${x.path} ${x.project ?? ""}`.toLowerCase().includes(repoFilter.toLowerCase()));
   const repos = c?.repos ?? [];
@@ -444,12 +479,27 @@ export function Onboarding() {
               <div class="ob-ttl">
                 <h1>
                   <Glyph name="lab" size={28} />
-                  Connect GitLab
+                  Connect your git host
                 </h1>
               </div>
-              <p>
-                For merge requests, pipelines, LinearB comments and deploy tags. The token needs the <span class="code">api</span> scope to create tags and run jobs.
-              </p>
+              <p>Pick one: GitLab or GitHub. You can switch later in Settings → Git host.</p>
+              <div class="repo-pick uses host-pick" role="radiogroup" aria-label="Git host">
+                {(
+                  [
+                    ["gitlab", "GitLab", "Merge requests, pipelines, deploy tags and LinearB"],
+                    ["github", "GitHub", "Pull requests, reviews and checks"],
+                  ] as const
+                ).map(([id, title, sub]) => (
+                  <label key={id}>
+                    <input type="radio" name="ob-host" checked={gitHost === id} onChange={() => (setGitHost(id), setStatus(null), setError(null))} />
+                    <span class="p">
+                      <b>{title}</b>
+                      <br />
+                      <small class="time">{sub}</small>
+                    </span>
+                  </label>
+                ))}
+              </div>
               {imported && (
                 <div class="ob-found">
                   <Tick size={14} color="#12b76a" width={3} />
@@ -462,61 +512,119 @@ export function Onboarding() {
                   Filled in from the origin of the {pickedRepos.length} {pickedRepos.length === 1 ? "repo" : "repos"} you picked. Check and add your token.
                 </div>
               )}
-              <div class="two">
-                <div class="field">
-                  <label for="o4">Base URL</label>
-                  <input id="o4" class="input" value={gitlabUrl} placeholder="https://gitlab.com" onInput={(e) => setGitlabUrl(e.currentTarget.value)} />
-                </div>
-                <div class="field">
-                  <label for="o5">Personal access token</label>
-                  <input
-                    id="o5"
-                    class="input"
-                    type="password"
-                    autoComplete="off"
-                    value={gitlabToken}
-                    placeholder={view?.hasToken.gitlab ? "Saved, leave empty to keep" : "Paste a token"}
-                    onInput={(e) => setGitlabToken(e.currentTarget.value)}
-                  />
-                </div>
-              </div>
-              <div class="field">
-                <label for="o6">Groups with repos</label>
-                <div class="chips">
-                  {groups.map((g) => (
-                    <span key={g} class="chip-x">
-                      {g}
-                      <button aria-label={`Remove ${g}`} onClick={() => setGroups(groups.filter((x) => x !== g))}>
-                        ×
-                      </button>
-                    </span>
-                  ))}
-                  <input
-                    id="o6"
-                    placeholder="Add group…"
-                    value={groupText}
-                    onInput={(e) => setGroupText(e.currentTarget.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === ",") {
-                        e.preventDefault();
-                        setGroups([...groups, ...splitItems(groupText).filter((x) => !groups.includes(x))]);
-                        setGroupText("");
-                      } else if (e.key === "Backspace" && !groupText && groups.length) setGroups(groups.slice(0, -1));
-                    }}
-                  />
-                </div>
-                <small>Used to find branches and MRs by Jira key. You can add these later.</small>
-              </div>
-              {projects.length > 0 && (
-                <label class="sw">
-                  <span class="t">
-                    <b>
-                      Watch pipelines of the {projects.length} {projects.length === 1 ? "project" : "projects"} from your repos
-                    </b>
-                    <small>{projects.length > WATCH_DEFAULT_MAX ? "Each project is one more request on every refresh. You can pick a few later in Settings → GitLab." : "Shown on Home and in Pipelines. Change the list later in Settings → GitLab."}</small>
-                  </span>
-                  <input type="checkbox" checked={watchOn} onChange={(e) => setWatch(e.currentTarget.checked)} />
-                </label>
+              {gitHost === "github" ? (
+                <>
+                  <p class="time" style={{ margin: 0 }}>
+                    A fine-grained token with read access to pull requests, contents and checks, and write access to pull requests to approve, comment and merge. A classic token needs the <span class="code">repo</span> scope.
+                  </p>
+                  <div class="two">
+                    <div class="field">
+                      <label for="o4g">Host</label>
+                      <input id="o4g" class="input" value={githubUrl} placeholder="https://github.com" onInput={(e) => setGithubUrl(e.currentTarget.value)} />
+                    </div>
+                    <div class="field">
+                      <label for="o5g">Personal access token</label>
+                      <input
+                        id="o5g"
+                        class="input"
+                        type="password"
+                        autoComplete="off"
+                        value={githubToken}
+                        placeholder={view?.hasToken.github ? "Saved, leave empty to keep" : "Paste a token"}
+                        onInput={(e) => setGithubToken(e.currentTarget.value)}
+                      />
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="o6g">Repos to watch</label>
+                    <div class="chips">
+                      {githubRepos.map((g) => (
+                        <span key={g} class="chip-x">
+                          {g}
+                          <button aria-label={`Remove ${g}`} onClick={() => setGithubRepos(githubRepos.filter((x) => x !== g))}>
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                      <input
+                        id="o6g"
+                        placeholder="owner/repo…"
+                        value={repoText}
+                        onInput={(e) => setRepoText(e.currentTarget.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === ",") {
+                            e.preventDefault();
+                            setGithubRepos(uniqueProjects([...githubRepos, ...splitItems(repoText)]));
+                            setRepoText("");
+                          } else if (e.key === "Backspace" && !repoText && githubRepos.length) setGithubRepos(githubRepos.slice(0, -1));
+                        }}
+                      />
+                    </div>
+                    <small>Leave empty to see every pull request you are part of.</small>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p class="time" style={{ margin: 0 }}>
+                    The token needs the <span class="code">api</span> scope to create tags and run jobs.
+                  </p>
+                  <div class="two">
+                    <div class="field">
+                      <label for="o4">Base URL</label>
+                      <input id="o4" class="input" value={gitlabUrl} placeholder="https://gitlab.com" onInput={(e) => setGitlabUrl(e.currentTarget.value)} />
+                    </div>
+                    <div class="field">
+                      <label for="o5">Personal access token</label>
+                      <input
+                        id="o5"
+                        class="input"
+                        type="password"
+                        autoComplete="off"
+                        value={gitlabToken}
+                        placeholder={view?.hasToken.gitlab ? "Saved, leave empty to keep" : "Paste a token"}
+                        onInput={(e) => setGitlabToken(e.currentTarget.value)}
+                      />
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="o6">Groups with repos</label>
+                    <div class="chips">
+                      {groups.map((g) => (
+                        <span key={g} class="chip-x">
+                          {g}
+                          <button aria-label={`Remove ${g}`} onClick={() => setGroups(groups.filter((x) => x !== g))}>
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                      <input
+                        id="o6"
+                        placeholder="Add group…"
+                        value={groupText}
+                        onInput={(e) => setGroupText(e.currentTarget.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === ",") {
+                            e.preventDefault();
+                            setGroups([...groups, ...splitItems(groupText).filter((x) => !groups.includes(x))]);
+                            setGroupText("");
+                          } else if (e.key === "Backspace" && !groupText && groups.length) setGroups(groups.slice(0, -1));
+                        }}
+                      />
+                    </div>
+                    <small>Used to find branches and MRs by Jira key. You can add these later.</small>
+                  </div>
+                  {projects.length > 0 && (
+                    <label class="sw">
+                      <span class="t">
+                        <b>
+                          Watch pipelines of the {projects.length} {projects.length === 1 ? "project" : "projects"} from your repos
+                        </b>
+                        <small>{projects.length > WATCH_DEFAULT_MAX ? "Each project is one more request on every refresh. You can pick a few later in Settings → Git host." : "Shown on Home and in Pipelines. Change the list later in Settings → Git host."}</small>
+                      </span>
+                      <input type="checkbox" checked={watchOn} onChange={(e) => setWatch(e.currentTarget.checked)} />
+                    </label>
+                  )}
+                </>
               )}
             </section>
           )}
@@ -688,7 +796,14 @@ export function Onboarding() {
               <ul class="ob-check">
                 {flow.includes(JIRA) && <ReadyRow ok={!!c?.jira.baseUrl && !!view?.hasToken.jira} name="Jira" detail={host(c?.jira.baseUrl) || "not set"} />}
                 {flow.includes(JIRA) && <ReadyRow ok={c?.sprint.boardId != null} name="Sprint board" detail={c?.sprint.boardId != null ? `board ${c.sprint.boardId}` : "pick one in Settings › Sprint"} />}
-                {flow.includes(GITLAB) && (
+                {flow.includes(GITLAB) && c?.gitHost === "github" && (
+                  <ReadyRow
+                    ok={!!c.github.baseUrl && !!view?.hasToken.github}
+                    name="GitHub"
+                    detail={`${host(c.github.baseUrl)}${c.github.repos.length ? `, ${c.github.repos.length} ${c.github.repos.length === 1 ? "repo" : "repos"}` : ", every pull request you are part of"}`}
+                  />
+                )}
+                {flow.includes(GITLAB) && c?.gitHost !== "github" && (
                   <ReadyRow
                     ok={!!c?.gitlab.baseUrl && !!view?.hasToken.gitlab}
                     name="GitLab"
@@ -698,6 +813,10 @@ export function Onboarding() {
                 {flow.includes(GITLAB) && (
                   <>
                     <ReadyRow ok={repos.length > 0} name="Local repos" detail={repos.length ? `${repos.length} linked` : "none yet"} />
+                  </>
+                )}
+                {flow.includes(DEPLOY) && (
+                  <>
                     <ReadyRow ok={(c?.deploy.components.length ?? 0) > 0} name="Deploy" detail={c?.deploy.components.length ? `${c.deploy.components.length} components` : "none yet"} />
                     <ReadyRow ok={!!agents && (agents[c?.agent.default ?? "claude"].path ?? "") !== ""} name="Agent" detail={c ? `${c.agent.default === "claude" ? `Claude Code, ${c.agent.claude.model}` : "Kiro"}` : ""} />
                   </>

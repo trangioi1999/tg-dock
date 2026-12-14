@@ -396,6 +396,8 @@ export function config(): Config {
     version: 1,
     jira: { deployment: "cloud", baseUrl: JIRA, email: "gioi@acme.vn", jql: "assignee = currentUser() AND sprint IN openSprints() ORDER BY status DESC, updated DESC", maxResults: 50, readyForTestStatuses: ["Ready for test", "UAT testing"] },
     gitlab: { baseUrl: GITLAB, projectIds: ["bb/payment-service"], groupIds: ["bb"], crHistoryDays: 90 },
+    gitHost: "gitlab",
+    github: { baseUrl: "https://github.com", repos: [], includeDrafts: false },
     sprint: { boardId: 34, hoursPerDay: 8, workDays: ["mon", "tue", "wed", "thu", "fri"] },
     cache: { ttlSeconds: 300 },
     deploy: {

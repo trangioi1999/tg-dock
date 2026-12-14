@@ -42,7 +42,7 @@ import type { UpdateStatus } from "./bindings/UpdateStatus";
 import type { WorklogInput } from "./bindings/WorklogInput";
 import type { WorktreeUsage } from "./bindings/WorktreeUsage";
 
-export type TokenSource = "jira" | "gitlab";
+export type TokenSource = "jira" | "gitlab" | "github";
 
 /** Every command, by name: arguments and result. */
 export interface Commands {

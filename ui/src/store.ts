@@ -59,7 +59,7 @@ export function navigate(next: Screen): void {
 }
 
 /** What is set up (URL and token per tool); decides which screens and sources show. */
-export const setup = computed<Setup>(() => settings.value?.setup ?? { jira: false, gitlab: false });
+export const setup = computed<Setup>(() => settings.value?.setup ?? { jira: false, gitlab: false, github: false });
 
 /** The sources a screen loads, without those of a tool that is not set up. */
 export function sourcesOf(s: Screen): SourceId[] {
@@ -67,8 +67,9 @@ export function sourcesOf(s: Screen): SourceId[] {
 }
 
 /** Screens in the sidebar order that show with the current setup (settings included). */
+/** Until the settings load, every screen shows (as before this rule): the last screen opens at once. */
 export const visibleScreens = computed<Exclude<Screen, "onboarding">[]>(() =>
-  [...SCREENS.map((x) => x.id), "settings" as const].filter((id) => screenAllowed(id, setup.value)),
+  [...SCREENS.map((x) => x.id), "settings" as const].filter((id) => !settings.value || screenAllowed(id, setup.value)),
 );
 
 /** Apply one `board://state` event. */

@@ -11,6 +11,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Emitter, Manager, Runtime, WindowEvent};
 use tauri_plugin_notification::NotificationExt;
 use tg_dock_core::board::{SourceChange, SourceData};
+use tg_dock_core::config::GitHost;
 use tg_dock_core::gitlab::auto::AutoStep;
 use tg_dock_core::models::{ReviewRun, SourceId, SourceStatus, TagWatch};
 use tg_dock_core::notify::{
@@ -559,8 +560,13 @@ pub fn on_tag_watch(app: &AppHandle, watch: &TagWatch) {
 
 const POLLED: [SourceId; 2] = [SourceId::Mr, SourceId::Linearb];
 
+/// The git host is set up, so merge requests (or pull requests) can be polled.
 fn gitlab_ready(state: &AppState) -> bool {
-    !state.config().gitlab.base_url.is_empty() && state.has_token(TokenKind::Gitlab)
+    let config = state.config();
+    match config.git_host {
+        GitHost::Gitlab => !config.gitlab.base_url.is_empty() && state.has_token(TokenKind::Gitlab),
+        GitHost::Github => !config.github.base_url.is_empty() && state.has_token(TokenKind::Github),
+    }
 }
 
 /// Refresh MR and LinearB plus whatever the user has open.

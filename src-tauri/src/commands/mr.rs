@@ -4,7 +4,10 @@
 use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
 use tg_dock_core::board::SourceData;
+use tg_dock_core::config::GitHost;
 use tg_dock_core::git::{ensure_branch_worktree, project_slug};
+use tg_dock_core::github::pr as gh;
+use tg_dock_core::github::GitHubClient;
 use tg_dock_core::gitlab::mr::{
     approve, load_mr_detail, merge_ui_error, mr_ui_error, search_merge_requests,
 };
@@ -38,12 +41,44 @@ async fn me(state: &AppState, client: &GitLabClient) -> Result<String, UiError> 
     Ok(user["username"].as_str().unwrap_or_default().to_string())
 }
 
+fn on_github(state: &AppState) -> bool {
+    state.config().git_host == GitHost::Github
+}
+
+/// My GitHub login: from the loaded lists, else asked from GitHub.
+async fn me_github(state: &AppState, client: &GitHubClient) -> Result<String, UiError> {
+    if let Some(SourceData::Mr(lists)) = state.board.source_state(SourceId::Mr).data {
+        if !lists.me.is_empty() {
+            return Ok(lists.me);
+        }
+    }
+    let user = client
+        .current_user(&CancellationToken::new())
+        .await
+        .map_err(|e| gh::pr_ui_error(&e, client))?;
+    Ok(user["login"].as_str().unwrap_or_default().to_string())
+}
+
+fn not_on_github(what: &str) -> UiError {
+    ui_error(
+        UiErrorKind::Config,
+        format!("GitHub không hỗ trợ {what} từ TG Dock. Hãy làm trên GitHub."),
+    )
+}
+
 #[tauri::command]
 pub async fn mr_detail(
     state: State<'_, AppState>,
     project_id: u64,
     iid: u64,
 ) -> Result<MrDetail, UiError> {
+    if on_github(&state) {
+        let client = state.board.github_for_actions()?;
+        let me = me_github(&state, &client).await?;
+        return gh::load_pull_detail(&client, project_id, iid, &me, &CancellationToken::new())
+            .await
+            .map_err(|e| gh::pr_ui_error(&e, &client));
+    }
     let client = state.board.gitlab_for_actions()?;
     let me = me(&state, &client).await?;
     load_mr_detail(&client, project_id, iid, &me, &CancellationToken::new())
@@ -57,6 +92,14 @@ pub async fn mr_search(
     state: State<'_, AppState>,
     query: MrQuery,
 ) -> Result<MrSearchResult, UiError> {
+    if on_github(&state) {
+        let client = state.board.github_for_actions()?;
+        let me = me_github(&state, &client).await?;
+        let repos = state.config().github.repos;
+        return gh::search_pull_requests(&client, &me, &query, &repos, &CancellationToken::new())
+            .await
+            .map_err(|e| gh::pr_ui_error(&e, &client));
+    }
     let client = state.board.gitlab_for_actions()?;
     let me = me(&state, &client).await?;
     let config = state.config();
@@ -80,6 +123,15 @@ pub async fn mr_approve(
     sha: String,
     comment: Option<String>,
 ) -> Result<(), UiError> {
+    if on_github(&state) {
+        let client = state.board.github_for_actions()?;
+        gh::approve(&client, project_id, iid, &sha, comment.as_deref())
+            .await
+            .map_err(|e| gh::pr_ui_error(&e, &client))?;
+        (state.log)(&format!("[pr] approved {project_id}#{iid}"));
+        reload_mr(&state);
+        return Ok(());
+    }
     let client = state.board.gitlab_for_actions()?;
     approve(&client, project_id, iid, &sha, comment.as_deref())
         .await
@@ -95,6 +147,9 @@ pub async fn mr_unapprove(
     project_id: u64,
     iid: u64,
 ) -> Result<(), UiError> {
+    if on_github(&state) {
+        return Err(not_on_github("rút lại approve"));
+    }
     let client = state.board.gitlab_for_actions()?;
     client
         .unapprove(project_id, iid)
@@ -113,6 +168,15 @@ pub async fn mr_merge(
     squash: bool,
     remove_source_branch: bool,
 ) -> Result<(), UiError> {
+    if on_github(&state) {
+        let client = state.board.github_for_actions()?;
+        gh::merge(&client, project_id, iid, &sha, squash)
+            .await
+            .map_err(|e| gh::pr_ui_error(&e, &client))?;
+        (state.log)(&format!("[pr] merged {project_id}#{iid}"));
+        reload_mr(&state);
+        return Ok(());
+    }
     let client = state.board.gitlab_for_actions()?;
     client
         .merge(project_id, iid, &sha, squash, remove_source_branch)
@@ -143,6 +207,12 @@ pub async fn mr_reply(
     discussion_id: String,
     body: String,
 ) -> Result<(), UiError> {
+    if on_github(&state) {
+        let client = state.board.github_for_actions()?;
+        return gh::reply(&client, project_id, iid, &discussion_id, non_empty(&body)?)
+            .await
+            .map_err(|e| gh::pr_ui_error(&e, &client));
+    }
     let client = state.board.gitlab_for_actions()?;
     client
         .reply(project_id, iid, &discussion_id, non_empty(&body)?)
@@ -158,6 +228,12 @@ pub async fn mr_comment(
     iid: u64,
     body: String,
 ) -> Result<(), UiError> {
+    if on_github(&state) {
+        let client = state.board.github_for_actions()?;
+        return gh::comment(&client, project_id, iid, non_empty(&body)?)
+            .await
+            .map_err(|e| gh::pr_ui_error(&e, &client));
+    }
     let client = state.board.gitlab_for_actions()?;
     client
         .comment(project_id, iid, non_empty(&body)?)
@@ -173,6 +249,9 @@ pub async fn mr_resolve(
     iid: u64,
     discussion_id: String,
 ) -> Result<(), UiError> {
+    if on_github(&state) {
+        return Err(not_on_github("đánh dấu resolve"));
+    }
     let client = state.board.gitlab_for_actions()?;
     client
         .resolve(project_id, iid, &discussion_id)
@@ -192,32 +271,58 @@ pub async fn mr_open_in_ide(
     project_id: u64,
     iid: u64,
 ) -> Result<String, UiError> {
-    let client = state.board.gitlab_for_actions()?;
-    let raw = client
-        .merge_request(project_id, iid, &CancellationToken::new())
-        .await
-        .map_err(|e| mr_ui_error(&e, &client))?;
-    let reference = raw["references"]["full"].as_str().unwrap_or_default();
-    let project = reference.split('!').next().unwrap_or_default().to_string();
-    let source = raw["source_branch"]
-        .as_str()
-        .unwrap_or_default()
-        .to_string();
-    if project.is_empty() || source.is_empty() {
-        return Err(ui_error(
-            UiErrorKind::Http,
-            "GitLab không trả về project hay nhánh của MR.",
-        ));
-    }
-    if raw["source_project_id"]
-        .as_u64()
-        .is_some_and(|p| p != project_id)
-    {
-        return Err(ui_error(
-            UiErrorKind::Config,
-            "MR từ fork: hãy mở trên GitLab.",
-        ));
-    }
+    let (project, source) = if on_github(&state) {
+        let client = state.board.github_for_actions()?;
+        let cancel = CancellationToken::new();
+        let fail = |e: tg_dock_core::http::RequestError| gh::pr_ui_error(&e, &client);
+        let repo = client.repo_name(project_id, &cancel).await.map_err(fail)?;
+        let raw = client.pull(&repo, iid, &cancel).await.map_err(fail)?;
+        if raw["head"]["repo"]["id"]
+            .as_u64()
+            .is_some_and(|p| p != project_id)
+        {
+            return Err(ui_error(
+                UiErrorKind::Config,
+                "Pull request từ fork: hãy mở trên GitHub.",
+            ));
+        }
+        let source = raw["head"]["ref"].as_str().unwrap_or_default().to_string();
+        if repo.is_empty() || source.is_empty() {
+            return Err(ui_error(
+                UiErrorKind::Http,
+                "GitHub không trả về repo hay nhánh của pull request.",
+            ));
+        }
+        (repo, source)
+    } else {
+        let client = state.board.gitlab_for_actions()?;
+        let raw = client
+            .merge_request(project_id, iid, &CancellationToken::new())
+            .await
+            .map_err(|e| mr_ui_error(&e, &client))?;
+        let reference = raw["references"]["full"].as_str().unwrap_or_default();
+        let project = reference.split('!').next().unwrap_or_default().to_string();
+        let source = raw["source_branch"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string();
+        if project.is_empty() || source.is_empty() {
+            return Err(ui_error(
+                UiErrorKind::Http,
+                "GitLab không trả về project hay nhánh của MR.",
+            ));
+        }
+        if raw["source_project_id"]
+            .as_u64()
+            .is_some_and(|p| p != project_id)
+        {
+            return Err(ui_error(
+                UiErrorKind::Config,
+                "MR từ fork: hãy mở trên GitLab.",
+            ));
+        }
+        (project, source)
+    };
     let config = state.config();
     let Some(repo) = find_repo(&config.repos, &project) else {
         return Err(ui_error(

@@ -2,6 +2,8 @@
 import type { AgentConfig } from "./AgentConfig";
 import type { CacheConfig } from "./CacheConfig";
 import type { DeployConfig } from "./DeployConfig";
+import type { GitHost } from "./GitHost";
+import type { GitHubConfig } from "./GitHubConfig";
 import type { GitLabConfig } from "./GitLabConfig";
 import type { JiraConfig } from "./JiraConfig";
 import type { NotifyConfig } from "./NotifyConfig";
@@ -14,4 +16,8 @@ import type { UiConfig } from "./UiConfig";
 /**
  * The whole `config.json`. Serializing it gives the file format; `from_value` reads it back.
  */
-export type Config = { version: number, jira: JiraConfig, gitlab: GitLabConfig, sprint: SprintConfig, cache: CacheConfig, deploy: DeployConfig, repos: Array<RepoLink>, review: ReviewConfig, agent: AgentConfig, ui: UiConfig, system: SystemConfig, notify: NotifyConfig, };
+export type Config = { version: number, 
+/**
+ * The git host every code screen uses.
+ */
+gitHost: GitHost, jira: JiraConfig, gitlab: GitLabConfig, github: GitHubConfig, sprint: SprintConfig, cache: CacheConfig, deploy: DeployConfig, repos: Array<RepoLink>, review: ReviewConfig, agent: AgentConfig, ui: UiConfig, system: SystemConfig, notify: NotifyConfig, };

@@ -39,7 +39,7 @@ describe("home", () => {
 describe("home side card", () => {
   it("Jira only lists what is ready for test; otherwise what is waiting on you", () => {
     expect(homeSideCard("jira")).toBe("ready");
-    expect(homeSideCard("gitlab")).toBe("waiting");
+    expect(homeSideCard("git")).toBe("waiting");
     expect(homeSideCard(null)).toBe("waiting");
   });
 });
@@ -63,6 +63,8 @@ describe("homeStats", () => {
     expect(homeStats("jira")).toEqual(["due", "logged", "ready", "sprintHours"]);
   });
   it("gitlab only: MR, deploy and LinearB numbers", () => {
-    expect(homeStats("gitlab")).toEqual(["reviews", "deploys", "linearb", "myMrs"]);
+    expect(homeStats("git")).toEqual(["reviews", "deploys", "linearb", "myMrs"]);
+    expect(homeStats("git", "github")).toEqual(["reviews", "myMrs"]);
+    expect(homeStats(null, "github")).toEqual(["due", "logged", "reviews", "ready"]);
   });
 });

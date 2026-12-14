@@ -8,7 +8,7 @@ import type { SourceState } from "../bindings/SourceState";
 import { formatFte, relativeTime } from "../lib/format";
 import { shortcut } from "../lib/keys";
 import { board, navigate, paletteOpen, railCounts, refresh, resolvedTheme, screen, settings, setup, sourcesOf, toasts, patchSettings, visibleScreens, type Screen } from "../store";
-import { notificationsShown, sourceAllowed } from "../lib/access";
+import { mrLabel, notificationsShown, sourceAllowed } from "../lib/access";
 import { useTick } from "./common";
 import { BellButton } from "./Notifications";
 import { Glyph, type GlyphName } from "./sprite";
@@ -32,7 +32,8 @@ const HOT: Partial<Record<Screen, boolean>> = { mr: true, deploy: true };
 /** The sidebar and dock entries that show with the current setup. */
 export function visibleNav(): typeof NAV {
   const shown = visibleScreens.value;
-  return NAV.filter((n) => shown.includes(n.id));
+  const mr = mrLabel(settings.value?.config.gitHost);
+  return NAV.filter((n) => shown.includes(n.id)).map((n) => (n.id === "mr" ? { ...n, label: mr } : n));
 }
 
 export function toggleTheme(): void {
@@ -78,7 +79,7 @@ export function Side({ onMenu }: { onMenu: () => void }) {
   const who = me();
   const s = settings.value;
   const sync = syncState();
-  const connected = [s?.hasToken.jira && "Jira", s?.hasToken.gitlab && "GitLab"].filter(Boolean).join(" · ");
+  const connected = [s?.setup.jira && "Jira", s?.setup.gitlab && "GitLab", s?.setup.github && "GitHub"].filter(Boolean).join(" · ");
   const mini = sideCollapsed.value;
   return (
     <>
