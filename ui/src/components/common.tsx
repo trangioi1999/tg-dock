@@ -1,5 +1,6 @@
 // Shared building blocks: state boxes (loading, missing settings, error, empty), badges, buttons.
 
+import { avatarSrc } from "../lib/avatar";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api, asUiError } from "../api";
@@ -193,7 +194,7 @@ const AV_GRADS = ["#ff8a65,#f2640c", "#5fe3a1,#0e9f6e", "#8fb4ff,#1f5bf0", "#c4b
 export function Avatar({ name, url, size = 32 }: { name: string; url?: string; size?: number }) {
   const [broken, setBroken] = useState(false);
   const style = { width: `${size}px`, height: `${size}px`, fontSize: `${Math.max(10, Math.round(size * 0.4))}px` };
-  if (url && !broken) return <img class="av" src={url} alt="" style={style} onError={() => setBroken(true)} />;
+  if (url && !broken) return <img class="av" src={avatarSrc(url, size)} alt="" width={size} height={size} loading="lazy" decoding="async" style={style} onError={() => setBroken(true)} />;
   const parts = (name || "?").trim().split(/\s+/);
   const initials = (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : parts[0].slice(0, 2)).toUpperCase();
   let h = 0;

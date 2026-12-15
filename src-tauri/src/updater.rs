@@ -22,6 +22,9 @@ const FIRST_CHECK: Duration = Duration::from_secs(20);
 const EVERY: Duration = Duration::from_secs(6 * 60 * 60);
 const TICK: Duration = Duration::from_secs(10 * 60);
 const TIMEOUT: Duration = Duration::from_secs(30);
+/// Auto update is switched off for now: no check runs and the UI hides the banner and the
+/// Settings line. Set to `true` (and undo the `UPDATER_ON` lines in the UI) to bring it back.
+pub const UPDATER_ON: bool = false;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -127,7 +130,7 @@ pub fn status(app: &AppHandle) -> UpdateStatus {
 }
 
 pub fn setup(app: &AppHandle) {
-    let enabled = has_pubkey(app);
+    let enabled = UPDATER_ON && has_pubkey(app);
     {
         let state = app.state::<UpdaterState>();
         let mut status = state.status.lock().expect("update status");
@@ -135,7 +138,14 @@ pub fn setup(app: &AppHandle) {
         status.current = tg_dock_core::VERSION.to_string();
     }
     if !enabled {
-        log(app, "[update] no update key in this build: updates are off");
+        log(
+            app,
+            if UPDATER_ON {
+                "[update] no update key in this build: updates are off"
+            } else {
+                "[update] auto update is switched off"
+            },
+        );
         return;
     }
     let handle = app.clone();

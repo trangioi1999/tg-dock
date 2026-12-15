@@ -141,7 +141,7 @@ html[data-theme="dark"] .upd-notes { background: rgba(255, 255, 255, 0.04); }
 .br-chip.blue { background: var(--blue-soft); color: var(--blue-2); }
 .env-chip { display: inline-flex; align-items: center; height: 19px; padding: 0 7px; border-radius: 6px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; background: #eef1f6; color: var(--ink-2); }
 .env-chip.live { background: #12a05f; color: #fff; }
-.env-chip.going { background: var(--blue-soft); color: var(--blue-2); text-transform: none; letter-spacing: 0; font-weight: 600; animation: pulse 1.6s ease-in-out infinite; }
+.env-chip.going { background: var(--blue-soft); color: var(--blue-2); text-transform: none; letter-spacing: 0; font-weight: 600; animation: pulse 1.6s ease-in-out 5; }
 .env-chip.big { height: 24px; padding: 0 9px; font-size: 12px; background: #101828; color: #fff; }
 .rd-envs { display: flex; align-items: stretch; gap: 10px; margin: 0 0 14px; overflow-x: auto; padding-bottom: 2px; }
 .rd-envs-h { flex: none; align-self: center; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; writing-mode: horizontal-tb; margin-right: 2px; }
@@ -174,7 +174,7 @@ html[data-theme="dark"] .upd-notes { background: rgba(255, 255, 255, 0.04); }
 .rd-now.going { color: var(--blue-2); }
 .rd-job.is-live { border-color: #a6f4c5; background: rgba(18, 160, 95, 0.05); }
 .live-dot { width: 8px; height: 8px; border-radius: 50%; background: #12b76a; box-shadow: 0 0 0 3px rgba(18, 183, 106, 0.2); }
-.live-dot.run { background: var(--blue); box-shadow: 0 0 0 3px rgba(31, 107, 255, 0.18); animation: pulse 1.2s ease-in-out infinite; }
+.live-dot.run { background: var(--blue); box-shadow: 0 0 0 3px rgba(31, 107, 255, 0.18); animation: pulse 1.2s ease-in-out 6; }
 .rd-dir { font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 6px; }
 .rd-dir.older { background: var(--amber-soft); color: #93370d; }
 .rd-dir.newer { background: var(--green-soft); color: #027a48; }
@@ -194,3 +194,8 @@ html[data-theme="dark"] .rd-now.same { color: #5fe3a1; }
 html[data-theme="dark"] .rd-dir.older { background: rgba(247, 144, 9, 0.16); color: #fbbf5c; }
 html[data-theme="dark"] .rd-dir.newer { background: rgba(18, 183, 106, 0.16); color: #5fe3a1; }
 @media (prefers-reduced-motion: reduce) { .env-chip.going, .live-dot.run { animation: none; } }
+
+/* Long lists (Tasks, CRs, Deploy hold hundreds of rows): rows far off screen are not laid out or
+   painted until scrolled near, which saves CPU and memory. `auto` keeps a row's last real height. */
+.dgrp { content-visibility: auto; contain-intrinsic-size: auto 72px; }
+.item { content-visibility: auto; contain-intrinsic-size: auto 80px; }

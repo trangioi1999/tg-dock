@@ -3,7 +3,8 @@ import { useEffect } from "preact/hooks";
 import { api, asUiError, isTauri } from "./api";
 import { Palette, focusItem } from "./components/Palette";
 import { NotificationsPop, notifOpen } from "./components/Notifications";
-import { UpdateBanner, watchUpdates } from "./components/Update";
+import { watchIdle } from "./lib/idle";
+import { UPDATER_ON, UpdateBanner, watchUpdates } from "./components/Update";
 import { resolveNavigate } from "./lib/nav";
 import { ErrorBox } from "./components/common";
 import { ConfirmDialog, Dock, Side, Toasts, Top, toggleTheme } from "./components/layout";
@@ -67,17 +68,20 @@ export function App() {
       const prev = unlisten;
       unlisten = () => (prev?.(), u());
     });
-    void watchUpdates().then((u) => {
-      const prev = unlisten;
-      unlisten = () => (prev?.(), u());
-    });
+    // Auto update is off for now (UPDATER_ON): no status to follow.
+    if (UPDATER_ON)
+      void watchUpdates().then((u) => {
+        const prev = unlisten;
+        unlisten = () => (prev?.(), u());
+      });
     void api
       .reviewRuns()
       .then((runs) => (reviewRuns.value = runs))
       .catch(() => undefined);
     void start();
+    const offIdle = watchIdle();
     document.documentElement.classList.toggle("platform-macos", /Mac/.test(navigator.platform) && isTauri());
-    return () => (off(), offWheel(), unlisten?.());
+    return () => (off(), offWheel(), offIdle(), unlisten?.());
   }, []);
 
   // Theme on <html>.
@@ -114,7 +118,7 @@ export function App() {
       <Side onMenu={() => setMenu(!menu)} />
       <section class="main">
         <Top />
-        <UpdateBanner />
+        {UPDATER_ON && <UpdateBanner />}
         {behind ? h(behind, {}) : <Placeholder screen={current} />}
         {showDock.value && <Dock />}
       </section>

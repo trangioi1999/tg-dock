@@ -1,5 +1,6 @@
 // App frame after the design prototype: sidebar, top bar, dock, page header, tabs, dialogs, toasts.
 
+import { avatarSrc } from "../lib/avatar";
 import { Fragment, type ComponentChildren } from "preact";
 import { createPortal } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -68,7 +69,7 @@ export function me(): { name?: string; username?: string; avatarUrl?: string } {
 /** The sidebar avatar: the GitLab picture, or the first letter when there is none (or it fails). */
 function MeAvatar({ name, url }: { name: string; url?: string }) {
   const [broken, setBroken] = useState<string | null>(null);
-  if (url && broken !== url) return <img class="avatar" src={url} alt="" onError={() => setBroken(url)} />;
+  if (url && broken !== url) return <img class="avatar" src={avatarSrc(url, 40)} alt="" decoding="async" onError={() => setBroken(url)} />;
   return <div class="avatar">{name.slice(0, 1).toUpperCase()}</div>;
 }
 

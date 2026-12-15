@@ -11,6 +11,9 @@ import { reviewRuns, toast } from "../store";
 import { ConfirmDialog } from "./layout";
 import { Markdown } from "./Markdown";
 
+/** Auto update is switched off for now (matches `UPDATER_ON` in src-tauri/src/updater.rs). */
+export const UPDATER_ON = false;
+
 export const updateStatus = signal<UpdateStatus | null>(null);
 const dismissed = signal<string | null>(dismissedVersion());
 const askRestart = signal(false);

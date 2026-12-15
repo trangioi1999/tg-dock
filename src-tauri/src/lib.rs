@@ -72,7 +72,6 @@ pub fn run() {
             let runner = review::setup(app.handle(), app.path().app_data_dir()?);
             let runs = runner.list();
             app.manage(runner);
-            desktop_notify::create_window(app.handle());
             system::setup(app.handle(), runs);
             updater::setup(app.handle());
             Ok(())

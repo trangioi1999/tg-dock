@@ -43,7 +43,7 @@ export function DesktopNotices() {
     const take = () =>
       api
         .desktopNoticesTake()
-        .then((fresh) => fresh.length && setCards((c) => addCards(c, fresh)))
+        .then((fresh) => fresh.length && (setNow(Date.now()), setCards((c) => addCards(c, fresh))))
         .catch(() => undefined);
     void take();
     let off: (() => void) | undefined;
@@ -54,14 +54,16 @@ export function DesktopNotices() {
     document.documentElement.dataset.theme = resolvedTheme.value;
   }, [resolvedTheme.value]);
 
-  // Count down while the mouse is away; the clock also refreshes "3 phút".
+  // Count down while the mouse is away; the clock also refreshes "3 phút". Only while cards show.
+  const showing = cards.length > 0;
   useEffect(() => {
+    if (!showing) return;
     const t = setInterval(() => {
       setNow(Date.now());
       if (!hovered.current) setCards((c) => (c.length ? tick(c, TICK_MS) : c));
     }, TICK_MS);
     return () => clearInterval(t);
-  }, []);
+  }, [showing]);
 
   const { shown, more } = shownCards(cards);
   const ids = shown.map((c) => c.notice.id).join(",");

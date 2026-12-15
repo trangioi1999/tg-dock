@@ -5,7 +5,8 @@ và app hiện nó trong banner "Có bản mới" (nút **What's new**). Viết 
 
 ## 1.3.0
 
-- **Tự cập nhật**: app tự kiểm tra bản mới khi mở và mỗi 6 giờ. Có bản mới thì hiện banner, bấm **Update and restart** là tải, kiểm tra chữ ký, cài và mở lại. Cấu hình, token và dữ liệu giữ nguyên. Tắt được trong Settings › System.
+- **Nhẹ máy hơn**: bỏ các hiệu ứng chạy liên tục (viền chạy ở Merge flow, hình trôi ở Home, dải chạy ở Deploy) vốn bắt cửa sổ vẽ lại 60 lần mỗi giây; chấm "đang chạy" chỉ nháy vài lần; mọi hiệu ứng lặp dừng khi app không ở phía trước. Danh sách dài (Tasks, CRs, Deploy) không vẽ các dòng ngoài màn hình. Avatar tải bản nhỏ thay vì ảnh gốc. Cửa sổ thông báo trên Windows chỉ được tạo khi có thông báo và đóng lại sau đó.
+- **Tự cập nhật tạm tắt** trong bản này (code vẫn giữ, bật lại bằng `UPDATER_ON`).
 - **Thông báo đẹp hơn trên Windows**: icon màu theo loại (review, approve, comment, LinearB, AI, deploy), tiêu đề nói rõ ai làm gì, dòng phụ `!MR · project`, nút **Review** / **Xem MR** / **Duyệt diff** và **Mở GitLab**. Bấm vào thông báo là mở thẳng đúng màn hình.
 - **Hộp thoại Redeploy rõ hơn**: dải **Running now** cho thấy mỗi môi trường (dev, uat, prod) đang chạy tag nào, từ nhánh nào, deploy lúc nào và có đang deploy dở không. Mỗi tag có chip nhánh tô màu và nhãn môi trường đang chạy nó; nút ghi rõ **Roll back dev** hay **Deploy to uat**.
 - **Chọn ngày khi bắt đầu task**: chuyển task từ To Do sang In Progress (menu trạng thái, gợi ý "Move to In Progress" hay hộp Log work) giờ mở hộp chọn **Start date** và **End date** (hoặc **Due date**), có nút nhanh +1/+2/+3 ngày làm việc, cuối tuần, cuối sprint. Ngày được ghi vào Jira trước khi đổi trạng thái; bấm **Skip dates** nếu chỉ muốn đổi trạng thái.
@@ -13,4 +14,4 @@ và app hiện nó trong banner "Có bản mới" (nút **What's new**). Viết 
 
 ## 1.2.1
 
-- Bản cuối cùng phải cài lại bằng tay. Từ 1.3.0 trở đi app tự cập nhật.
+- Cài lại bằng tay.

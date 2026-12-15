@@ -240,12 +240,10 @@ kbd {
   position: absolute; right: 40px; top: 50%; width: 210px; height: 210px;
   transform: translateY(-50%);
   filter: drop-shadow(0 24px 40px rgba(31, 107, 255, 0.28));
-  animation: float 6s ease-in-out infinite;
+  /* No idle float: a looping animation redraws the whole window 60 times a second. */
   transition: transform .4s var(--ease);
-  will-change: translate, transform;
 }
 .hero:hover .hero-art { transform: translateY(-52%) rotate(-2deg) scale(1.02); }
-@keyframes float { 50% { translate: 0 -8px; } }
 
 /* stats */
 .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -313,8 +311,7 @@ kbd {
 .steps { display: flex; gap: 6px; margin: 10px 0 12px; }
 .steps i { flex: 1; height: 6px; border-radius: 3px; background: #e7ecf5; }
 .steps i.done { background: var(--violet); }
-.steps i.now { background: linear-gradient(90deg, var(--violet) 0 50%, #e7ecf5 50%); background-size: 200% 100%; animation: run 1.6s linear infinite; }
-@keyframes run { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.steps i.now { background: linear-gradient(90deg, var(--violet) 0 50%, #e7ecf5 50%); background-size: 200% 100%; background-position: 50% 0; }
 .log { font: 12px/1.7 var(--mono); color: var(--ink-2); background: rgba(16, 24, 40, 0.04); border-radius: 12px; padding: 10px 12px; }
 .log span { color: var(--green); }
 
@@ -505,7 +502,7 @@ table.t.plan td.commit { max-width: 280px; white-space: nowrap; overflow: hidden
 .stg.run { background: var(--blue-soft); color: var(--blue-2); }
 .stg.wait { border: 1px dashed var(--line-strong); color: var(--muted); }
 .stg.manual { border: 1px solid var(--line-strong); background: #fff; color: var(--ink); }
-.stg.run::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: blink 1.2s ease-in-out infinite; }
+.stg.run::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: blink 1.2s ease-in-out 6; }
 @keyframes blink { 50% { opacity: .3; } }
 /* Action bar of a selection: pinned to the bottom of the screen while the list scrolls, just above
    the dock (or at the very bottom without it). Sticky offsets count from inside .scroll's 120px
@@ -610,8 +607,7 @@ textarea.input { height: 76px; padding: 10px 12px; font-family: var(--mono); fon
 .fdetail h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
 .fdetail .row-act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .ants { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
-.ants rect { x: 1px; y: 1px; width: calc(100% - 2px); height: calc(100% - 2px); rx: 13px; fill: none; stroke: var(--blue); stroke-width: 2; stroke-dasharray: 7 5; animation: march 0.8s linear infinite; }
-@keyframes march { to { stroke-dashoffset: -12; } }
+.ants rect { x: 1px; y: 1px; width: calc(100% - 2px); height: calc(100% - 2px); rx: 13px; fill: none; stroke: var(--blue); stroke-width: 2; stroke-dasharray: 7 5; }
 @media (prefers-reduced-motion: reduce) { .ants rect { animation: none; } .fhead .chev-i { transition: none; } }
 
 .todo { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
@@ -776,15 +772,15 @@ html[data-theme="dark"] .theme-light-i { display: none; }
 .wn.ok { background: var(--green-soft); color: #027a48; }
 .wn.run { background: var(--blue); color: #fff; font-weight: 600; box-shadow: 0 2px 8px rgba(31, 107, 255, 0.3); }
 .wn.queue { background: var(--amber-soft); color: #93550a; border-color: rgba(194, 120, 3, 0.4); font-weight: 600; }
-.wn.queue::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: blink 1.6s ease-in-out infinite; }
-.wn.run::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: blink 1.2s ease-in-out infinite; }
+.wn.queue::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: blink 1.6s ease-in-out 5; }
+.wn.run::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: blink 1.2s ease-in-out 6; }
 .wn.fail { background: var(--red-soft); color: #b42318; border-color: rgba(229, 55, 43, 0.35); font-weight: 600; }
 .wn.wait { border: 1px dashed var(--line-strong); color: var(--muted); }
 .wn.manual { border: 1px solid rgba(122, 90, 248, 0.45); background: var(--violet-soft); color: #5925dc; font-weight: 600; }
 .we { width: 14px; height: 2px; flex: none; background: var(--line-strong); }
 .we.ok { background: #12b76a; }
 .we.fail { background: #e5372b; }
-.we.run { background: repeating-linear-gradient(90deg, var(--blue) 0 4px, transparent 4px 7px); background-size: 7px 2px; animation: flowx .5s linear infinite; }
+.we.run { background: repeating-linear-gradient(90deg, var(--blue) 0 4px, transparent 4px 7px); background-size: 7px 2px; }
 @keyframes flowx { to { background-position: 7px 0; } }
 .wf-note { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); }
 /* the status line under the chips takes the colour of what it says */
@@ -809,7 +805,7 @@ html[data-theme="dark"] .theme-light-i { display: none; }
 .wfc .edges { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .edges path { fill: none; stroke-width: 2; }
 .edges path.ok { stroke: #12b76a; } .edges circle.ok { fill: #12b76a; }
-.edges path.run { stroke: var(--blue); stroke-dasharray: 6 5; animation: march .6s linear infinite; } .edges circle.run { fill: var(--blue); }
+.edges path.run { stroke: var(--blue); stroke-dasharray: 6 5; } .edges circle.run { fill: var(--blue); }
 .edges path.fail { stroke: #e5372b; } .edges circle.fail { fill: #e5372b; }
 .edges path.wait { stroke: #c3cad6; stroke-dasharray: 4 5; } .edges circle.wait { fill: #c3cad6; }
 .wcol { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: center; gap: 12px; min-width: 0; }
@@ -925,7 +921,7 @@ html[data-theme="dark"] .st-hint.inprogress { background: rgba(59, 130, 255, 0.1
 .ob-step.done .st { color: #027a48; }
 .ob-edge { flex: 1; height: 2px; margin-top: 26px; border-radius: 1px; background: repeating-linear-gradient(90deg, var(--line-strong) 0 4px, transparent 4px 8px); }
 .ob-edge.done { background: #12b76a; }
-.ob-edge.cur { background: repeating-linear-gradient(90deg, var(--blue) 0 6px, transparent 6px 11px); background-size: 11px 2px; animation: flowx .6s linear infinite; }
+.ob-edge.cur { background: repeating-linear-gradient(90deg, var(--blue) 0 6px, transparent 6px 11px); background-size: 11px 2px; animation: flowx .6s linear 8; }
 .ob-body { flex: 1; min-height: 0; overflow: auto; padding: 28px 40px; }
 .ob-page { display: flex; flex-direction: column; gap: 16px; max-width: 640px; margin: 0 auto; }
 .ob-page[hidden] { display: none; }

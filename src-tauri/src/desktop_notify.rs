@@ -6,6 +6,9 @@
 //! (`desktop_notices_take`), lays them out and reports its height (`desktop_notices_layout`), which
 //! sizes the window to the cards only and shows it without taking focus. A click calls
 //! `desktop_notice_act`, which opens the screen like a click on a toast did.
+//!
+//! The window is a WebView of its own (a renderer process, tens of MB), so it exists only while
+//! cards show: `push` creates it, and it is closed a little after the last card goes.
 
 use std::sync::Mutex;
 
@@ -22,6 +25,8 @@ pub const LABEL: &str = "notify";
 pub const CHANGED_EVENT: &str = "notify://changed";
 /// Asks the main window to open its notification list (the "+n more" chip).
 pub const OPEN_LIST_EVENT: &str = "app://open-notifications";
+/// How long an empty window waits before it is closed, in case a card is on its way.
+const CLOSE_AFTER: std::time::Duration = std::time::Duration::from_secs(3);
 /// Card width plus room for its shadow, in logical pixels.
 const WIDTH: f64 = 384.0;
 /// Gap between the window and the edges of the work area (above the taskbar).
@@ -62,10 +67,14 @@ pub fn enabled() -> bool {
     cfg!(windows)
 }
 
-/// The notification window, hidden until a card arrives. Call once from `setup`.
-pub fn create_window(app: &AppHandle) {
-    if !enabled() || app.get_webview_window(LABEL).is_some() {
-        return;
+/// The notification window, created hidden when a card arrives; it shows once it has laid out
+/// the cards (`desktop_notices_layout`).
+fn window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
+    if !enabled() {
+        return None;
+    }
+    if let Some(w) = app.get_webview_window(LABEL) {
+        return Some(w);
     }
     let built =
         tauri::WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html?notify".into()))
@@ -81,11 +90,15 @@ pub fn create_window(app: &AppHandle) {
             .focusable(false)
             .visible(false)
             .build();
-    if let Err(e) = built {
-        log(
-            app,
-            &format!("[notify] could not create the notification window: {e}"),
-        );
+    match built {
+        Ok(w) => Some(w),
+        Err(e) => {
+            log(
+                app,
+                &format!("[notify] could not create the notification window: {e}"),
+            );
+            None
+        }
     }
 }
 
@@ -122,10 +135,10 @@ pub fn card_of(id: u32, n: &Notice, host: GitHost, at: String) -> DesktopNotice 
 /// Queue cards for the notices and wake the window. Returns false when there is no window, so
 /// the caller can fall back to the system's notifications.
 pub fn push(app: &AppHandle, notices: &[Notice]) -> bool {
-    let (Some(window), Some(state)) = (
-        app.get_webview_window(LABEL),
-        app.try_state::<DesktopNotices>(),
-    ) else {
+    let Some(state) = app.try_state::<DesktopNotices>() else {
+        return false;
+    };
+    let Some(window) = window(app) else {
         return false;
     };
     let host = app
@@ -191,6 +204,16 @@ pub fn desktop_notices_layout(app: AppHandle, height: f64) {
     };
     if height <= 0.0 {
         let _ = window.hide();
+        // Free its renderer once nothing more is coming.
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(CLOSE_AFTER).await;
+            let idle = app
+                .try_state::<DesktopNotices>()
+                .is_some_and(|s| s.queue.lock().expect("queue").is_empty());
+            if idle && !window.is_visible().unwrap_or(true) {
+                let _ = window.destroy();
+            }
+        });
         return;
     }
     let monitor = window
