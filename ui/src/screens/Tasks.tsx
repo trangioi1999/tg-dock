@@ -19,7 +19,7 @@ import { Glyph } from "../components/sprite";
 import { dueInfo, dueLabel, todayKey } from "../lib/due";
 import { clockTime, formatFte, formatHours, relativeTime, shortDate, weekdayShort } from "../lib/format";
 import { pushesForKeyOn, type GitTone } from "../lib/gitLinks";
-import { rowGitChip, taskGitView, type TaskGitView } from "../lib/taskGit";
+import { rowGitChip, subtasksGit, taskGitView, type TaskGitView } from "../lib/taskGit";
 import { childrenOf, statusHint, transitionFor, type StatusHint } from "../lib/taskStatus";
 import { asksForTimeSpent, between, breaksAcross, endTime, formatDuration, jiraStarted, nextStart, parseDuration, restOfDay, workStart, worklogNotOnScreen } from "../lib/worklog";
 import { ancestorsOf, buildRows, myLogs, progressOf, tabCounts, timeOf, typeLabel, type Row, type TaskTab, type TaskView } from "../lib/taskTree";
@@ -451,7 +451,7 @@ function TaskDetail(props: { task: TaskItem; data: JiraData; hasGit: boolean; gi
       {starting && <StartWorkDialog key={starting.id} task={task} move={starting} sprintEnd={report?.sprint.endDate} onClose={() => setStarting(null)} onNeedsTime={(t) => (setStarting(null), needsTime(t))} />}
       {logging && <LogWorkDialog key={logging.move ?? ""} task={task} report={report} initialMove={logging.move} needsTime={!!logging.move} onClose={() => setLogging(null)} />}
       {!props.hasGit ? null : gitlab && git ? (
-        <MergeFlow task={task} git={git} gitlab={gitlab} />
+        <MergeFlow task={task} git={git} gitlab={gitlab} jira={data} onSelect={props.onSelect} />
       ) : (
         <p class="muted">{props.gitlabStatus === "unconfigured" ? (settings.value?.config.gitHost === "github" ? "Branches, MRs and the merge flow of a task are read from GitLab, not GitHub yet." : "Connect GitLab to see the branch, MR and merge flow for this task.") : "Waiting for GitLab…"}</p>
       )}
@@ -998,7 +998,7 @@ interface Step {
   body: preact.ComponentChildren;
 }
 
-function MergeFlow({ task, git, gitlab }: { task: TaskItem; git: TaskGitView; gitlab: GitLabData }) {
+function MergeFlow({ task, git, gitlab, jira, onSelect }: { task: TaskItem; git: TaskGitView; gitlab: GitLabData; jira: JiraData; onSelect: (key: string) => void }) {
   const steps: Step[] = [];
   const branch = git.branches[0];
   const openMr = git.mrs.find((m) => m.mr.state === "opened");
@@ -1007,7 +1007,39 @@ function MergeFlow({ task, git, gitlab }: { task: TaskItem; git: TaskGitView; gi
   const epic = git.epic;
   const viaEpic = !!epic?.flow.crBranch && mrRef?.mr.targetBranch === epic.flow.crBranch;
 
-  if (task.level !== "epic") {
+  // A story has no branch of its own: its subtasks do (feature branches into the epic's CR).
+  // Only a story without subtasks that was coded on its own branch keeps the branch steps.
+  const subtasks = task.level === "standard" ? childrenOf(task, jira).filter((c) => c.level === "subtask") : [];
+  const ownCode = git.branches.length > 0 || git.mrs.length > 0;
+  const asStory = task.level === "standard" && (subtasks.length > 0 || !ownCode);
+  if (asStory) {
+    const sub = subtasksGit(subtasks, jira, gitlab);
+    const n = sub.rows.length;
+    steps.push({
+      state: n > 0 && sub.merged === n ? "done" : "cur",
+      title: "Code on subtask branches",
+      code: n ? `${sub.merged}/${n} merged` : undefined,
+      status: !n ? "No subtasks" : sub.merged === n ? "All merged" : `${sub.merged} of ${n} merged${sub.started > sub.merged ? `, ${sub.started - sub.merged} in progress` : ""}`,
+      statusColor: n > 0 && sub.merged === n ? "#027a48" : "var(--blue-2)",
+      body: n ? (
+        <ul class="todo sub-git">
+          {sub.rows.map((r) => (
+            <li key={r.task.key} class={r.merged ? "ok" : "no"}>
+              <button class="crumb sub" title={`Open ${r.task.key}`} onClick={() => onSelect(r.task.key)}>
+                {r.task.key}
+              </button>
+              <span class="sub-t">{r.task.title}</span>
+              <span class={`pill ${r.chip ? TONE_PILL[r.chip.tone] : "grey"}`}>{r.chip?.text ?? "No branch yet"}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p style={{ margin: 0, color: "var(--ink-2)" }}>
+          A story has no branch of its own: code goes on its subtasks&apos; feature branches. Add subtasks to {task.key} in Jira.
+        </p>
+      ),
+    });
+  } else if (task.level !== "epic") {
     const lastPush = branch ? gitlab.pushes.find((p) => p.branch === branch.name) : undefined;
     steps.push({
       state: branch || mrRef ? "done" : "cur",

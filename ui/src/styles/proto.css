@@ -1648,3 +1648,6 @@ html[data-theme="dark"] { --sb: rgba(255, 255, 255, 0.16); --sb-hover: rgba(255,
 html[data-theme="dark"] .rel-tk-bar { background: rgb(28, 32, 43); }
 .rel-issues table.rel-t thead th { position: sticky; top: calc(var(--ph, 96px) - 4px + var(--tkb, 0px)); z-index: 2; background: rgb(252, 253, 255); box-shadow: inset 0 -1px 0 var(--line); }
 html[data-theme="dark"] .rel-issues table.rel-t thead th { background: rgb(28, 32, 43); }
+.sub-git li { gap: 10px; min-width: 0; }
+.sub-git .sub-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
+.sub-git .pill { flex: none; }

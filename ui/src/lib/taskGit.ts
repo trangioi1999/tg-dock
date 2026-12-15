@@ -143,3 +143,27 @@ export function flowPill(flow: EpicFlow): { text: string; tone: GitTone } {
       return { text: "no MR yet", tone: "none" };
   }
 }
+
+export interface SubtaskGit {
+  task: TaskItem;
+  /** Branch / MR line, as on the task row; `undefined` when nothing is pushed yet. */
+  chip?: { text: string; tone: GitTone };
+  /** Its MR is merged and none is open. */
+  merged: boolean;
+  /** A branch or an MR exists. */
+  started: boolean;
+}
+
+/**
+ * A story has no branch of its own: the code goes on its subtasks' feature branches. Where each
+ * subtask's code is, and how many are merged.
+ */
+export function subtasksGit(children: TaskItem[], jira: JiraData, gitlab: GitLabData): { rows: SubtaskGit[]; merged: number; started: number } {
+  const rows = children.map((task) => {
+    const view = taskGitView(task, jira, gitlab);
+    const open = view.mrs.some((x) => x.mr.state === "opened");
+    const merged = !open && view.mrs.some((x) => x.mr.state === "merged");
+    return { task, chip: rowGitChip(view), merged, started: merged || open || view.mrs.length > 0 || view.branches.length > 0 };
+  });
+  return { rows, merged: rows.filter((r) => r.merged).length, started: rows.filter((r) => r.started).length };
+}
