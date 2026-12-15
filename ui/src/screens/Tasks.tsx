@@ -2,7 +2,9 @@
 // the right: breadcrumbs, time logged, my logs, today's FTE and the merge flow built from GitLab.
 
 import { useEffect, useMemo, useState } from "preact/hooks";
+import type { DateInput } from "../bindings/DateInput";
 import type { GitLabData } from "../bindings/GitLabData";
+import type { IssueDates } from "../bindings/IssueDates";
 import type { JiraTransition } from "../bindings/JiraTransition";
 import type { JiraData } from "../bindings/JiraData";
 import type { SourceId } from "../bindings/SourceId";
@@ -22,6 +24,7 @@ import { childrenOf, statusHint, transitionFor, type StatusHint } from "../lib/t
 import { asksForTimeSpent, between, breaksAcross, endTime, formatDuration, jiraStarted, nextStart, parseDuration, restOfDay, workStart, worklogNotOnScreen } from "../lib/worklog";
 import { ancestorsOf, buildRows, myLogs, progressOf, tabCounts, timeOf, typeLabel, type Row, type TaskTab, type TaskView } from "../lib/taskTree";
 import { readyForTest } from "../lib/readyForTest";
+import { addWorkDays, datesToSend, endOfWeek, initialDates, rangeError, startsWork } from "../lib/startDates";
 import { only, sourceAllowed } from "../lib/access";
 import { board, navigate, refresh, settings, setup, toast } from "../store";
 
@@ -387,6 +390,8 @@ function TaskDetail(props: { task: TaskItem; data: JiraData; hasGit: boolean; gi
   // comes with that move picked.
   const [logging, setLogging] = useState<{ move?: string } | null>(null);
   const needsTime = (t: JiraTransition) => setLogging({ move: t.id });
+  // To Do → In Progress asks for the start and end dates first.
+  const [starting, setStarting] = useState<JiraTransition | null>(null);
 
   return (
     <div class="card enter" style={{ padding: "24px" }} aria-live="polite">
@@ -417,7 +422,7 @@ function TaskDetail(props: { task: TaskItem; data: JiraData; hasGit: boolean; gi
       </div>
       <h2 class="detail-title">{task.title}</h2>
       <div class="tags" style={{ margin: 0 }}>
-        <StatusMenu task={task} onNeedsTime={needsTime} />
+        <StatusMenu task={task} onNeedsTime={needsTime} onStart={setStarting} />
         {due && (
           <span class={`pill ${due.state === "overdue" ? "red" : due.state === "today" ? "amber" : "grey"}`}>
             Due {shortDate(task.dueDate!)}
@@ -426,7 +431,7 @@ function TaskDetail(props: { task: TaskItem; data: JiraData; hasGit: boolean; gi
         )}
         <Assignee name={task.assignee} me={mine} />
       </div>
-      <StatusHintBox task={task} hint={statusHint(task, childrenOf(task, data))} onNeedsTime={needsTime} />
+      <StatusHintBox task={task} hint={statusHint(task, childrenOf(task, data))} onNeedsTime={needsTime} onStart={setStarting} />
       <div class="tiles">
         <div class="tile">
           <span>Logged / estimate</span>
@@ -443,6 +448,7 @@ function TaskDetail(props: { task: TaskItem; data: JiraData; hasGit: boolean; gi
         {props.hasGit && <FteToday report={report} gitlab={gitlab} taskKey={task.key} />}
       </div>
 
+      {starting && <StartWorkDialog key={starting.id} task={task} move={starting} sprintEnd={report?.sprint.endDate} onClose={() => setStarting(null)} onNeedsTime={(t) => (setStarting(null), needsTime(t))} />}
       {logging && <LogWorkDialog key={logging.move ?? ""} task={task} report={report} initialMove={logging.move} needsTime={!!logging.move} onClose={() => setLogging(null)} />}
       {!props.hasGit ? null : gitlab && git ? (
         <MergeFlow task={task} git={git} gitlab={gitlab} />
@@ -477,6 +483,7 @@ function LogWorkDialog({ task, report, onClose, initialMove = "", needsTime = fa
     api.jiraTransitions(task.key).then(setMoves, () => setMoves([]));
   }, [task.key]);
   const move = moves?.find((t) => t.id === moveTo);
+  const work = useWorkDates(task, !!move && startsWork(task, move));
   const seconds = parseDuration(time);
   const end = endEdit ?? (seconds ? (endTime(start, seconds) ?? "") : "");
   const pastMidnight = !!seconds && !endTime(start, seconds);
@@ -487,7 +494,9 @@ function LogWorkDialog({ task, report, onClose, initialMove = "", needsTime = fa
   const rest = day ? restOfDay(day.hours, perDay) : null;
   // With nothing typed, a picked status is just a move (a task can go New → Done with no time).
   const moveOnly = !time.trim() && !!move && !needTime;
-  const ok = moveOnly || (!!seconds && !pastMidnight && /^\d{2}:\d{2}$/.test(start));
+  const ok = (moveOnly || (!!seconds && !pastMidnight && /^\d{2}:\d{2}$/.test(start))) && !work.invalid;
+  // Dates go with the move only; logging alone leaves them.
+  const dates = move ? work.toSend() : null;
 
   const pickDate = (d: string) => {
     setDate(d);
@@ -506,7 +515,7 @@ function LogWorkDialog({ task, report, onClose, initialMove = "", needsTime = fa
     setError(null);
     if (moveOnly) {
       try {
-        await api.jiraTransition(task.key, move!.id);
+        await api.jiraTransition(task.key, move!.id, null, dates);
         toast(`${task.key} → ${move!.toStatus}`, "ok");
         return onClose();
       } catch (e) {
@@ -525,7 +534,7 @@ function LogWorkDialog({ task, report, onClose, initialMove = "", needsTime = fa
     // A screen on the move (often Done) may require "Time Spent": log it inside the move itself.
     if (move && (move.hasScreen || needTime)) {
       try {
-        await api.jiraTransition(task.key, move.id, { started, seconds: seconds!, comment: note });
+        await api.jiraTransition(task.key, move.id, { started, seconds: seconds!, comment: note }, dates);
         toast(`${logged} and moved it to ${move.toStatus}`, "ok");
         return onClose();
       } catch (e) {
@@ -541,7 +550,7 @@ function LogWorkDialog({ task, report, onClose, initialMove = "", needsTime = fa
     }
     if (move) {
       try {
-        await api.jiraTransition(task.key, move.id);
+        await api.jiraTransition(task.key, move.id, null, dates);
         toast(`${logged} and moved it to ${move.toStatus}`, "ok");
       } catch (e) {
         // The time is logged; only the move failed. Close so it is not logged twice.
@@ -641,6 +650,176 @@ function LogWorkDialog({ task, report, onClose, initialMove = "", needsTime = fa
           )}
         </div>
       </div>
+      {move && startsWork(task, move) && <WorkDates work={work} sprintEnd={report?.sprint.endDate} />}
+    </Dialog>
+  );
+}
+
+interface WorkDatesState {
+  /** The issue's date fields; `null` while loading. */
+  dates: IssueDates | null;
+  error: string | null;
+  start: string;
+  end: string;
+  setStart: (v: string) => void;
+  setEnd: (v: string) => void;
+  /** End before start: the move waits. */
+  invalid: boolean;
+  /** What to write to Jira with the move. */
+  toSend: () => DateInput[] | null;
+}
+
+/** The issue's start and end dates, loaded from Jira when `on`, for a move that starts the work. */
+function useWorkDates(task: TaskItem, on: boolean): WorkDatesState {
+  const [dates, setDates] = useState<IssueDates | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
+  useEffect(() => {
+    if (!on || dates) return;
+    let live = true;
+    api.jiraIssueDates(task.key).then(
+      (d) => {
+        if (!live) return;
+        const init = initialDates(d, task, todayKey());
+        setDates(d);
+        setStart(init.start);
+        setEnd(init.end);
+      },
+      (e) => live && (setError(asUiError(e).message), setDates({ start: null, end: null })),
+    );
+    return () => void (live = false);
+  }, [on, task.key]);
+  const invalid = on && (!dates || !!rangeError(start, end));
+  return {
+    dates,
+    error,
+    start,
+    end,
+    setStart,
+    setEnd,
+    invalid,
+    toSend: () => {
+      if (!on || !dates) return null;
+      const out = datesToSend(dates, start, end);
+      return out.length ? out : null;
+    },
+  };
+}
+
+/** Start and end date inputs, with quick picks for the end counted in working days from the start. */
+function WorkDates({ work, sprintEnd }: { work: WorkDatesState; sprintEnd?: string }) {
+  const { dates, start, end } = work;
+  if (!dates) return <p class="time" style={{ margin: 0 }}>Loading the issue's dates…</p>;
+  const from = start || todayKey();
+  const picks: [string, string][] = [
+    ["+1 day", addWorkDays(from, 1)],
+    ["+2 days", addWorkDays(from, 2)],
+    ["+3 days", addWorkDays(from, 3)],
+    ["End of week", endOfWeek(from)],
+  ];
+  if (sprintEnd && sprintEnd >= from) picks.push(["Sprint end", sprintEnd]);
+  const bad = rangeError(start, end);
+  const missing = [!dates.start && "start", !dates.end && "end"].filter(Boolean);
+  return (
+    <div class="sw-box">
+      <div class="sw-dates">
+        <div class="field">
+          <label for="sw-start">{dates.start?.name ?? "Start date"}</label>
+          <input id="sw-start" class="input" type="date" value={start} disabled={!dates.start} onInput={(e) => work.setStart(e.currentTarget.value)} />
+          <div class="lw-chips">
+            <button class={`chip-btn ${start === todayKey() ? "on" : ""}`} disabled={!dates.start} onClick={() => work.setStart(todayKey())}>
+              Today
+            </button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="sw-end">{dates.end?.name ?? "End date"}</label>
+          <input id="sw-end" class="input" type="date" value={end} min={start || undefined} disabled={!dates.end} style={bad ? { borderColor: "var(--red)" } : undefined} onInput={(e) => work.setEnd(e.currentTarget.value)} />
+          <div class="lw-chips">
+            {picks.map(([label, value]) => (
+              <button key={label} class={`chip-btn ${end === value ? "on" : ""}`} disabled={!dates.end} title={shortDate(value)} onClick={() => work.setEnd(value)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+      <small class="time" style={bad || work.error ? { color: "#b42318" } : undefined}>
+        {work.error
+          ? `Couldn't read the dates: ${work.error}. The move still works without them.`
+          : bad
+            ? bad
+            : missing.length === 2
+              ? "This issue has no start or end date field you can edit, so only the status changes."
+              : missing.length === 1
+                ? `This issue has no ${missing[0]} date field you can edit; the other is saved to Jira.`
+                : `Saved to Jira's "${dates.start!.name}" and "${dates.end!.name}" before the move.`}
+      </small>
+    </div>
+  );
+}
+
+/** To Do → In Progress: pick when the work starts and ends, then move. */
+function StartWorkDialog({ task, move, sprintEnd, onClose, onNeedsTime }: { task: TaskItem; move: JiraTransition; sprintEnd?: string; onClose: () => void; onNeedsTime: (t: JiraTransition) => void }) {
+  const work = useWorkDates(task, true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const go = async (withDates: boolean) => {
+    if (busy || (withDates && work.invalid)) return;
+    setBusy(true);
+    setError(null);
+    const dates = withDates ? work.toSend() : null;
+    try {
+      await api.jiraTransition(task.key, move.id, null, dates);
+      const span = dates && work.start && work.end ? ` · ${shortDate(work.start)} – ${shortDate(work.end)}` : "";
+      toast(`${task.key} → ${move.toStatus}${span}`, "ok");
+      onClose();
+    } catch (e) {
+      const msg = asUiError(e).message;
+      setBusy(false);
+      if (asksForTimeSpent(msg) && !worklogNotOnScreen(msg)) {
+        toast(`Jira needs the time spent to move ${task.key} to ${move.toStatus}`, "info");
+        return onNeedsTime(move);
+      }
+      setError(move.hasScreen ? `${msg} This status may need more fields: change it in Jira.` : msg);
+    }
+  };
+  return (
+    <Dialog
+      title={`Start ${task.key}`}
+      onClose={onClose}
+      footer={
+        <>
+          {error && (
+            <span role="alert" style={{ color: "#b42318", fontSize: "13px" }}>
+              {error}
+            </span>
+          )}
+          <span class="grow" />
+          <button class="btn ghost sm" onClick={onClose}>
+            Cancel
+          </button>
+          <button class="btn ghost sm" disabled={busy} title="Change only the status" onClick={() => go(false)}>
+            Skip dates
+          </button>
+          <button class="btn sm" disabled={busy || work.invalid} onClick={() => go(true)}>
+            {busy ? "Moving…" : `Move to ${move.toStatus}`}
+          </button>
+        </>
+      }
+    >
+      <p class="time" style={{ margin: 0 }}>
+        {task.title}
+      </p>
+      <div class="sw-flow" aria-label={`${task.status} to ${move.toStatus}`}>
+        <span class="pill grey">{task.status}</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 12h14M13 6l6 6-6 6" />
+        </svg>
+        <span class="pill blue">{move.toStatus}</span>
+      </div>
+      <WorkDates work={work} sprintEnd={sprintEnd} />
     </Dialog>
   );
 }
@@ -668,7 +847,7 @@ async function moveIssue(task: TaskItem, t: JiraTransition, onNeedsTime?: (t: Ji
 }
 
 /** The status pill, as a menu of the statuses Jira allows next. */
-function StatusMenu({ task, onNeedsTime }: { task: TaskItem; onNeedsTime: (t: JiraTransition) => void }) {
+function StatusMenu({ task, onNeedsTime, onStart }: { task: TaskItem; onNeedsTime: (t: JiraTransition) => void; onStart: (t: JiraTransition) => void }) {
   const [open, setOpen] = useState(false);
   const [list, setList] = useState<JiraTransition[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -696,6 +875,7 @@ function StatusMenu({ task, onNeedsTime }: { task: TaskItem; onNeedsTime: (t: Ji
     }
   };
   const pick = async (t: JiraTransition) => {
+    if (startsWork(task, t)) return (setOpen(false), onStart(t));
     setBusy(true);
     if (await moveIssue(task, t, onNeedsTime)) setOpen(false);
     setBusy(false);
@@ -738,7 +918,7 @@ function StatusMenu({ task, onNeedsTime }: { task: TaskItem; onNeedsTime: (t: Ji
 }
 
 /** "All 4 subtasks are done · Move to Done": for stories and epics whose status lags behind. */
-function StatusHintBox({ task, hint, onNeedsTime }: { task: TaskItem; hint: StatusHint | null; onNeedsTime: (t: JiraTransition) => void }) {
+function StatusHintBox({ task, hint, onNeedsTime, onStart }: { task: TaskItem; hint: StatusHint | null; onNeedsTime: (t: JiraTransition) => void; onStart: (t: JiraTransition) => void }) {
   const [busy, setBusy] = useState(false);
   if (!hint) return null;
   const label = hint.target === "done" ? "Done" : "In Progress";
@@ -747,6 +927,7 @@ function StatusHintBox({ task, hint, onNeedsTime }: { task: TaskItem; hint: Stat
     try {
       const t = transitionFor(await api.jiraTransitions(task.key), hint.target);
       if (!t) toast(`Jira offers no move to ${label} from "${task.status}". Change it in Jira.`, "info", 8000);
+      else if (startsWork(task, t)) onStart(t);
       else await moveIssue(task, t, onNeedsTime);
     } catch (e) {
       toast(asUiError(e).message, "error");

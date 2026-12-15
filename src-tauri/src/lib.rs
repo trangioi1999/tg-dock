@@ -92,6 +92,7 @@ pub fn run() {
             commands::settings::deploy_detect_prefixes,
             commands::jira::jira_transitions,
             commands::jira::jira_transition,
+            commands::jira::jira_issue_dates,
             commands::jira::jira_log_work,
             commands::settings::config_import_file,
             commands::settings::config_export_file,

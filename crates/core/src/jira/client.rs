@@ -347,6 +347,67 @@ impl JiraClient {
         Ok(())
     }
 
+    /// Fields the user may edit on the issue, with their names and types (`fields` by id).
+    pub async fn edit_meta(
+        &self,
+        key: &str,
+        cancel: &CancellationToken,
+    ) -> Result<Value, RequestError> {
+        self.get(
+            &format!(
+                "/rest/api/{}/issue/{}/editmeta",
+                self.api_version(),
+                encode_component(key)
+            ),
+            &[],
+            cancel,
+        )
+        .await
+    }
+
+    /// The issue with only `fields` filled in.
+    pub async fn issue_fields(
+        &self,
+        key: &str,
+        fields: &[&str],
+        cancel: &CancellationToken,
+    ) -> Result<Value, RequestError> {
+        self.get(
+            &format!(
+                "/rest/api/{}/issue/{}",
+                self.api_version(),
+                encode_component(key)
+            ),
+            &[("fields", Some(fields.join(",")))],
+            cancel,
+        )
+        .await
+    }
+
+    /// Set fields on the issue (`{"fields": {...}}`). Not retried.
+    pub async fn edit_issue(
+        &self,
+        key: &str,
+        fields: &Value,
+        cancel: &CancellationToken,
+    ) -> Result<(), RequestError> {
+        let url = build_url(
+            &self.base_url,
+            &format!(
+                "/rest/api/{}/issue/{}",
+                self.api_version(),
+                encode_component(key)
+            ),
+            &[],
+        )?;
+        let headers = [("Authorization".to_string(), self.auth_header())];
+        let body = serde_json::json!({ "fields": fields });
+        self.http
+            .put_json(&url, &headers, Some(&body), cancel)
+            .await?;
+        Ok(())
+    }
+
     /// Every version of a project. Cloud pages through `/project/{key}/version` (archived ones
     /// left out); Server returns them all from `/project/{key}/versions`.
     pub async fn project_versions(
