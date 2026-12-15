@@ -86,6 +86,8 @@ export function createMock(options: MockOptions = {}): Handler {
     lb.items = grow(lb.items, 40, (x, i) => ({ ...x, mr: { ...x.mr, id: 40_000 + i, iid: 800 + i } }));
   }
   const idle = { status: "idle" as const };
+  // Start dates set from the "start work" dialog, by issue key.
+  const startDates = new Map<string, string>();
   const state: BoardState = { jira: idle, gitlab: idle, mr: idle, linearb: idle, sprint: idle, deploy: idle, cr: idle, context: full.context };
   const loaded = new Set<SourceId>();
   const plans = new Map<string, unknown>();
@@ -263,10 +265,23 @@ export function createMock(options: MockOptions = {}): Handler {
       ];
       return all.filter((t) => t.toCategory !== cat);
     },
-    jira_transition: async ({ key, transitionId, worklog }) => {
+    jira_issue_dates: async ({ key }) => {
+      await sleep(delay);
+      // Like Jira Cloud: "Start date" is a custom field, the end is the system "Due date".
+      return {
+        start: { id: "customfield_10015", name: "Start date", value: startDates.get(key) ?? null },
+        end: { id: "duedate", name: "Due date", value: full.jira.data?.issues[key]?.dueDate ?? null },
+      };
+    },
+    jira_transition: async ({ key, transitionId, worklog, dates }) => {
       await sleep(delay);
       const t = (await impl.jira_transitions!({ key })).find((x) => x.id === transitionId);
       if (!t) throw { kind: "conflict", message: `${key} không còn chuyển được sang trạng thái này. Tải lại rồi thử lại.` };
+      for (const d of dates ?? []) {
+        if (d.field === "duedate" && full.jira.data?.issues[key]) full.jira.data.issues[key] = { ...full.jira.data.issues[key]!, dueDate: d.value ?? undefined };
+        else if (d.value) startDates.set(key, d.value);
+        else startDates.delete(key);
+      }
       // Like workflows whose Done screen asks for the time spent.
       if (t.toCategory === "done" && t.hasScreen && !worklog) throw { kind: "http", status: 400, message: "Jira trả về lỗi 400. Chi tiết: Time Spent is required." };
       const issues = full.jira.data?.issues;

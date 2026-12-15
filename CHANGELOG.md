@@ -8,6 +8,7 @@ và app hiện nó trong banner "Có bản mới" (nút **What's new**). Viết 
 - **Tự cập nhật**: app tự kiểm tra bản mới khi mở và mỗi 6 giờ. Có bản mới thì hiện banner, bấm **Update and restart** là tải, kiểm tra chữ ký, cài và mở lại. Cấu hình, token và dữ liệu giữ nguyên. Tắt được trong Settings › System.
 - **Thông báo đẹp hơn trên Windows**: icon màu theo loại (review, approve, comment, LinearB, AI, deploy), tiêu đề nói rõ ai làm gì, dòng phụ `!MR · project`, nút **Review** / **Xem MR** / **Duyệt diff** và **Mở GitLab**. Bấm vào thông báo là mở thẳng đúng màn hình.
 - **Hộp thoại Redeploy rõ hơn**: dải **Running now** cho thấy mỗi môi trường (dev, uat, prod) đang chạy tag nào, từ nhánh nào, deploy lúc nào và có đang deploy dở không. Mỗi tag có chip nhánh tô màu và nhãn môi trường đang chạy nó; nút ghi rõ **Roll back dev** hay **Deploy to uat**.
+- **Chọn ngày khi bắt đầu task**: chuyển task từ To Do sang In Progress (menu trạng thái, gợi ý "Move to In Progress" hay hộp Log work) giờ mở hộp chọn **Start date** và **End date** (hoặc **Due date**), có nút nhanh +1/+2/+3 ngày làm việc, cuối tuần, cuối sprint. Ngày được ghi vào Jira trước khi đổi trạng thái; bấm **Skip dates** nếu chỉ muốn đổi trạng thái.
 - **Copy tag mỗi dòng một tag**: nút **Copy all current tags** và **Copy tags** giờ chép mỗi tag trên một dòng.
 
 ## 1.2.1

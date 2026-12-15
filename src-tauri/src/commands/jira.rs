@@ -2,7 +2,10 @@
 
 use tauri::State;
 use tg_dock_core::http::to_ui_error;
-use tg_dock_core::jira::status::{list_transitions, transition_issue, JiraTransition};
+use tg_dock_core::jira::status::{
+    check_dates, issue_dates, list_transitions, transition_issue, DateInput, IssueDates,
+    JiraTransition,
+};
 use tg_dock_core::jira::worklog::{check_worklog, log_work, WorklogInput};
 use tg_dock_core::models::{SourceId, UiError, UiErrorKind};
 use tokio_util::sync::CancellationToken;
@@ -21,15 +24,32 @@ pub async fn jira_transitions(
         .map_err(|e| to_ui_error(&e, "Jira", state.board.timeout()))
 }
 
-/// Move `key` to another status, then reload tasks and the sprint so the new status shows.
+/// The issue's start and end date fields and what they hold, for the dialog that starts work.
+#[tauri::command]
+pub async fn jira_issue_dates(
+    state: State<'_, AppState>,
+    key: String,
+) -> Result<IssueDates, UiError> {
+    let client = state.board.jira_for_actions()?;
+    issue_dates(&client, &key, &CancellationToken::new())
+        .await
+        .map_err(|e| to_ui_error(&e, "Jira", state.board.timeout()))
+}
+
+/// Move `key` to another status (setting `dates` first), then reload tasks and the sprint so the new status shows.
 #[tauri::command]
 pub async fn jira_transition(
     state: State<'_, AppState>,
     key: String,
     transition_id: String,
     worklog: Option<WorklogInput>,
+    dates: Option<Vec<DateInput>>,
 ) -> Result<JiraTransition, UiError> {
     let client = state.board.jira_for_actions()?;
+    let dates = dates.unwrap_or_default();
+    if let Some(msg) = check_dates(&dates) {
+        return Err(ui_error(UiErrorKind::Config, msg));
+    }
     if let Some(msg) = worklog
         .as_ref()
         .and_then(|w| check_worklog(&w.started, w.seconds))
@@ -41,6 +61,7 @@ pub async fn jira_transition(
         &key,
         &transition_id,
         worklog.as_ref(),
+        &dates,
         &CancellationToken::new(),
     )
     .await
@@ -52,8 +73,12 @@ pub async fn jira_transition(
         )
     })?;
     (state.log)(&format!(
-        "[jira] {key} → {}{}",
+        "[jira] {key} → {}{}{}",
         moved.to_status,
+        dates
+            .iter()
+            .map(|d| format!(", {}={}", d.field, d.value.as_deref().unwrap_or("∅")))
+            .collect::<String>(),
         worklog
             .map(|w| format!(", logged {}s", w.seconds))
             .unwrap_or_default()

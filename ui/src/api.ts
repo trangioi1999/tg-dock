@@ -12,6 +12,8 @@ import type { CleanResult } from "./bindings/CleanResult";
 import type { DeployPreset } from "./bindings/DeployPreset";
 import type { EnvDeploy } from "./bindings/EnvDeploy";
 import type { JiraTransition } from "./bindings/JiraTransition";
+import type { DateInput } from "./bindings/DateInput";
+import type { IssueDates } from "./bindings/IssueDates";
 import type { JobAction } from "./bindings/JobAction";
 import type { JobPlan } from "./bindings/JobPlan";
 import type { VersionTag } from "./bindings/VersionTag";
@@ -59,7 +61,8 @@ export interface Commands {
   jira_transitions: [{ key: string }, JiraTransition[]];
   jira_releases: [{ project: string | null }, ReleaseList];
   jira_release_issues: [{ project: string; versionId: string }, ReleaseIssues];
-  jira_transition: [{ key: string; transitionId: string; worklog: WorklogInput | null }, JiraTransition];
+  jira_transition: [{ key: string; transitionId: string; worklog: WorklogInput | null; dates: DateInput[] | null }, JiraTransition];
+  jira_issue_dates: [{ key: string }, IssueDates];
   jira_log_work: [{ key: string; started: string; seconds: number; comment: string | null }, null];
   gitlab_projects: [{ groupIds: string[] }, ProjectOption[]];
   gitlab_check_sources: [{ groupIds: string[]; projectIds: string[] }, SourceCheck[]];
@@ -157,7 +160,8 @@ export const api = {
   jiraTransitions: (key: string) => call("jira_transitions", { key }),
   jiraReleases: (project: string | null) => call("jira_releases", { project }),
   jiraReleaseIssues: (project: string, versionId: string) => call("jira_release_issues", { project, versionId }),
-  jiraTransition: (key: string, transitionId: string, worklog: WorklogInput | null = null) => call("jira_transition", { key, transitionId, worklog }),
+  jiraTransition: (key: string, transitionId: string, worklog: WorklogInput | null = null, dates: DateInput[] | null = null) => call("jira_transition", { key, transitionId, worklog, dates }),
+  jiraIssueDates: (key: string) => call("jira_issue_dates", { key }),
   jiraLogWork: (key: string, started: string, seconds: number, comment: string | null) => call("jira_log_work", { key, started, seconds, comment }),
   gitlabProjects: (groupIds: string[]) => call("gitlab_projects", { groupIds }),
   gitlabCheckSources: (groupIds: string[], projectIds: string[]) => call("gitlab_check_sources", { groupIds, projectIds }),

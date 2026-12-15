@@ -429,7 +429,7 @@ async fn moves_an_issue_only_through_an_offered_transition() {
         "",
         "pat",
     );
-    let moved = transition_issue(&c, "BB-1", "31", None, &none())
+    let moved = transition_issue(&c, "BB-1", "31", None, &[], &none())
         .await
         .unwrap();
     assert_eq!(moved.map(|m| m.to_status), Some("Done".into()));
@@ -444,7 +444,7 @@ async fn moves_an_issue_only_through_an_offered_transition() {
     );
     // A transition the workflow no longer offers is not sent.
     assert_eq!(
-        transition_issue(&c, "BB-1", "99", None, &none())
+        transition_issue(&c, "BB-1", "99", None, &[], &none())
             .await
             .unwrap(),
         None
@@ -489,7 +489,7 @@ async fn a_transition_can_log_the_time_its_screen_asks_for() {
         seconds: 5400,
         comment: Some("done".into()),
     };
-    transition_issue(&c, "BB-1", "31", Some(&w), &none())
+    transition_issue(&c, "BB-1", "31", Some(&w), &[], &none())
         .await
         .unwrap();
     let post = t
@@ -548,4 +548,137 @@ fn checks_a_worklog_before_sending() {
     assert!(check_worklog("2026-12-08 09:00", 3600).is_some());
     assert!(check_worklog("2026-12-08T09:00:00.000+0700", 30).is_some());
     assert!(check_worklog("2026-12-08T09:00:00.000+0700", 25 * 3600).is_some());
+}
+
+fn editmeta_body() -> Value {
+    json!({"fields": {
+        "summary": {"name": "Summary", "schema": {"type": "string"}},
+        "duedate": {"name": "Due date", "schema": {"type": "date", "system": "duedate"}},
+        "customfield_10015": {"name": "Start date", "schema": {"type": "date"}},
+        "customfield_10020": {"name": "Start time", "schema": {"type": "datetime"}},
+        "customfield_10300": {"name": "End date", "schema": {"type": "date"}}
+    }})
+}
+
+#[test]
+fn picks_the_start_and_end_date_fields_by_name() {
+    use tg_dock_core::jira::status::*;
+    let d = pick_date_fields(&editmeta_body());
+    assert_eq!(
+        d.start.map(|f| (f.id, f.name)),
+        Some(("customfield_10015".into(), "Start date".into()))
+    );
+    // "End date" wins over "Due date"; a date-time field is never picked.
+    assert_eq!(d.end.map(|f| f.id), Some("customfield_10300".into()));
+
+    let only_due = json!({"fields": {"duedate": {"name": "Hạn chót", "schema": {"type": "date", "system": "duedate"}}}});
+    let d = pick_date_fields(&only_due);
+    assert_eq!(d.start, None);
+    assert_eq!(d.end.map(|f| f.id), Some("duedate".into()));
+
+    assert_eq!(pick_date_fields(&json!({})), IssueDates::default());
+}
+
+#[test]
+fn checks_dates_before_sending_them() {
+    use tg_dock_core::jira::status::*;
+    let d = |v: Option<&str>| {
+        vec![DateInput {
+            field: "duedate".into(),
+            value: v.map(str::to_string),
+        }]
+    };
+    assert_eq!(check_dates(&d(Some("2026-12-15"))), None);
+    assert_eq!(check_dates(&d(None)), None);
+    assert!(check_dates(&d(Some("15/12/2026"))).is_some());
+    assert!(check_dates(&[DateInput {
+        field: " ".into(),
+        value: None
+    }])
+    .is_some());
+}
+
+#[tokio::test]
+async fn reads_the_dates_an_issue_holds() {
+    use tg_dock_core::jira::status::*;
+    let t = Arc::new(
+        FakeTransport::new()
+            .on(Method::Get, "/rest/api/3/issue/BB-7/editmeta", |_, _| editmeta_body())
+            .on(Method::Get, "/rest/api/3/issue/BB-7", |u, _| {
+                assert_eq!(query(u, "fields").as_deref(), Some("customfield_10015,customfield_10300"));
+                json!({"key": "BB-7", "fields": {"customfield_10015": "2026-12-01", "customfield_10300": null}})
+            }),
+    );
+    let c = client(
+        t,
+        JiraDeployment::Cloud,
+        "https://x.atlassian.net",
+        "a@b.c",
+        "t",
+    );
+    let d = issue_dates(&c, "BB-7", &none()).await.unwrap();
+    assert_eq!(d.start.and_then(|f| f.value), Some("2026-12-01".into()));
+    assert_eq!(
+        d.end.map(|f| (f.name, f.value)),
+        Some(("End date".into(), None))
+    );
+}
+
+#[tokio::test]
+async fn sets_the_dates_before_moving_the_issue() {
+    use tg_dock_core::jira::status::*;
+    let t = Arc::new(
+        FakeTransport::new()
+            .on(Method::Get, "/rest/api/3/issue/BB-1/transitions", |_, _| {
+                transitions_body()
+            })
+            .on(Method::Put, "/rest/api/3/issue/BB-1", |_, _| HttpResponse {
+                status: 204,
+                headers: Default::default(),
+                body: String::new(),
+            })
+            .on(
+                Method::Post,
+                "/rest/api/3/issue/BB-1/transitions",
+                |_, _| HttpResponse {
+                    status: 204,
+                    headers: Default::default(),
+                    body: String::new(),
+                },
+            ),
+    );
+    let c = client(
+        t.clone(),
+        JiraDeployment::Cloud,
+        "https://x.atlassian.net",
+        "a@b.c",
+        "t",
+    );
+    let dates = [
+        DateInput {
+            field: "customfield_10015".into(),
+            value: Some("2026-12-15".into()),
+        },
+        DateInput {
+            field: "duedate".into(),
+            value: None,
+        },
+    ];
+    let moved = transition_issue(&c, "BB-1", "21", None, &dates, &none())
+        .await
+        .unwrap();
+    assert_eq!(moved.map(|m| m.to_status), Some("In Progress".into()));
+    let writes: Vec<_> = t
+        .calls()
+        .into_iter()
+        .filter(|r| r.method != Method::Get)
+        .collect();
+    assert_eq!(
+        writes.iter().map(|r| r.method).collect::<Vec<_>>(),
+        [Method::Put, Method::Post]
+    );
+    assert_eq!(
+        serde_json::from_str::<Value>(writes[0].body.as_deref().unwrap()).unwrap(),
+        json!({"fields": {"customfield_10015": "2026-12-15", "duedate": null}})
+    );
 }
